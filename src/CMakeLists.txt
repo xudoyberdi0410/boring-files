@@ -341,6 +341,7 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/previewssettingspage.cpp
     settings/dolphinsettingsdialog.cpp
     settings/vbdtoolbardialog.cpp
+    vbdproperties.cpp
     settings/contextmenu/contextmenusettingspage.cpp
     settings/settingspagebase.cpp
     settings/servicemodel.cpp
@@ -412,6 +413,7 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/previewssettingspage.h
     settings/dolphinsettingsdialog.h
     settings/vbdtoolbardialog.h
+    vbdproperties.h
     settings/contextmenu/contextmenusettingspage.h
     settings/settingspagebase.h
     settings/servicemodel.h
