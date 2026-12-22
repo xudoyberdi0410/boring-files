@@ -4,7 +4,10 @@ A file manager for Linux: [KDE's Dolphin](https://apps.kde.org/dolphin/) with a 
 
 ![The main window in the dark theme](docs/main-dark.png)
 
-> Boring Files is an unofficial fork of Dolphin. KDE does not make or support it. Please report problems [here](https://github.com/xudoyberdi0410/boring-files/issues), not to KDE.
+> [!WARNING]
+> **Experimental.** This is a new project with very few users. Batch rename and the dialogs for overwriting and deleting are new code, so keep backups of your files.
+
+Boring Files is an unofficial fork of Dolphin, written mostly with Claude, an AI model. KDE does not make or support it. Please report problems [here](https://github.com/xudoyberdi0410/boring-files/issues), not to KDE.
 
 ## What is different
 
