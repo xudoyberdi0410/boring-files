@@ -267,7 +267,7 @@ void Style::polish(QApplication *app)
         _subApp = true;
     else if (appName == "soffice.bin")
         _isLibreoffice = true;
-    else if (appName == "dolphin")
+    else if (appName == "dolphin" || appName == "boringfiles")
         _isDolphin = true;
     else if (appName == "konsole")
         _isKonsole = true;

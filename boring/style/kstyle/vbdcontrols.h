@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: controls drawn by docs/02-design-system/components. The accent marks the main
 // button, a set check box and the focused field; hover and press are neutral.

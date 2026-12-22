@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: one-row window header. The style puts window buttons into the main
 // toolbar and marks the window title, the decoration then hides its title bar.
@@ -62,7 +68,7 @@ public:
         });
     }
 
-    // enabled per application: darklyrc, [VBD] HeaderApps=dolphin
+    // enabled per application: darklyrc, [VBD] HeaderApps=boringfiles
     static bool wanted(const QWidget *widget)
     {
         static const bool app = KSharedConfig::openConfig(QStringLiteral("darklyrc"))->group(QStringLiteral("VBD"))
