@@ -463,7 +463,8 @@ void KItemListContainer::updateGeometries()
         horizontalScrollBar()->isVisible() ? extra + scrollbarSpacing + style()->pixelMetric(QStyle::PM_ScrollBarExtent, &option, this) : extra;
 
     const QRectF newGeometry(0, 0, rect.width() - widthDec, rect.height() - heightDec);
-    if (m_controller->view()->geometry() != newGeometry) {
+    const bool scrollBarChanged = m_controller->view()->setScrollBarWidth(widthDec - extra);
+    if (scrollBarChanged || m_controller->view()->geometry() != newGeometry) {
         m_controller->view()->setGeometry(newGeometry);
 
         // Get the real geometry of the view again since the scrollbars

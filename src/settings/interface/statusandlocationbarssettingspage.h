@@ -24,6 +24,7 @@ class QButtonGroup;
 class StatusAndLocationBarsSettingsPage : public SettingsPageBase
 {
     Q_OBJECT
+    friend class DolphinSettingsDialog; // VBD: shows the controls of this page in rows of its own
 
 public:
     StatusAndLocationBarsSettingsPage(QWidget *parent, FoldersTabsSettingsPage *foldersPage);

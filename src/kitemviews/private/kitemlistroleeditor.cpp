@@ -8,6 +8,8 @@
 
 #include <KIO/Global>
 
+#include <QPainter>
+
 KItemListRoleEditor::KItemListRoleEditor(QWidget *parent)
     : KTextEdit(parent)
     , m_role()
@@ -16,6 +18,10 @@ KItemListRoleEditor::KItemListRoleEditor(QWidget *parent)
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setAcceptRichText(false);
+    // VBD: a field with a border, see event()
+    setFrameShape(QFrame::NoFrame);
+    setViewportMargins(HorizontalMargin, VerticalMargin, HorizontalMargin, VerticalMargin);
+    viewport()->setAutoFillBackground(false);
     enableFindReplace(false);
     document()->setDocumentMargin(0);
     setCheckSpellingEnabled(false);
@@ -55,6 +61,14 @@ bool KItemListRoleEditor::eventFilter(QObject *watched, QEvent *event)
 
 bool KItemListRoleEditor::event(QEvent *event)
 {
+    if (event->type() == QEvent::Paint) {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setBrush(palette().color(QPalette::Window));
+        painter.setPen(QPen(palette().color(QPalette::Link), 1.5));
+        painter.drawRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), 5.25, 5.25);
+        return true;
+    }
     if (event->type() == QEvent::FocusOut) {
         QFocusEvent *focusEvent = static_cast<QFocusEvent *>(event);
         // A menu or another window takes the keyboard focus for as long as it is up, and the name
@@ -151,7 +165,7 @@ void KItemListRoleEditor::keyPressEvent(QKeyEvent *event)
 
 void KItemListRoleEditor::autoAdjustSize()
 {
-    const qreal frameBorder = 2 * frameWidth();
+    const qreal frameBorder = 2 * VerticalMargin;
 
     const auto originalSize = size();
     auto newSize = originalSize;
@@ -171,7 +185,7 @@ void KItemListRoleEditor::autoAdjustSize()
     }
     // reset the document width to the widget width
     // to allow alignment to be properly rendered
-    document()->setTextWidth(newSize.width());
+    document()->setTextWidth(newSize.width() - 2 * HorizontalMargin);
 }
 
 void KItemListRoleEditor::emitRoleEditingFinished(EditResultDirection direction)

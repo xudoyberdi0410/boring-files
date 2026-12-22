@@ -228,6 +228,7 @@ target_link_libraries(
     KF6::I18n
     KF6::GuiAddons
     KF6::IconThemes
+    KF6::IconWidgets
     KF6::KIOCore
     KF6::KIOWidgets
     KF6::KIOFileWidgets
@@ -339,6 +340,7 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/panelsettingspage.cpp
     settings/interface/previewssettingspage.cpp
     settings/dolphinsettingsdialog.cpp
+    settings/vbdtoolbardialog.cpp
     settings/contextmenu/contextmenusettingspage.cpp
     settings/settingspagebase.cpp
     settings/servicemodel.cpp
@@ -409,6 +411,7 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/panelsettingspage.h
     settings/interface/previewssettingspage.h
     settings/dolphinsettingsdialog.h
+    settings/vbdtoolbardialog.h
     settings/contextmenu/contextmenusettingspage.h
     settings/settingspagebase.h
     settings/servicemodel.h

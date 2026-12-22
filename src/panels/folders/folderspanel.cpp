@@ -33,6 +33,22 @@
 #include <QPropertyAnimation>
 #include <QTimer>
 
+namespace
+{
+// VBD: rows close in height to the places panel
+class FolderTreeView : public KFileItemListView
+{
+public:
+    FolderTreeView()
+    {
+        KItemListStyleOption option = styleOption();
+        option.padding = 4;
+        setStyleOption(option);
+        setItemSize(QSizeF(-1, qMax(option.iconSize, option.fontMetrics.height()) + 2 * option.padding + 2));
+    }
+};
+}
+
 FoldersPanel::FoldersPanel(QWidget *parent)
     : Panel(parent)
     , m_updateCurrentItem(false)
@@ -135,7 +151,7 @@ void FoldersPanel::showEvent(QShowEvent *event)
         // Postpone the creating of the controller to the first show event.
         // This assures that no performance and memory overhead is given when the folders panel is not
         // used at all and stays invisible.
-        KFileItemListView *view = new KFileItemListView();
+        KFileItemListView *view = new FolderTreeView();
         view->setWidgetCreator(new KItemListWidgetCreator<FoldersItemListWidget>());
         view->setSupportsItemExpanding(true);
         view->setHighlightEntireRow(true);

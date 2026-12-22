@@ -513,6 +513,12 @@ private:
      */
     void updateStatusBarGeometry();
 
+    /** Moves a full width status bar to the bottom of the main window. @return false if it stays here. */
+    bool placeStatusBarInWindow();
+
+    /** Only the active visible container shows its status bar in the main window. */
+    void updateStatusBarPage();
+
     /**
      * @return Preferred geometry of the small statusbar.
      */
@@ -526,6 +532,8 @@ private:
 
 protected:
     bool eventFilter(QObject *object, QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
 
 private:
     QGridLayout *m_topLayout;
@@ -571,6 +579,7 @@ private:
     SelectionMode::BottomBar *m_selectionModeBottomBar;
 
     DolphinStatusBar *m_statusBar;
+    QPointer<QWidget> m_statusBarPage; // holds m_statusBar in the main window
     QTimer *m_statusBarTimer; // Triggers a delayed update
     QElapsedTimer m_statusBarTimestamp; // Time in ms since last update
 

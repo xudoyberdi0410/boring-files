@@ -131,7 +131,20 @@ void KItemListHeaderWidget::setColumnWidth(const QByteArray &role, qreal width)
 
 qreal KItemListHeaderWidget::columnWidth(const QByteArray &role) const
 {
+    return m_collapsedColumns.contains(role) ? 0 : m_columnWidths.value(role);
+}
+
+qreal KItemListHeaderWidget::storedColumnWidth(const QByteArray &role) const
+{
     return m_columnWidths.value(role);
+}
+
+void KItemListHeaderWidget::setCollapsedColumns(const QSet<QByteArray> &roles)
+{
+    if (m_collapsedColumns != roles) {
+        m_collapsedColumns = roles;
+        update();
+    }
 }
 
 void KItemListHeaderWidget::setPreferredColumnWidth(const QByteArray &role, qreal width)
@@ -197,11 +210,26 @@ qreal KItemListHeaderWidget::minimumColumnWidth() const
 void KItemListHeaderWidget::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
 {
     Q_UNUSED(option)
-    Q_UNUSED(widget)
 
     if (!m_model) {
         return;
     }
+
+    // VBD: cover the rows scrolled under the header, keep the rounded card drawn by the style
+    painter->save();
+    painter->fillRect(rect(), palette().color(QPalette::Window));
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(palette().color(QPalette::Base));
+    painter->setClipRect(rect());
+    // with a vertical scroll bar the card goes on to the right of the header
+    const QWidget *container = widget;
+    while (container && !container->inherits("KItemListContainer")) {
+        container = container->parentWidget();
+    }
+    const bool scrolls = container && container->width() > size().width() + 1;
+    painter->drawRoundedRect(QRectF(1, 1, size().width() + (scrolls ? 12 : -6), size().height() + 12), 8, 8);
+    painter->restore();
 
     // Draw roles
     painter->setFont(font());
@@ -210,9 +238,11 @@ void KItemListHeaderWidget::paint(QPainter *painter, const QStyleOptionGraphicsI
     qreal x = -m_offset + m_leftPadding + unusedSpace();
     int orderIndex = 0;
     for (const QByteArray &role : std::as_const(m_columns)) {
-        const qreal roleWidth = m_columnWidths.value(role);
+        const qreal roleWidth = columnWidth(role);
         const QRectF rect(x, 0, roleWidth, size().height());
-        paintRole(painter, role, rect, orderIndex, widget);
+        if (roleWidth > 0) {
+            paintRole(painter, role, rect, orderIndex, widget);
+        }
         x += roleWidth;
         ++orderIndex;
     }
@@ -245,7 +275,7 @@ void KItemListHeaderWidget::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
         // Exception: In mouseMoveEvent() we also resize the last column if the right padding is at zero but the user still quickly resizes beyond the screen
         // boarder. Such a resize "of the right padding" is let through when automatic column resizing was disabled by that resize.
         if (m_pressedGrip->roleToTheLeft != "leftPadding" && (m_pressedGrip->roleToTheRight != "rightPadding" || !m_automaticColumnResizing)) {
-            const qreal currentWidth = m_columnWidths.value(m_pressedGrip->roleToTheLeft);
+            const qreal currentWidth = columnWidth(m_pressedGrip->roleToTheLeft);
             Q_EMIT columnWidthChangeFinished(m_pressedGrip->roleToTheLeft, currentWidth);
         }
     } else if (m_pressedRoleIndex != -1 && m_movingRole.index == -1) {
@@ -311,7 +341,7 @@ void KItemListHeaderWidget::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
             m_automaticColumnResizing = false;
         }
 
-        qreal previousWidth = m_columnWidths.value(m_pressedGrip->roleToTheLeft);
+        qreal previousWidth = columnWidth(m_pressedGrip->roleToTheLeft);
         qreal currentWidth = previousWidth;
         currentWidth += event->pos().x() - event->lastPos().x();
         currentWidth = qMax(minimumColumnWidth(), currentWidth);
@@ -370,7 +400,7 @@ void KItemListHeaderWidget::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
         qreal roleX = -m_offset + m_leftPadding + unusedSpace();
         for (int i = 0; i < roleIndex; ++i) {
             const QByteArray role = m_columns[i];
-            roleX += m_columnWidths.value(role);
+            roleX += columnWidth(role);
         }
 
         m_movingRole.xDec = event->pos().x() - roleX;
@@ -441,68 +471,45 @@ void KItemListHeaderWidget::slotSortOrderChanged(Qt::SortOrder current, Qt::Sort
 
 void KItemListHeaderWidget::paintRole(QPainter *painter, const QByteArray &role, const QRectF &rect, int orderIndex, QWidget *widget) const
 {
-    // The following code is based on the code from QHeaderView::paintSection().
-    // SPDX-FileCopyrightText: 2011 Nokia Corporation and/or its subsidiary(-ies).
-    QStyleOptionHeader option;
-    option.section = orderIndex;
-    option.state = QStyle::State_None | QStyle::State_Raised | QStyle::State_Horizontal;
-    if (isEnabled()) {
-        option.state |= QStyle::State_Enabled;
-    }
-    if (window() && window()->isActiveWindow()) {
-        option.state |= QStyle::State_Active;
-    }
-    if (m_hoveredIndex == orderIndex) {
-        option.state |= QStyle::State_MouseOver;
-    }
-    if (m_pressedRoleIndex == orderIndex) {
-        option.state |= QStyle::State_Sunken;
-    }
-    if (m_model->sortRole() == role) {
-        option.sortIndicator = (m_model->sortOrder() == Qt::AscendingOrder) ? QStyleOptionHeader::SortDown : QStyleOptionHeader::SortUp;
-    }
-    option.rect = rect.toRect();
-    option.orientation = Qt::Horizontal;
-    option.selectedPosition = QStyleOptionHeader::NotAdjacent;
-    option.text = m_model->roleDescription(role);
+    // VBD: quiet captions on the list background. The sort arrow follows the word,
+    // column borders show only while the pointer is over the header.
+    Q_UNUSED(widget)
+    const bool rtl = layoutDirection() == Qt::RightToLeft;
+    const bool sorted = m_model->sortRole() == role;
+    const bool nameColumn = orderIndex == nameColumnIndex(this);
+    const bool alignRight = rtl != (role == "size");
+    QColor color = palette().color(QPalette::Text);
+    color.setAlphaF(sorted || m_hoveredIndex == orderIndex ? 0.95 : 0.6);
 
-    // First we paint any potential empty (padding) space on left and/or right of this role's column.
-    const auto paintPadding = [&](int section, const QRectF &rect, const QStyleOptionHeader::SectionPosition &pos) {
-        QStyleOptionHeader padding;
-        padding.state = QStyle::State_None | QStyle::State_Raised | QStyle::State_Horizontal;
-        padding.section = section;
-        padding.sortIndicator = QStyleOptionHeader::None;
-        padding.rect = rect.toRect();
-        padding.position = pos;
-        padding.text = QString();
-        style()->drawControl(QStyle::CE_Header, &padding, painter, widget);
-    };
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
 
-    if (m_columns.count() == 1) {
-        option.position = QStyleOptionHeader::Middle;
-        paintPadding(0, QRectF(0.0, 0.0, rect.left(), rect.height()), QStyleOptionHeader::Beginning);
-        paintPadding(1, QRectF(rect.right(), 0.0, size().width() - rect.right(), rect.height()), QStyleOptionHeader::End);
-    } else if (orderIndex == 0) {
-        // Paint the header for the first column; check if there is some empty space to the left which needs to be filled.
-        if (rect.left() > 0) {
-            option.position = QStyleOptionHeader::Middle;
-            paintPadding(0, QRectF(0.0, 0.0, rect.left(), rect.height()), QStyleOptionHeader::Beginning);
-        } else {
-            option.position = QStyleOptionHeader::Beginning;
-        }
-    } else if (orderIndex == m_columns.count() - 1) {
-        // Paint the header for the last column; check if there is some empty space to the right which needs to be filled.
-        if (rect.right() < size().width()) {
-            option.position = QStyleOptionHeader::Middle;
-            paintPadding(m_columns.count(), QRectF(rect.right(), 0.0, size().width() - rect.right(), rect.height()), QStyleOptionHeader::End);
-        } else {
-            option.position = QStyleOptionHeader::End;
-        }
-    } else {
-        option.position = QStyleOptionHeader::Middle;
+    QFont captionFont = font();
+    captionFont.setPixelSize(12);
+    captionFont.setWeight(QFont::Medium);
+    painter->setFont(captionFont);
+    painter->setPen(color);
+
+    constexpr int arrowSpace = 14;
+    const qreal margin = nameColumn ? 8 : 12;
+    const QRectF area = rect.adjusted(margin, 0, -margin, 0);
+    const QFontMetricsF metrics(captionFont);
+    const QString text = metrics.elidedText(m_model->roleDescription(role), Qt::ElideRight, area.width() - (sorted ? arrowSpace : 0));
+    const qreal textWidth = metrics.horizontalAdvance(text);
+    const qreal textX = alignRight ? area.right() - textWidth : area.left();
+    painter->drawText(QRectF(textX, area.top(), textWidth + 1, area.height()), Qt::AlignLeft | Qt::AlignVCenter | Qt::AlignAbsolute, text);
+
+    if (sorted) {
+        const QPointF center(alignRight ? textX - 9 : textX + textWidth + 9, area.center().y() + 0.5);
+        const qreal tip = m_model->sortOrder() == Qt::AscendingOrder ? -1.75 : 1.75;
+        painter->setPen(QPen(color, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter->drawPolyline(QPolygonF{center + QPointF(-3.5, -tip), center + QPointF(0, tip), center + QPointF(3.5, -tip)});
     }
-
-    style()->drawControl(QStyle::CE_Header, &option, painter, widget);
+    if (m_hoveredIndex >= 0 && orderIndex < m_columns.count() - 1) {
+        color.setAlphaF(0.18);
+        painter->fillRect(QRectF(rect.right() - 1, rect.center().y() - 7, 1, 14), color);
+    }
+    painter->restore();
 }
 
 void KItemListHeaderWidget::updatePressedRoleIndex(const QPointF &pos)
@@ -540,8 +547,8 @@ int KItemListHeaderWidget::roleIndexAt(const QPointF &pos) const
     int index = -1;
     for (const QByteArray &role : std::as_const(m_columns)) {
         ++index;
-        x += m_columnWidths.value(role);
-        if (pos.x() <= x) {
+        x += columnWidth(role);
+        if (!m_collapsedColumns.contains(role) && pos.x() <= x) {
             return index;
         }
     }
@@ -560,7 +567,10 @@ std::optional<const KItemListHeaderWidget::Grip> KItemListHeaderWidget::isAboveR
 
     for (int i = 0; i < m_columns.count(); ++i) {
         const QByteArray role = m_columns[i];
-        x += m_columnWidths.value(role);
+        if (m_collapsedColumns.contains(role)) {
+            continue;
+        }
+        x += columnWidth(role);
         if (x - gripWidthTolerance < position.x() && position.x() < x + gripWidthTolerance) {
             if (i + 1 < m_columns.count()) {
                 return std::optional{Grip{m_columns[i], m_columns[i + 1]}};
@@ -574,7 +584,7 @@ std::optional<const KItemListHeaderWidget::Grip> KItemListHeaderWidget::isAboveR
 QPixmap KItemListHeaderWidget::createRolePixmap(int roleIndex) const
 {
     const QByteArray role = m_columns[roleIndex];
-    const qreal roleWidth = m_columnWidths.value(role);
+    const qreal roleWidth = columnWidth(role);
     const QRect rect(0, 0, roleWidth, size().height());
 
     QImage image(rect.size(), QImage::Format_ARGB32_Premultiplied);
@@ -605,7 +615,7 @@ int KItemListHeaderWidget::targetOfMovingRole() const
     qreal targetLeft = -m_offset + m_leftPadding + unusedSpace();
     while (targetIndex < m_columns.count()) {
         const QByteArray role = m_columns[targetIndex];
-        const qreal targetWidth = m_columnWidths.value(role);
+        const qreal targetWidth = columnWidth(role);
         const qreal targetRight = targetLeft + targetWidth - 1;
 
         const bool isInTarget = (targetWidth >= movingWidth && movingLeft >= targetLeft && movingRight <= targetRight)
@@ -630,7 +640,7 @@ qreal KItemListHeaderWidget::roleXPosition(const QByteArray &role) const
             return x;
         }
 
-        x += m_columnWidths.value(visibleRole);
+        x += columnWidth(visibleRole);
     }
 
     return -1;
@@ -644,7 +654,7 @@ qreal KItemListHeaderWidget::unusedSpace() const
     int unusedSpace = size().width() - m_leftPadding - m_rightPadding;
     for (int i = 0; i < m_columns.count(); ++i) {
         const QByteArray role = m_columns[i];
-        unusedSpace -= m_columnWidths.value(role);
+        unusedSpace -= columnWidth(role);
     }
     return qMax(unusedSpace, 0);
 }

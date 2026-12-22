@@ -62,6 +62,7 @@ DolphinStatusBar::DolphinStatusBar(QWidget *parent)
     // Initialize text label
     m_label = new KSqueezedTextLabel{contentsContainer};
     m_label->setTextFormat(Qt::PlainText);
+    m_label->setForegroundRole(QPalette::PlaceholderText); // VBD: secondary information
     m_label->setTextInteractionFlags(Qt::TextBrowserInteraction | Qt::TextSelectableByKeyboard); // for accessibility but also to allow copy-pasting this text.
 
     // Initialize zoom slider's explanatory label
@@ -153,14 +154,12 @@ DolphinStatusBar::DolphinStatusBar(QWidget *parent)
     readSettings();
     setWhatsThis(xi18nc("@info:whatsthis Statusbar",
                         "<para>This is "
-                        "the <emphasis>Statusbar</emphasis>. It contains three elements "
+                        "the <emphasis>Statusbar</emphasis>. It contains two elements "
                         "by default (left to right):<list><item>A <emphasis>text field"
                         "</emphasis> that displays the size of selected items. If only "
                         "one item is selected the name and type is shown as well.</item>"
                         "<item>A <emphasis>zoom slider</emphasis> that allows you "
-                        "to adjust the size of the icons in the view.</item>"
-                        "<item><emphasis>Space information</emphasis> about the "
-                        "current storage device.</item></list></para>"));
+                        "to adjust the size of the icons in the view.</item></list></para>"));
 }
 
 DolphinStatusBar::~DolphinStatusBar() = default;
@@ -321,7 +320,7 @@ void DolphinStatusBar::updateMode()
         break;
     case GeneralSettings::EnumShowStatusBar::FullWidth:
         setEnabled(true);
-        m_spaceInfo->setShown(true);
+        m_spaceInfo->setShown(false); // VBD: the sidebar shows disk usage
         setVisible(true, WithAnimation);
         break;
     case GeneralSettings::EnumShowStatusBar::Disabled:

@@ -227,9 +227,11 @@ void KItemListGroupHeader::updateSize()
     const QFontMetrics fontMetrics(m_styleOption.font);
     const qreal roleHeight = fontMetrics.height();
 
-    const int y = (m_scrollOrientation == Qt::Vertical) ? padding : horizontalMargin;
+    // VBD: the title sits close to its own items and lines up with their icons
+    const int y = (m_scrollOrientation == Qt::Vertical) ? qMax(qreal(padding), size().height() - roleHeight - 6) : horizontalMargin;
+    const int left = horizontalMargin + padding + (m_styleOption.horizontalMargin == 0 ? 10 : 0);
 
-    m_roleBounds = QRectF(horizontalMargin + padding, y, size().width() - 2 * (padding + horizontalMargin), roleHeight);
+    m_roleBounds = QRectF(left, y, size().width() - 2 * (padding + horizontalMargin), roleHeight);
 
     update();
 }

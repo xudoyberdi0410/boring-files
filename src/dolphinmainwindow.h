@@ -13,6 +13,7 @@
 #include "disabledactionnotifier.h"
 #include "dolphintabwidget.h"
 #include "selectionmode/bottombar.h"
+#include "settings/vbdtoolbardialog.h"
 #include <KActionMenu>
 #include <KConfigWatcher>
 #include <KFileItemActions>
@@ -37,6 +38,7 @@ class DiskSpaceUsageMenu;
 class DolphinBookmarkHandler;
 class DolphinViewActionHandler;
 class DolphinSettingsDialog;
+class MiddleClickActionEventFilter;
 class DolphinViewContainer;
 class DolphinRemoteEncoding;
 class DolphinTabWidget;
@@ -271,6 +273,9 @@ protected:
     /** @see QObject::event() */
     bool event(QEvent *event) override;
 
+    /** VBD: replaces the context menu of the toolbar */
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
     /** @see QWidget::showEvent() */
     void showEvent(QShowEvent *event) override;
 
@@ -293,6 +298,9 @@ protected Q_SLOTS:
      * based on the newly changed toolbar configuration.
      */
     void saveNewToolbarConfig() override;
+
+    /** VBD: opens a window of our own instead of KEditToolBar */
+    void configureToolbars() override;
 
 private Q_SLOTS:
     /**
@@ -501,6 +509,12 @@ private Q_SLOTS:
 
     /** Opens the settings dialog for Dolphin. */
     void editSettings();
+
+public:
+    /** VBD: the same window, open at the page of the trash. */
+    void editTrashSettings();
+
+private Q_SLOTS:
 
     /** Updates the state of the 'Show Full Location' action. */
     void slotEditableStateChanged(bool editable);
@@ -781,6 +795,21 @@ private:
     };
 
     KNewFileMenu *m_newFileMenu;
+    /** VBD: reads the buttons of the toolbar from the file again, the same as KEditToolBar does */
+    void rebuildToolBar();
+    QPointer<VbdToolBarDialog> m_toolBarDialog;
+    QHash<QString, VbdToolBarDialog::Look> m_looks; // before the changes of the user
+    MiddleClickActionEventFilter *m_toolBarMiddleClick = nullptr;
+    /** VBD: the menu of a right click on the toolbar */
+    void showToolBarMenu(const QPoint &globalPos);
+
+    // VBD: rows of the "..." menu, made when it first opens
+    QAction *m_menuTiles = nullptr;
+    QMenu *m_menuNewFile = nullptr;
+    QMenu *m_menuPanels = nullptr;
+    QAction *m_menuSelect = nullptr;
+    QAction *m_menuFilter = nullptr;
+    QAction *m_menuSettings = nullptr;
     DolphinTabWidget *m_tabWidget;
     DolphinViewContainer *m_activeViewContainer;
 

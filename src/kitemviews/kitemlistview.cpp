@@ -245,7 +245,7 @@ void KItemListView::setVisibleRoles(const QList<QByteArray> &roles)
             // The column-width of new roles are still 0. Apply the preferred
             // column-width as default with.
             for (const QByteArray &role : std::as_const(m_visibleRoles)) {
-                if (m_headerWidget->columnWidth(role) == 0) {
+                if (m_headerWidget->storedColumnWidth(role) == 0) {
                     const qreal width = m_headerWidget->preferredColumnWidth(role);
                     m_headerWidget->setColumnWidth(role, width);
                 }
@@ -401,9 +401,7 @@ void KItemListView::setGeometry(const QRectF &rect)
         if (m_headerWidget->automaticColumnResizing()) {
             applyAutomaticColumnWidths();
         } else {
-            const qreal requiredWidth = m_headerWidget->leftPadding() + columnWidthsSum() + m_headerWidget->rightPadding();
-            const QSizeF dynamicItemSize(qMax(newSize.width(), requiredWidth), m_itemSize.height());
-            m_layouter->setItemSize(dynamicItemSize);
+            fitCustomColumnWidths();
         }
     }
 
@@ -895,7 +893,7 @@ void KItemListView::setHeaderVisible(bool visible)
         const QSize headerSize = style()->sizeFromContents(QStyle::CT_HeaderSection, &option, QSize());
 
         m_headerWidget->setPos(0, 0);
-        m_headerWidget->resize(size().width(), headerSize.height());
+        m_headerWidget->resize(size().width(), qMax(34, headerSize.height()));
         m_headerWidget->setModel(m_model);
         m_headerWidget->setColumns(m_visibleRoles);
         m_headerWidget->setZValue(10.0); // always on top of the items
@@ -908,7 +906,7 @@ void KItemListView::setHeaderVisible(bool visible)
         connect(m_headerWidget, &KItemListHeaderWidget::columnHovered, this, &KItemListView::columnHovered);
         connect(m_headerWidget, &KItemListHeaderWidget::columnUnHovered, this, &KItemListView::columnUnHovered);
 
-        m_layouter->setHeaderHeight(headerSize.height());
+        m_layouter->setHeaderHeight(m_headerWidget->size().height());
         m_headerWidget->setVisible(true);
     } else if (!visible && m_headerWidget->isVisible()) {
         disconnect(m_headerWidget, &KItemListHeaderWidget::columnWidthChanged, this, &KItemListView::slotHeaderColumnWidthChanged);
@@ -2684,7 +2682,7 @@ QHash<QByteArray, qreal> KItemListView::preferredColumnWidths(const KItemRangeLi
     const int headerMargin = m_headerWidget->style()->pixelMetric(QStyle::PM_HeaderMargin);
     for (const QByteArray &visibleRole : std::as_const(m_visibleRoles)) {
         const QString headerText = m_model->roleDescription(visibleRole);
-        const qreal headerWidth = fontMetrics.horizontalAdvance(headerText) + gripMargin + headerMargin * 2;
+        const qreal headerWidth = fontMetrics.horizontalAdvance(headerText) + gripMargin + headerMargin * 2 + 32; // VBD: room for the sort arrow
         widths.insert(visibleRole, headerWidth);
     }
 
@@ -2725,7 +2723,7 @@ QHash<QByteArray, qreal> KItemListView::preferredColumnWidths(const KItemRangeLi
 void KItemListView::applyColumnWidthsFromHeader()
 {
     // Apply the new size to the layouter
-    const qreal requiredWidth = m_headerWidget->leftPadding() + columnWidthsSum() + m_headerWidget->rightPadding();
+    const qreal requiredWidth = m_headerWidget->leftPadding() + columnWidthsSum() + rightPaddingBesideScrollBar();
     const QSizeF dynamicItemSize(qMax(size().width(), requiredWidth), m_itemSize.height());
     m_layouter->setItemSize(dynamicItemSize);
 
@@ -2742,7 +2740,7 @@ void KItemListView::updateWidgetColumnWidths(KItemListWidget *widget)
     for (const QByteArray &role : std::as_const(m_visibleRoles)) {
         widget->setColumnWidth(role, m_headerWidget->columnWidth(role));
     }
-    widget->setSidePadding(m_headerWidget->leftPadding(), m_headerWidget->rightPadding());
+    widget->setSidePadding(m_headerWidget->leftPadding(), rightPaddingBesideScrollBar());
 }
 
 void KItemListView::updatePreferredColumnWidths(const KItemRangeList &itemRanges)
@@ -2788,7 +2786,86 @@ void KItemListView::updatePreferredColumnWidths(const KItemRangeList &itemRanges
 
     if (m_headerWidget->automaticColumnResizing()) {
         applyAutomaticColumnWidths();
+    } else {
+        fitCustomColumnWidths();
     }
+}
+
+qreal KItemListView::rightPaddingBesideScrollBar() const
+{
+    return qMax(qreal(0), m_headerWidget->rightPadding() - m_scrollBarWidth);
+}
+
+bool KItemListView::setScrollBarWidth(qreal width)
+{
+    if (m_scrollBarWidth == width) {
+        return false;
+    }
+    m_scrollBarWidth = width;
+    return true;
+}
+
+qreal KItemListView::minimumTypeColumnWidth() const
+{
+    // enough for "Folder" and "Markdown document" cut in the second word
+    return m_styleOption.padding * 6 + QFontMetricsF(m_styleOption.font).averageCharWidth() * 13;
+}
+
+void KItemListView::collapseColumns()
+{
+    QSet<QByteArray> collapsed;
+    if (m_visibleRoles.count() > 1) {
+        const bool automatic = m_headerWidget->automaticColumnResizing();
+        const QByteArray firstRole = m_visibleRoles.first();
+        const auto needed = [&](const QByteArray &role) {
+            const qreal preferred = m_headerWidget->preferredColumnWidth(role);
+            if (role == "type") {
+                return qMin(automatic ? preferred : m_headerWidget->storedColumnWidth(role), minimumTypeColumnWidth());
+            }
+            return automatic ? preferred : qMax(preferred, m_headerWidget->storedColumnWidth(role));
+        };
+
+        qreal free = size().width() - m_headerWidget->leftPadding() - rightPaddingBesideScrollBar() - (m_styleOption.iconSize + 126);
+        QList<QByteArray> candidates; // the type goes first, then from the last column to the second
+        for (const QByteArray &role : std::as_const(m_visibleRoles)) {
+            if (role != firstRole) {
+                free -= needed(role);
+                candidates.prepend(role);
+            }
+        }
+        if (candidates.removeOne("type")) {
+            candidates.prepend("type");
+        }
+        for (const QByteArray &role : std::as_const(candidates)) {
+            if (free >= 0 || size().width() <= 0) {
+                break;
+            }
+            free += needed(role);
+            collapsed.insert(role);
+        }
+    }
+    m_headerWidget->setCollapsedColumns(collapsed);
+}
+
+void KItemListView::fitCustomColumnWidths()
+{
+    collapseColumns();
+    const qreal available = size().width() - m_headerWidget->leftPadding() - rightPaddingBesideScrollBar();
+    if (m_visibleRoles.isEmpty() || available <= 0) {
+        return;
+    }
+    qreal others = 0;
+    for (const QByteArray &role : std::as_const(m_visibleRoles)) {
+        if (role == m_visibleRoles.first()) {
+            continue;
+        }
+        if (role != "type") {
+            m_headerWidget->setColumnWidth(role, qMax(m_headerWidget->storedColumnWidth(role), m_headerWidget->preferredColumnWidth(role)));
+        }
+        others += m_headerWidget->columnWidth(role);
+    }
+    m_headerWidget->setColumnWidth(m_visibleRoles.first(), qMax(available - others, qreal(m_styleOption.iconSize + 126)));
+    applyColumnWidthsFromHeader();
 }
 
 void KItemListView::updatePreferredColumnWidths()
@@ -2811,16 +2888,31 @@ void KItemListView::applyAutomaticColumnWidths()
     // size does not use the available view-size the size of the
     // first role will get stretched.
 
+    collapseColumns();
     for (const QByteArray &role : std::as_const(m_visibleRoles)) {
         const qreal preferredWidth = m_headerWidget->preferredColumnWidth(role);
         m_headerWidget->setColumnWidth(role, preferredWidth);
     }
 
     const QByteArray firstRole = m_visibleRoles.first();
+    // VBD: in a narrow view the type gives way first. Nothing here depends on the items, so the columns do not jump
+    constexpr qreal comfortableFirstColumnWidth = 200;
+    constexpr qreal minFirstColumnWidth = 150;
+    if (firstRole != "type" && m_visibleRoles.contains("type") && m_headerWidget->columnWidth("type") > 0) {
+        const qreal typeWidth = m_headerWidget->columnWidth("type");
+        const qreal others = columnWidthsSum() - m_headerWidget->columnWidth(firstRole) - typeWidth;
+        const qreal left = qMin(size().width() - m_headerWidget->leftPadding() - rightPaddingBesideScrollBar() - others - comfortableFirstColumnWidth,
+                                (size().width() + m_scrollBarWidth) / 5);
+        const qreal minTypeWidth = qMin(typeWidth, minimumTypeColumnWidth());
+        m_headerWidget->setColumnWidth("type", qBound(minTypeWidth, left, typeWidth));
+    }
+    if (m_visibleRoles.count() > 1) {
+        m_headerWidget->setColumnWidth(firstRole, qMax(minFirstColumnWidth, m_headerWidget->columnWidth(firstRole)));
+    }
     qreal firstColumnWidth = m_headerWidget->columnWidth(firstRole);
     QSizeF dynamicItemSize = m_itemSize;
 
-    qreal requiredWidth = m_headerWidget->leftPadding() + columnWidthsSum() + m_headerWidget->rightPadding();
+    qreal requiredWidth = m_headerWidget->leftPadding() + columnWidthsSum() + rightPaddingBesideScrollBar();
     // By default we want the same padding symmetrically on both sides of the view. This improves UX, looks better and increases the chances of users figuring
     // out that the padding area can be used for deselecting and dropping files.
     const qreal availableWidth = size().width();
@@ -2837,7 +2929,7 @@ void KItemListView::applyAutomaticColumnWidths()
             // TODO: A proper calculation of the minimum width depends on the implementation
             // of KItemListWidget. Probably a kind of minimum size-hint should be introduced
             // later.
-            const qreal minWidth = qMin(firstColumnWidth, qreal(m_styleOption.iconSize * 2 + 200));
+            const qreal minWidth = minFirstColumnWidth;
             if (shrinkedFirstColumnWidth < minWidth) {
                 shrinkedFirstColumnWidth = minWidth;
             }

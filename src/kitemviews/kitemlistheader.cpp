@@ -37,7 +37,7 @@ void KItemListHeader::setColumnWidth(const QByteArray &role, qreal width)
 
 qreal KItemListHeader::columnWidth(const QByteArray &role) const
 {
-    return m_headerWidget->columnWidth(role);
+    return m_headerWidget->storedColumnWidth(role); // VBD: a collapsed column keeps its saved width
 }
 
 void KItemListHeader::setColumnWidths(const QHash<QByteArray, qreal> &columnWidths)

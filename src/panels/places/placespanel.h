@@ -17,6 +17,7 @@
 #include <Solid/SolidNamespace> // Solid::ErrorType
 
 class QTimer;
+class VbdPlacesDelegate;
 namespace Solid
 {
 class StorageAccess;
@@ -48,6 +49,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void errorMessage(const QString &error);
+    void trashSettingsRequested();
     void storageTearDownRequested(const QString &mountPath);
     void storageTearDownExternallyRequested(const QString &mountPath);
     void storageTearDownSuccessful();
@@ -71,6 +73,7 @@ private:
 
     QList<QAction *> m_customContextMenuActions;
 
+    VbdPlacesDelegate *m_vbdDelegate;
     QPersistentModelIndex m_indexToTearDown;
 
     std::unique_ptr<QAction> m_configureTrashAction;

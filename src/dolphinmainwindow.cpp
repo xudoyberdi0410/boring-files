@@ -33,6 +33,7 @@
 #endif
 #include "settings/dolphinsettingsdialog.h"
 #include "statusbar/diskspaceusagemenu.h"
+#include "vbdmenus.h"
 #include "views/dolphinnewfilemenuobserver.h"
 #include "views/dolphinremoteencoding.h"
 #include "views/dolphinviewactionhandler.h"
@@ -76,9 +77,11 @@
 
 #include <kwidgetsaddons_version.h>
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QContextMenuEvent>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDomDocument>
@@ -86,16 +89,19 @@
 #include <QLineEdit>
 #include <QMenuBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QSharedPointer>
 #include <QShowEvent>
 #include <QStandardPaths>
+#include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
 #include <QtConcurrentRun>
 #include <dolphindebug.h>
 
 #include <algorithm>
+#include <array>
 
 #if HAVE_X11
 #include <KStartupInfo>
@@ -215,8 +221,27 @@ DolphinMainWindow::DolphinMainWindow()
 #endif
     setupFileItemActions();
 
+    // VBD: these had no icon that suits a button
+    for (const auto &[name, iconName] : {std::pair{"url_navigators", "vbd-place-folder"},
+                                         {"show_places_panel", "sidebar-show-symbolic"},
+                                         {"show_folders_panel", "view-list-tree"},
+                                         {"show_terminal_panel", "vbd-terminal"},
+                                         {"open_terminal", "vbd-terminal"},
+                                         {"open_terminal_here", "vbd-terminal"}}) {
+        if (QAction *action = actionCollection()->action(QLatin1String(name)); action && QIcon::hasThemeIcon(QLatin1String(iconName))) {
+            action->setIcon(QIcon::fromTheme(QLatin1String(iconName)));
+        }
+    }
+    m_looks = VbdToolBarDialog::looks(this);
+
     const bool usePhoneUi{KRuntimePlatform::runtimePlatform().contains(QLatin1String("phone"))};
     setupGUI(Save | Create | ToolBar, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphinui.rc file */);
+    // VBD: filled by the view containers, see DolphinViewContainer::placeStatusBarInWindow()
+    auto *windowStatusBar = new QStatusBar(this);
+    windowStatusBar->setObjectName(QStringLiteral("vbdStatusBar"));
+    windowStatusBar->setSizeGripEnabled(false);
+    windowStatusBar->hide();
+    setStatusBar(windowStatusBar);
     stateChanged(QStringLiteral("new_file"));
 
     QClipboard *clipboard = QApplication::clipboard();
@@ -257,9 +282,10 @@ DolphinMainWindow::DolphinMainWindow()
     updateNavigatorsBackground();
 
     // enable middle-click on back/forward/up to open in a new tab
-    auto *middleClickEventFilter = new MiddleClickActionEventFilter(this);
-    connect(middleClickEventFilter, &MiddleClickActionEventFilter::actionMiddleClicked, this, &DolphinMainWindow::slotToolBarActionMiddleClicked);
-    toolBar()->installEventFilter(middleClickEventFilter);
+    m_toolBarMiddleClick = new MiddleClickActionEventFilter(this);
+    connect(m_toolBarMiddleClick, &MiddleClickActionEventFilter::actionMiddleClicked, this, &DolphinMainWindow::slotToolBarActionMiddleClicked);
+    toolBar()->installEventFilter(m_toolBarMiddleClick);
+    toolBar()->installEventFilter(this);
 
     setupWhatsThis();
 
@@ -835,6 +861,14 @@ void DolphinMainWindow::updateNewMenu()
 {
     m_newFileMenu->checkUpToDate();
     m_newFileMenu->setWorkingDirectory(activeViewContainer()->url());
+    // VBD: "LibreOffice Calc  ..." and the like
+    static const QRegularExpression dots(QStringLiteral("\\s*(\\.\\.\\.|…)$"));
+    const auto entries = m_newFileMenu->menu()->actions();
+    for (QAction *entry : entries) {
+        if (const QString text = entry->text(); text.contains(dots)) {
+            entry->setText(QString(text).remove(dots));
+        }
+    }
 }
 
 void DolphinMainWindow::createDirectory(const QUrl &parent)
@@ -1498,6 +1532,12 @@ void DolphinMainWindow::editSettings()
     }
 }
 
+void DolphinMainWindow::editTrashSettings()
+{
+    editSettings();
+    m_settingsDialog->showTrash();
+}
+
 void DolphinMainWindow::handleUrl(const QUrl &url)
 {
     delete m_lastHandleUrlOpenJob;
@@ -1576,8 +1616,48 @@ void DolphinMainWindow::updateHamburgerMenu()
     if (!menu) {
         menu = new QMenu(this);
         hamburgerMenu->setMenu(menu);
-        hamburgerMenu->hideActionsOf(ac->action(QStringLiteral("basic_actions"))->menu());
-        hamburgerMenu->hideActionsOf(qobject_cast<KToolBarPopupAction *>(ac->action(QStringLiteral("zoom")))->popupMenu());
+        // VBD: whatever is not in this menu KHamburgerMenu puts into "More" at its end
+        const auto action = [ac](const char *name) {
+            return ac->action(QLatin1String(name));
+        };
+        m_menuTiles = new VbdMenu::Tiles({{action("create_dir"), i18nc("@action:inmenu", "New folder")},
+                                          {action("new_tab"), i18nc("@action:inmenu", "New tab")},
+                                          {action("file_new"), i18nc("@action:inmenu", "New window")},
+                                          {action("open_terminal"), i18nc("@action:inmenu", "Terminal"), QStringLiteral("vbd-terminal")}},
+                                         true,
+                                         this);
+        m_menuNewFile = new QMenu(i18nc("@title:menu", "New file"), this);
+        m_menuNewFile->setIcon(QIcon::fromTheme(QStringLiteral("document-new")));
+        connect(m_menuNewFile, &QMenu::aboutToShow, this, [this] {
+            updateNewMenu();
+            m_menuNewFile->clear();
+            bool files = false; // the first entry is the folder, it has a tile
+            const auto entries = m_newFileMenu->menu()->actions();
+            for (QAction *entry : entries) {
+                files = files || entry->data().isValid();
+                if (files) {
+                    m_menuNewFile->addAction(entry);
+                }
+            }
+        });
+        m_menuPanels = new QMenu(i18nc("@title:menu", "Panels"), this);
+        m_menuPanels->setIcon(action("panels")->icon());
+        m_menuPanels->addActions(action("panels")->menu()->actions());
+        m_menuSelect = VbdMenu::alias(action("toggle_selection_mode"), i18nc("@action:inmenu", "Select files"), this);
+        m_menuFilter = VbdMenu::alias(action("show_filter_bar"), i18nc("@action:inmenu", "Filter"), this);
+        m_menuSettings = VbdMenu::alias(ac->action(KStandardAction::name(KStandardAction::Preferences)), i18nc("@action:inmenu", "Settings…"), this);
+
+        auto *shown = new QMenu(this); // already here under other names, not needed in "More"
+        shown->addActions({action("create_dir"),
+                           action("new_tab"),
+                           action("file_new"),
+                           action("open_terminal"),
+                           action("new_menu"),
+                           action("panels"),
+                           action("toggle_selection_mode"),
+                           action("show_filter_bar"),
+                           ac->action(KStandardAction::name(KStandardAction::Preferences))});
+        hamburgerMenu->hideActionsOf(shown);
     } else {
         menu->clear();
     }
@@ -1590,70 +1670,35 @@ void DolphinMainWindow::updateHamburgerMenu()
         menu->addSeparator();
     }
 
-    // This group of actions (until the next separator) contains all the most basic actions
-    // necessary to use Dolphin effectively.
-    menu->addAction(ac->action(QStringLiteral("go_back")));
-    menu->addAction(ac->action(QStringLiteral("go_forward")));
+    menu->addAction(m_menuTiles);
+    m_menuNewFile->menuAction()->setEnabled(m_newFileMenu->isEnabled());
+    menu->addMenu(m_menuNewFile);
+    menu->addSeparator();
 
-    menu->addMenu(m_newFileMenu->menu());
-    if (!toolBar()->isVisible() || !toolbarActions.contains(ac->action(QStringLiteral("toggle_selection_mode_tool_bar")))) {
-        menu->addAction(ac->action(QStringLiteral("toggle_selection_mode")));
-    }
-    menu->addAction(ac->action(QStringLiteral("basic_actions")));
-    menu->addAction(ac->action(KStandardAction::name(KStandardAction::Undo)));
-    menu->addAction(ac->action(KStandardAction::name(KStandardAction::Redo)));
+    menu->addAction(ac->action(QStringLiteral("go_back"))); // left out while they are on the toolbar
+    menu->addAction(ac->action(QStringLiteral("go_forward")));
+    menu->addAction(m_menuSelect);
     if (!toolBar()->isVisible()
         || (!toolbarActions.contains(ac->action(QStringLiteral("toggle_search")))
             && !toolbarActions.contains(ac->action(QStringLiteral("open_preferred_search_tool"))))) {
         menu->addAction(ac->action(KStandardAction::name(KStandardAction::Find)));
-        // This way a search action will only be added if none of the three available
-        // search actions is present on the toolbar.
     }
-    if (!toolBar()->isVisible() || !toolbarActions.contains(ac->action(QStringLiteral("toggle_filter")))) {
-        menu->addAction(ac->action(QStringLiteral("show_filter_bar")));
-        // This way a filter action will only be added if none of the two available
-        // filter actions is present on the toolbar.
+    menu->addAction(m_menuFilter);
+    for (const auto id : {KStandardAction::Undo, KStandardAction::Redo}) {
+        if (QAction *action = ac->action(KStandardAction::name(id)); action->isEnabled()) {
+            menu->addAction(action);
+        }
     }
-    menu->addSeparator();
-
-    // The second group of actions (up until the next separator) contains actions for opening
-    // additional views to interact with the file system.
-    menu->addAction(ac->action(QStringLiteral("file_new")));
-    menu->addAction(ac->action(QStringLiteral("new_tab")));
     if (ac->action(QStringLiteral("undo_close_tab"))->isEnabled()) {
         menu->addAction(ac->action(QStringLiteral("closed_tabs")));
     }
-    menu->addAction(ac->action(QStringLiteral("open_terminal")));
     menu->addSeparator();
 
-    // The third group contains actions to change what one sees in the view
-    // and to change the more general UI.
-    if (!toolBar()->isVisible()
-        || ((!toolbarActions.contains(ac->action(QStringLiteral("icons"))) && !toolbarActions.contains(ac->action(QStringLiteral("compact")))
-             && !toolbarActions.contains(ac->action(QStringLiteral("details"))) && !toolbarActions.contains(ac->action(QStringLiteral("view_mode"))))
-            && !toolbarActions.contains(ac->action(QStringLiteral("view_settings"))))) {
-        menu->addAction(ac->action(QStringLiteral("view_mode")));
-    }
     if (!toolBar()->isVisible() || !toolbarActions.contains(ac->action(QStringLiteral("view_settings")))) {
-        menu->addAction(ac->action(QStringLiteral("show_hidden_files")));
-        menu->addAction(ac->action(QStringLiteral("sort")));
-        menu->addAction(ac->action(QStringLiteral("additional_info")));
-        if (!GeneralSettings::showStatusBar() || !GeneralSettings::showZoomSlider()) {
-            menu->addAction(ac->action(QStringLiteral("zoom")));
-        }
+        menu->addAction(ac->action(QStringLiteral("view_settings")));
     }
-    menu->addAction(ac->action(QStringLiteral("panels")));
-
-    // The "Configure" menu is not added to the actionCollection() because there is hardly
-    // a good reason for users to put it on their toolbar.
-    auto configureMenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:inmenu menu for configure actions", "Configure"));
-    configureMenu->addAction(actionCollection()->action(QStringLiteral("window_color_sheme")));
-    configureMenu->addSeparator();
-    configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::SwitchApplicationLanguage)));
-    configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::KeyBindings)));
-    configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::ConfigureToolbars)));
-    configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
-    hamburgerMenu->hideActionsOf(configureMenu);
+    menu->addMenu(m_menuPanels);
+    menu->addAction(m_menuSettings);
 }
 
 void DolphinMainWindow::slotPlaceActivated(const QUrl &url)
@@ -2561,6 +2606,7 @@ void DolphinMainWindow::setupDockWidgets()
     });
     connect(m_placesPanel, &PlacesPanel::openInSplitViewRequested, this, &DolphinMainWindow::openInSplitView);
     connect(m_placesPanel, &PlacesPanel::errorMessage, this, &DolphinMainWindow::showErrorMessage);
+    connect(m_placesPanel, &PlacesPanel::trashSettingsRequested, this, &DolphinMainWindow::editTrashSettings);
     connect(this, &DolphinMainWindow::urlChanged, m_placesPanel, &PlacesPanel::setUrl);
     connect(placesDock, &DolphinDockWidget::visibilityChanged, &DolphinUrlNavigatorsController::slotPlacesPanelVisibilityChanged);
     connect(placesDock, &DolphinDockWidget::visibilityChanged, this, &DolphinMainWindow::slotPlacesPanelVisibilityChanged);
@@ -3182,6 +3228,164 @@ QSize DolphinMainWindow::sizeHint() const
     return KXmlGuiWindow::sizeHint().expandedTo(QSize(760, 550));
 }
 
+bool DolphinMainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::ContextMenu && watched == toolBar()) {
+        showToolBarMenu(static_cast<QContextMenuEvent *>(event)->globalPos());
+        event->accept();
+        return true;
+    }
+    return KXmlGuiWindow::eventFilter(watched, event);
+}
+
+void DolphinMainWindow::showToolBarMenu(const QPoint &globalPos)
+{
+    KToolBar *bar = toolBar();
+    QAction *clicked = bar->actionAt(bar->mapFromGlobal(globalPos));
+    auto *button = qobject_cast<QToolButton *>(bar->widgetForAction(clicked));
+
+    // Back and Forward: their history, the same as after a long press
+    if (button && button->isEnabled() && (button->popupMode() == QToolButton::DelayedPopup || button->popupMode() == QToolButton::MenuButtonPopup)) {
+        auto *withPopup = qobject_cast<KToolBarPopupAction *>(clicked);
+        if (QMenu *own = withPopup ? withPopup->popupMenu() : clicked->menu()) {
+            own->popup(globalPos);
+            return;
+        }
+    }
+
+    auto *menu = new QMenu(this);
+    menu->setObjectName(QStringLiteral("vbdToolBarMenu"));
+    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    menu->setMinimumWidth(VbdMenu::Width);
+
+    auto *styles = new QActionGroup(menu);
+    const auto style = [this, bar, styles](Qt::ToolButtonStyle value, const char *iconName) {
+        auto *action = new QAction(QIcon::fromTheme(QLatin1String(iconName)), QString(), styles);
+        action->setCheckable(true);
+        action->setChecked(bar->toolButtonStyle() == value);
+        connect(action, &QAction::triggered, bar, [this, bar, value] {
+            bar->setToolButtonStyle(value);
+            setSettingsDirty();
+        });
+        return action;
+    };
+    menu->addAction(new VbdMenu::Tiles({{style(Qt::ToolButtonIconOnly, "vbd-label-none"), i18nc("@action:inmenu toolbar buttons", "Icons only")},
+                                        {style(Qt::ToolButtonTextBesideIcon, "vbd-label-beside"), i18nc("@action:inmenu toolbar buttons", "Text beside")},
+                                        {style(Qt::ToolButtonTextUnderIcon, "vbd-label-below"), i18nc("@action:inmenu toolbar buttons", "Text below")},
+                                        {style(Qt::ToolButtonTextOnly, "vbd-label-only"), i18nc("@action:inmenu toolbar buttons", "Text only")}},
+                                       false,
+                                       menu));
+
+    static constexpr std::array sizes{16, 22, 32, 48};
+    const auto level = [](int size) {
+        return int(std::min<std::ptrdiff_t>(std::lower_bound(sizes.begin(), sizes.end(), size) - sizes.begin(), sizes.size() - 1));
+    };
+    auto *size = new VbdMenu::Slider(i18nc("@label:slider size of the icons", "Size"), sizes.size() - 1, menu);
+    size->setValue(level(bar->iconSize().width()));
+    size->changed = [this, bar](int value) {
+        bar->setIconDimensions(sizes[value]);
+        setSettingsDirty();
+    };
+    size->reset = [this, bar, size, level] {
+        bar->setIconDimensions(bar->iconSizeDefault());
+        size->setValue(level(bar->iconSizeDefault()));
+        setSettingsDirty();
+    };
+    menu->addAction(size);
+
+    // Only next to the icons may a button go without its text
+    if (button && bar->toolButtonStyle() == Qt::ToolButtonTextBesideIcon && !clicked->iconText().isEmpty()) {
+        auto *text = new QAction(menu);
+        text->setCheckable(true);
+        text->setChecked(clicked->priority() >= QAction::NormalPriority);
+        connect(text, &QAction::triggered, clicked, [this, clicked](bool on) {
+            clicked->setPriority(on ? QAction::NormalPriority : QAction::LowPriority);
+            QDomDocument document;
+            document.setContent(KXMLGUIFactory::readConfigFile(xmlFile(), componentName()));
+            QDomElement properties = KXMLGUIFactory::actionPropertiesElement(document);
+            KXMLGUIFactory::findActionByName(properties, clicked->objectName(), true).setAttribute(QStringLiteral("priority"), clicked->priority());
+            KXMLGUIFactory::saveConfigFile(document, xmlFile(), componentName());
+        });
+        menu->addAction(new VbdMenu::Switch(text, i18nc("@option:check %1 is the name of a button", "Text on “%1”", clicked->iconText()), menu));
+    }
+    menu->addSeparator();
+
+    const QList<std::pair<Qt::ToolBarArea, QString>> areas{{Qt::TopToolBarArea, i18nc("@item:inmenu toolbar position", "Top")},
+                                                           {Qt::BottomToolBarArea, i18nc("@item:inmenu toolbar position", "Bottom")},
+                                                           {Qt::LeftToolBarArea, i18nc("@item:inmenu toolbar position", "Left")},
+                                                           {Qt::RightToolBarArea, i18nc("@item:inmenu toolbar position", "Right")}};
+    QMenu *position = menu->addMenu(QString());
+    auto *positions = new QActionGroup(position);
+    for (const auto &[area, name] : areas) {
+        const bool current = toolBarArea(bar) == area;
+        if (current) {
+            position->setTitle(i18nc("@title:menu", "Position") + QLatin1Char('\t') + name);
+        }
+        if (bar->isAreaAllowed(area)) {
+            QAction *action = position->addAction(name);
+            action->setCheckable(true);
+            action->setChecked(current);
+            positions->addAction(action);
+            connect(action, &QAction::triggered, bar, [this, bar, area = area] {
+                addToolBar(area, bar);
+                setSettingsDirty();
+            });
+        }
+    }
+    position->addSeparator();
+    QAction *drag = position->addAction(i18nc("@option:check", "Move by dragging"));
+    drag->setCheckable(true);
+    drag->setChecked(!KToolBar::toolBarsLocked());
+    connect(drag, &QAction::triggered, bar, [this](bool on) {
+        KToolBar::setToolBarsLocked(!on);
+        setSettingsDirty();
+    });
+
+    QAction *configure = actionCollection()->action(KStandardAction::name(KStandardAction::ConfigureToolbars));
+    QAction *buttons = VbdMenu::alias(configure, i18nc("@action:inmenu", "Choose buttons…"), menu);
+    buttons->setIcon(QIcon()); // one icon would shift the text of every row
+    menu->addAction(buttons);
+
+    // below the toolbar, which shows every change while the menu is open
+    QPoint pos = globalPos;
+    if (toolBarArea(bar) == Qt::TopToolBarArea) {
+        pos.setY(bar->mapToGlobal(QPoint(0, bar->height())).y());
+    }
+    menu->popup(pos);
+}
+
+void DolphinMainWindow::configureToolbars()
+{
+    if (!m_toolBarDialog) {
+        m_toolBarDialog = new VbdToolBarDialog(this, m_looks);
+        m_toolBarDialog->setAttribute(Qt::WA_DeleteOnClose);
+        connect(m_toolBarDialog, &VbdToolBarDialog::layoutChanged, this, &DolphinMainWindow::rebuildToolBar);
+    }
+    m_toolBarDialog->show();
+    m_toolBarDialog->raise();
+    m_toolBarDialog->activateWindow();
+}
+
+void DolphinMainWindow::rebuildToolBar()
+{
+    setUpdatesEnabled(false);
+    KConfigGroup config(KSharedConfig::openConfig(), QString());
+    saveMainWindowSettings(config); // saveNewToolbarConfig() reads it back
+    const auto clients = guiFactory()->clients();
+    for (auto it = clients.crbegin(); it != clients.crend(); ++it) {
+        guiFactory()->removeClient(*it);
+    }
+    const QString file = xmlFile();
+    setXMLGUIBuildDocument(QDomDocument());
+    loadStandardsXmlFile();
+    setXMLFile(file, true);
+    for (KXMLGUIClient *client : clients) {
+        guiFactory()->addClient(client);
+    }
+    saveNewToolbarConfig();
+    setUpdatesEnabled(true);
+}
+
 void DolphinMainWindow::saveNewToolbarConfig()
 {
     KXmlGuiWindow::saveNewToolbarConfig(); // Applies the new config. This has to be called first
@@ -3193,6 +3397,8 @@ void DolphinMainWindow::saveNewToolbarConfig()
 
     updateAllowedToolbarAreas();
     updateNavigatorsBackground();
+    toolBar()->installEventFilter(this); // it may be a new one
+    toolBar()->installEventFilter(m_toolBarMiddleClick);
     (static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu))))->hideActionsOf(toolBar());
 }
 

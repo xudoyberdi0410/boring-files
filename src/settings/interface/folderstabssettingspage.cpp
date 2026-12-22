@@ -206,6 +206,7 @@ void FoldersTabsSettingsPage::applySettings()
         connect(job, &KJob::result, this, [this, settings, url](KJob *job) {
             if (job->error() == 0 && qobject_cast<KIO::StatJob *>(job)->statResult().isDir()) {
                 settings->setHomeUrl(url.toDisplayString(QUrl::PreferLocalFile));
+                settings->save(); // the answer comes after the save() below
             } else {
                 showSetDefaultDirectoryError();
             }

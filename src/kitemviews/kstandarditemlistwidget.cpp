@@ -537,7 +537,7 @@ QRectF KStandardItemListWidget::selectionRectFull() const
                 rect.setLeft(size().width() - m_columnWidthSum - rightPadding());
             }
         }
-        return rect.adjusted(-padding, 0, padding, 0);
+        return rect.adjusted(-padding, 1, padding, -1); // VBD: neighbours do not merge
     } else {
         if (m_layout == CompactLayout) {
             return rect().adjusted(-padding, 0, padding, 0);
@@ -996,8 +996,11 @@ void KStandardItemListWidget::updateRoleEditorGeometry()
 
     auto *parent = scene()->views()[0];
     QRectF rect = roleEditingRect(editedRole());
-    const int frameWidth = m_roleEditor->frameWidth();
-    rect.adjust(-frameWidth, -frameWidth, frameWidth, frameWidth);
+    // VBD: the field is wider than the name, the name itself stays where it was
+    rect.adjust(-KItemListRoleEditor::HorizontalMargin,
+                -KItemListRoleEditor::VerticalMargin,
+                m_layout == DetailsLayout ? 0 : KItemListRoleEditor::HorizontalMargin,
+                KItemListRoleEditor::VerticalMargin);
     rect.translate(pos());
     if (rect.right() > parent->width()) {
         rect.setWidth(parent->width() - rect.left());
@@ -1547,6 +1550,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
             }
             requiredWidth = m_customizedFontMetrics.horizontalAdvance(text);
         }
+        if (roleWidth <= 0) { // VBD: a collapsed column
+            text.clear();
+            requiredWidth = 0;
+        }
 
         TextInfo *textInfo = m_textInfo.value(role);
         textInfo->staticText.setText(text);
@@ -1594,7 +1601,7 @@ void KStandardItemListWidget::updateAdditionalInfoTextColor()
     // is not used as this might lead to unreadable text for some color schemes. Instead
     // the text color c1 is slightly mixed with the background color.
     const QColor c2 = styleOption().palette.base().color();
-    const int p1 = 70;
+    const int p1 = 62;
     const int p2 = 100 - p1;
     m_additionalInfoTextColor =
         QColor((c1.red() * p1 + c2.red() * p2) / 100, (c1.green() * p1 + c2.green() * p2) / 100, (c1.blue() * p1 + c2.blue() * p2) / 100);

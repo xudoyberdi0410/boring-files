@@ -111,11 +111,10 @@
         <text context="@title:menu">Main Toolbar</text>
         <Action name="go_back" />
         <Action name="go_forward" />
-        <Action name="view_settings" />
+        <Action name="go_up" />
         <Action name="url_navigators" />
-        <Action name="split_view" />
-        <Action name="split_stash" />
         <Action name="toggle_search" />
+        <Action name="view_settings" />
         <Action name="hamburger_menu" />
     </ToolBar>
     <ActionProperties scheme="Default">

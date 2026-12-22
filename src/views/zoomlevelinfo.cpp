@@ -28,7 +28,7 @@ int ZoomLevelInfo::iconSizeForZoomLevel(int level)
         size = KIconLoader::SizeSmall;
         break;
     case 1:
-        size = KIconLoader::SizeSmallMedium;
+        size = 24; // VBD: the row icon size; with 22 any view change shrank the rows
         break;
     case 2:
         size = KIconLoader::SizeMedium;
@@ -53,6 +53,7 @@ int ZoomLevelInfo::zoomLevelForIconSize(const QSize &size)
         level = 0;
         break;
     case KIconLoader::SizeSmallMedium:
+    case 24:
         level = 1;
         break;
     case KIconLoader::SizeMedium:

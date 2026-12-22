@@ -10,11 +10,11 @@
  */
 
 #include "placespanel.h"
+#include "vbdplacesdelegate.h"
 
 #include "dolphin_generalsettings.h"
 #include "dolphin_placespanelsettings.h"
 #include "dolphinplacesmodelsingleton.h"
-#include "settings/dolphinsettingsdialog.h"
 #include "views/draganddrophelper.h"
 
 #include <KFilePlacesModel>
@@ -33,6 +33,9 @@
 PlacesPanel::PlacesPanel(QWidget *parent)
     : KFilePlacesView(parent)
 {
+    m_vbdDelegate = new VbdPlacesDelegate(this);
+    // VBD: only draws. KFilePlacesView needs its own class in itemDelegate() and crashes on a click without it
+    setItemDelegateForColumn(0, m_vbdDelegate);
     setDropOnPlaceEnabled(true);
     connect(this, &PlacesPanel::urlsDropped, this, &PlacesPanel::slotUrlsDropped);
 
@@ -90,6 +93,7 @@ PlacesPanel::~PlacesPanel() = default;
 void PlacesPanel::setUrl(const QUrl &url)
 {
     KFilePlacesView::setUrl(url);
+    m_vbdDelegate->setUrl(url);
 }
 
 QList<QAction *> PlacesPanel::customContextMenuActions() const
@@ -160,12 +164,7 @@ void PlacesPanel::dragMoveEvent(QDragMoveEvent *event)
 
 void PlacesPanel::slotConfigureTrash()
 {
-    const QUrl url = currentIndex().data(KFilePlacesModel::UrlRole).toUrl();
-
-    DolphinSettingsDialog *settingsDialog = new DolphinSettingsDialog(url, this);
-    settingsDialog->setCurrentPage(settingsDialog->trashSettings);
-    settingsDialog->setAttribute(Qt::WA_DeleteOnClose);
-    settingsDialog->show();
+    Q_EMIT trashSettingsRequested(); // VBD: one window of settings for all
 }
 
 void PlacesPanel::slotUrlsDropped(const QUrl &dest, QDropEvent *event, QWidget *parent)
@@ -182,10 +181,19 @@ void PlacesPanel::slotUrlsDropped(const QUrl &dest, QDropEvent *event, QWidget *
 
 void PlacesPanel::slotContextMenuAboutToShow(const QModelIndex &index, QMenu *menu)
 {
-    Q_UNUSED(menu);
-
     auto *placesModel = static_cast<KFilePlacesModel *>(model());
     const QUrl url = placesModel->url(index);
+
+    // VBD: KIO gives "Hide" and "Hide Section" the same icon, the section one comes last
+    QList<QAction *> hideActions;
+    for (QAction *action : menu->actions()) {
+        if (action->icon().name() == QLatin1String("hint")) {
+            hideActions.append(action);
+        }
+    }
+    if (hideActions.size() > 1 || (hideActions.size() == 1 && !index.isValid())) {
+        hideActions.last()->setIcon(QIcon::fromTheme(QStringLiteral("vbd-hide-section")));
+    }
     const Solid::Device device = placesModel->deviceForIndex(index);
 
     m_configureTrashAction->setVisible(url.scheme() == QLatin1String("trash"));

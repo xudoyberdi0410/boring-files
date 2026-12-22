@@ -18,12 +18,69 @@
 #include <QGraphicsView>
 #include <QMimeDatabase>
 
+#include <cmath>
+
 KFileItemListWidgetInformant::KFileItemListWidgetInformant()
     : KStandardItemListWidgetInformant()
 {
 }
 
 KFileItemListWidgetInformant::~KFileItemListWidgetInformant() = default;
+
+qreal KFileItemListWidgetInformant::preferredRoleColumnWidth(const QByteArray &role, int index, const KItemListView *view) const
+{
+    const qreal textWidth = fixedTextWidth(role, view->styleOption().font);
+    if (textWidth > 0) {
+        return textWidth + KStandardItemListWidget::columnPadding(view->styleOption());
+    }
+    return KStandardItemListWidgetInformant::preferredRoleColumnWidth(role, index, view);
+}
+
+qreal KFileItemListWidgetInformant::fixedTextWidth(const QByteArray &role, const QFont &font) const
+{
+    const bool isDate = role == "modificationtime" || role == "creationtime" || role == "accesstime" || role == "deletiontime" || role == "imageDateTime";
+    if (!isDate && role != "size" && role != "type") {
+        return 0;
+    }
+
+    // "Today" and "Yesterday" follow the calendar, but their width does not: the date is not part of the key
+    const QString key = QString::fromLatin1(isDate ? QByteArrayLiteral("date") : role) + QLatin1Char('|') + font.key()
+        + (ContentDisplaySettings::useShortRelativeDates() ? QLatin1String("|short") : QLatin1String("|full"));
+    if (const auto it = m_fixedTextWidths.constFind(key); it != m_fixedTextWidths.constEnd()) {
+        return it.value();
+    }
+
+    const QFontMetricsF metrics(font);
+    const QFontMetricsF linkMetrics(customizedFontForLinks(font));
+    qreal width = 0;
+    const auto fit = [&](const QString &text) {
+        width = qMax(width, std::ceil(qMax(metrics.horizontalAdvance(text), linkMetrics.horizontalAdvance(text))) + 1);
+    };
+
+    if (role == "type") {
+        width = std::ceil(metrics.averageCharWidth() * 31); // the view narrows it when there is less room
+    } else if (role == "size") {
+        fit(i18ncp("@item:intable", "%1 item", "%1 items", 88888));
+        fit(KFormat(QLocale()).formatByteSize(1022.8 * 1024 * 1024));
+    } else {
+        SmallHash values;
+        const auto fitDate = [&](const QDate &date) {
+            for (const int hour : {10, 22}) {
+                values.insert("modificationtime", QDateTime(date, QTime(hour, 58)).toSecsSinceEpoch());
+                fit(roleText("modificationtime", values));
+            }
+        };
+        const QDate today = QDate::currentDate();
+        fitDate(today);
+        fitDate(today.addDays(-1));
+        for (int month = 1; month <= 12; ++month) {
+            fitDate(QDate(today.year(), month, 28));
+            fitDate(QDate(today.year() - 1, month, 28));
+        }
+    }
+    m_fixedTextWidths.insert(key, width);
+    return width;
+}
 
 QString KFileItemListWidgetInformant::itemText(int index, const KItemListView *view) const
 {
@@ -54,6 +111,22 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
     // use a hash + switch for a linear runtime.
 
     auto formatDate = [formatter, local, forUsageAs](const QDateTime &time) {
+        if (forUsageAs == KStandardItemListWidgetInformant::ForUsageAs::DisplayedText && ContentDisplaySettings::useShortRelativeDates()) {
+            // VBD: one short shape for every date: "Today, 14:07", "Nov 22, 15:36", "Nov 22, 2025"
+            const QDate date = time.date();
+            const QDate today = QDate::currentDate();
+            const QString clock = local.toString(time.time(), QLocale::ShortFormat);
+            if (date == today || date == today.addDays(-1)) {
+                return QString(formatter.formatRelativeDate(date, QLocale::ShortFormat) + QLatin1String(", ") + clock);
+            }
+            const bool monthFirst = local.dateFormat(QLocale::ShortFormat).startsWith(QLatin1Char('M'));
+            const QString day = local.toString(date, monthFirst ? QStringLiteral("MMM d") : QStringLiteral("d MMM"));
+            const QString separator = monthFirst ? QStringLiteral(", ") : QStringLiteral(" ");
+            if (date.year() == today.year()) {
+                return QString(day + QLatin1String(", ") + clock);
+            }
+            return QString(day + separator + QString::number(date.year()));
+        }
         if (ContentDisplaySettings::useShortRelativeDates()) {
             return formatter.formatRelativeDateTime(time,
                                                     forUsageAs == KStandardItemListWidgetInformant::ForUsageAs::DisplayedText ? QLocale::ShortFormat

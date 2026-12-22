@@ -315,6 +315,7 @@ private:
     /** @see startActivateSoonAnimation() */
     QPointer<QVariantAnimation> m_activateSoonAnimation;
 
+    friend class KFileItemListWidgetInformant; // VBD: columnPadding()
     friend class KStandardItemListWidgetInformant; // Accesses private static methods to be able to
                                                    // share a common layout calculation
 };

@@ -205,3 +205,10 @@ endif()
 ecm_add_test(movetonewfolderitemactiontest.cpp ../itemactions/movetonewfolderitemaction.cpp
 TEST_NAME movetonewfolderitemactiontest
 LINK_LIBRARIES Qt6::Test KF6::I18n KF6::KIOCore KF6::KIOWidgets KF6::KIOFileWidgets)
+ecm_add_test(vbdplacestest.cpp TEST_NAME vbdplacestest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdcolumnstest.cpp TEST_NAME vbdcolumnstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdstatusbartest.cpp TEST_NAME vbdstatusbartest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdaddresstest.cpp TEST_NAME vbdaddresstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdsettingstest.cpp TEST_NAME vbdsettingstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdmenustest.cpp TEST_NAME vbdmenustest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdtoolbartest.cpp TEST_NAME vbdtoolbartest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)

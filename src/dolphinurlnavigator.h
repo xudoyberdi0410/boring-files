@@ -10,6 +10,8 @@
 
 #include <KUrlNavigator>
 
+class VbdAddressList;
+
 /**
  * @brief Extends KUrlNavigator in a Dolphin-specific way.
  *
@@ -104,6 +106,18 @@ protected:
      * Return focus back to the view when pressing Escape and this would have no other effect (e.g. deselecting or changing edit mode).
      */
     void keyPressEvent(QKeyEvent *keyEvent) override;
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    // VBD: a plain field with one list under it, see vbdaddresslist.h
+    void setupAddressField();
+    void offerList();
+    void leaveFieldWithoutFocus();
+
+    VbdAddressList *m_list = nullptr;
+    bool m_offerList = false;
+    bool m_opening = false; // Enter was pressed, the next address goes to the recent ones
 };
 
 #endif // DOLPHINURLNAVIGATOR_H

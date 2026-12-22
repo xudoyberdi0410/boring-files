@@ -45,8 +45,10 @@
 #include <QDropEvent>
 #include <QGridLayout>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QRegularExpression>
 #include <QScrollBar>
+#include <QStatusBar>
 #include <QStyle>
 #include <QTimer>
 #include <QUrl>
@@ -163,6 +165,10 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
         m_topLayout->addWidget(m_statusBar, positionFor.statusBar, 0);
     }
     connect(m_statusBar, &DolphinStatusBar::modeUpdated, this, [this]() {
+        if (placeStatusBarInWindow()) {
+            updateStatusBarGeometry();
+            return;
+        }
         const bool statusBarInLayout = m_topLayout->itemAtPosition(positionFor.statusBar, 0);
         if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::FullWidth) {
             if (!statusBarInLayout) {
@@ -193,7 +199,68 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_view->setFilterCaseSensitive(m_filterBar->isCaseSensitive());
 }
 
-DolphinViewContainer::~DolphinViewContainer() = default;
+DolphinViewContainer::~DolphinViewContainer()
+{
+    if (m_statusBarPage) {
+        m_statusBarPage->hide();
+        m_statusBarPage->deleteLater(); // the view may still talk to the status bar while it goes away
+    }
+}
+
+bool DolphinViewContainer::placeStatusBarInWindow()
+{
+    // VBD: a full width status bar runs along the whole window, below the sidebar too,
+    // and shows the active view. Without a main window it stays below the view.
+    auto *host = window()->findChild<QStatusBar *>(QStringLiteral("vbdStatusBar"), Qt::FindDirectChildrenOnly);
+    if (!host) {
+        return false;
+    }
+    const bool fullWidth = GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::FullWidth;
+    host->setVisible(fullWidth);
+    if (!fullWidth) {
+        if (m_statusBarPage && m_statusBar->parentWidget() == m_statusBarPage) {
+            const bool shown = !m_statusBar->isHidden();
+            m_statusBar->setParent(this);
+            m_statusBar->setHidden(!shown);
+            m_statusBar->raise();
+        }
+        updateStatusBarPage();
+        return false;
+    }
+    if (!m_statusBarPage) {
+        m_statusBarPage = new QWidget(host);
+        auto *layout = new QHBoxLayout(m_statusBarPage);
+        layout->setContentsMargins(15, 0, 0, 0); // in line with the headings of the sidebar
+        host->addWidget(m_statusBarPage, 1);
+    }
+    if (m_statusBar->parentWidget() != m_statusBarPage) {
+        m_topLayout->removeWidget(m_statusBar);
+        m_statusBarPage->layout()->addWidget(m_statusBar);
+        m_statusBar->setHidden(false);
+        m_statusBar->setUrl(m_view->url());
+    }
+    updateStatusBarPage();
+    return true;
+}
+
+void DolphinViewContainer::updateStatusBarPage()
+{
+    if (m_statusBarPage) {
+        m_statusBarPage->setVisible(isVisible() && isActive() && m_statusBar->parentWidget() == m_statusBarPage);
+    }
+}
+
+void DolphinViewContainer::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    placeStatusBarInWindow();
+}
+
+void DolphinViewContainer::hideEvent(QHideEvent *event)
+{
+    QWidget::hideEvent(event);
+    updateStatusBarPage();
+}
 
 void DolphinViewContainer::connectViewSignals()
 {
@@ -221,6 +288,7 @@ void DolphinViewContainer::connectViewSignals()
     connect(m_view, &DolphinView::errorMessage, this, &DolphinViewContainer::slotErrorMessageFromView);
     connect(m_view, &DolphinView::urlIsFileError, this, &DolphinViewContainer::slotUrlIsFileError);
     connect(m_view, &DolphinView::activated, this, &DolphinViewContainer::activate);
+    connect(m_view, &DolphinView::activated, this, &DolphinViewContainer::updateStatusBarPage);
     connect(m_view, &DolphinView::hiddenFilesShownChanged, this, &DolphinViewContainer::slotHiddenFilesShownChanged);
     connect(m_view, &DolphinView::sortHiddenLastChanged, this, &DolphinViewContainer::slotSortHiddenLastChanged);
     connect(m_view, &DolphinView::currentDirectoryRemoved, this, &DolphinViewContainer::slotCurrentDirectoryRemoved);
@@ -336,6 +404,7 @@ void DolphinViewContainer::setActive(bool active)
         m_urlNavigatorConnected->setActive(active);
     }
     m_view->setActive(active);
+    updateStatusBarPage();
 }
 
 bool DolphinViewContainer::isActive() const

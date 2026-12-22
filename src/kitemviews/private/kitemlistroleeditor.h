@@ -38,6 +38,10 @@ class DOLPHIN_EXPORT KItemListRoleEditor : public KTextEdit
     Q_OBJECT
 
 public:
+    // VBD: space between the border and the text
+    static constexpr int HorizontalMargin = 7;
+    static constexpr int VerticalMargin = 4;
+
     explicit KItemListRoleEditor(QWidget *parent);
     ~KItemListRoleEditor() override;
 

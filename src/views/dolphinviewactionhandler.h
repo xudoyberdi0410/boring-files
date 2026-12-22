@@ -14,6 +14,8 @@
 
 #include <QObject>
 
+#include <functional>
+
 class KToggleAction;
 class QAction;
 class QActionGroup;
@@ -300,6 +302,9 @@ private:
 
     void updateGroupByActions();
 
+    /** VBD: builds the panel of the view button each time it opens. */
+    void fillViewMenu();
+
     /**
      * Enables the role actions that need the File Search index where the index has values for the current
      * folder, and gives the others the reason as tooltip.
@@ -312,6 +317,7 @@ private:
      */
     KToggleAction *columnsModeAction();
 
+    std::function<void()> m_viewMenuUpdater; // VBD: rows of the open view panel
     KActionCollection *m_actionCollection;
     DolphinView *m_currentView;
 

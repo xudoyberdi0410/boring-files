@@ -62,6 +62,9 @@ void KStandardItemListGroupHeader::paintRole(QPainter *painter, const QRectF &ro
     }
 
     painter->setPen(color);
+    QFont font = styleOption().font;
+    font.setWeight(QFont::DemiBold);
+    painter->setFont(font);
     if (m_pixmap.isNull()) {
         painter->drawText(textBounds, 0, m_text);
     } else {
@@ -71,7 +74,8 @@ void KStandardItemListGroupHeader::paintRole(QPainter *painter, const QRectF &ro
 
 void KStandardItemListGroupHeader::paintSeparator(QPainter *painter, const QColor &color)
 {
-    if (itemIndex() == 0) {
+    // VBD: groups are told apart by space, not lines
+    if (scrollOrientation() == Qt::Vertical || itemIndex() == 0) {
         // No top- or left-line should be drawn for the first group-header
         return;
     }

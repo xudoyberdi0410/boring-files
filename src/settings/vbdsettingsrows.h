@@ -1,0 +1,491 @@
+#pragma once
+// VBD: parts of the settings window. A row has its name on the left and one control on the right.
+#include "vbdmenus.h"
+
+#include <KAcceleratorManager>
+#include <KColorScheme>
+
+#include <QAbstractButton>
+#include <QAbstractItemView>
+#include <QButtonGroup>
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QWindow>
+
+#include <functional>
+
+namespace VbdSettings
+{
+constexpr int ControlWidth = 220, SidebarWidth = 200, ContentWidth = 640;
+
+inline QFont pixelFont(const QWidget *widget, int size, QFont::Weight weight = QFont::Normal)
+{
+    QFont font = widget->font();
+    font.setPixelSize(size);
+    font.setWeight(weight);
+    return font;
+}
+
+/** A label in the colour of secondary text, follows the colour scheme. */
+class Caption : public QLabel
+{
+public:
+    Caption(const QString &text, int size, QWidget *parent)
+        : QLabel(text, parent)
+    {
+        setFont(pixelFont(this, size));
+        setWordWrap(true);
+        recolor();
+    }
+
+protected:
+    void changeEvent(QEvent *event) override
+    {
+        if (event->type() == QEvent::ApplicationPaletteChange) {
+            recolor();
+        }
+        QLabel::changeEvent(event);
+    }
+
+private:
+    void recolor()
+    {
+        const KColorScheme scheme(QPalette::Active, KColorScheme::Window);
+        QPalette colors = palette();
+        colors.setColor(QPalette::Active, QPalette::WindowText, scheme.foreground(KColorScheme::InactiveText).color());
+        colors.setColor(QPalette::Inactive, QPalette::WindowText, scheme.foreground(KColorScheme::InactiveText).color());
+        setPalette(colors);
+    }
+};
+
+/** A button that paints itself and shows the focus ring only for the keyboard. */
+class PlainButton : public QAbstractButton
+{
+public:
+    explicit PlainButton(QWidget *parent)
+        : QAbstractButton(parent)
+    {
+        setAttribute(Qt::WA_Hover);
+        setFocusPolicy(Qt::StrongFocus);
+        KAcceleratorManager::setNoAccel(this); // the text is painted as it is, an added "&" would be seen
+    }
+
+protected:
+    void focusInEvent(QFocusEvent *event) override
+    {
+        m_ring = event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason || event->reason() == Qt::OtherFocusReason;
+        QAbstractButton::focusInEvent(event);
+    }
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        m_ring = true;
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+            click();
+            return;
+        }
+        QAbstractButton::keyPressEvent(event);
+    }
+
+    void paintRing(QPainter *painter, const QRectF &rect, qreal radius) const
+    {
+        if (m_ring && hasFocus()) {
+            VbdMenu::plate(painter, rect, radius, Qt::transparent, VbdMenu::styleColor("BorderFocus", palette().color(QPalette::Highlight)), 2);
+        }
+    }
+
+    void paintIcon(QPainter *painter, const QIcon &icon, const QPointF &position, const QColor &color) const
+    {
+        QPixmap pixmap = icon.pixmap(QSize(16, 16), devicePixelRatioF());
+        QPainter ink(&pixmap);
+        ink.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        ink.fillRect(pixmap.rect(), color);
+        ink.end();
+        painter->drawPixmap(position, pixmap);
+    }
+
+private:
+    bool m_ring = false;
+};
+
+class Toggle : public PlainButton
+{
+public:
+    explicit Toggle(QWidget *parent)
+        : PlainButton(parent)
+    {
+        setCheckable(true);
+        setFixedSize(38, 24); // room for the focus ring
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        VbdMenu::paintSwitch(&painter, this, QRectF(3, 3, 32, 18), isChecked(), isEnabled() && parentWidget()->underMouse());
+        paintRing(&painter, rect(), 8);
+    }
+};
+
+/** Two to four short options side by side. */
+class Segments : public QWidget
+{
+    class Segment : public PlainButton
+    {
+    public:
+        using PlainButton::PlainButton;
+
+        QSize sizeHint() const override
+        {
+            return QSize(fontMetrics().horizontalAdvance(text()) + 24, 24);
+        }
+
+    protected:
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing);
+            const bool hover = isEnabled() && underMouse();
+            if (isChecked() || hover) {
+                VbdMenu::plate(&painter, rect(), 4, VbdMenu::tint(this, isChecked() ? 0.14 : 0.06));
+            }
+            painter.setPen(VbdMenu::tint(this, isChecked() || hover ? 1 : 0.7));
+            painter.drawText(rect(), Qt::AlignCenter, text());
+            paintRing(&painter, rect(), 4);
+        }
+    };
+
+public:
+    Segments(const QStringList &names, QWidget *parent)
+        : QWidget(parent)
+        , m_group(new QButtonGroup(this))
+    {
+        auto *layout = new QHBoxLayout(this);
+        layout->setContentsMargins(2, 2, 2, 2);
+        layout->setSpacing(2);
+        for (const QString &name : names) {
+            auto *button = new Segment(this);
+            button->setText(name);
+            button->setCheckable(true);
+            m_group->addButton(button, m_group->buttons().size());
+            layout->addWidget(button, 1);
+        }
+        setFixedHeight(28);
+    }
+
+    QButtonGroup *group() const
+    {
+        return m_group;
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        VbdMenu::plate(&painter, rect(), 6, VbdMenu::tint(this, 0.05));
+    }
+
+private:
+    QButtonGroup *m_group;
+};
+
+class Row : public QWidget
+{
+public:
+    Row(const QString &title, const QString &hint, QWidget *control, const QIcon &icon = {})
+        : title(title)
+        , hint(hint)
+        , m_control(control)
+    {
+        setAttribute(Qt::WA_Hover);
+        auto *layout = new QHBoxLayout(this);
+        layout->setContentsMargins(12, 6, 12, 6);
+        layout->setSpacing(24);
+        if (!icon.isNull()) {
+            auto *picture = new QLabel(this);
+            picture->setPixmap(icon.pixmap(QSize(16, 16), devicePixelRatioF()));
+            layout->addWidget(picture);
+            layout->setSpacing(12);
+        }
+        auto *texts = new QVBoxLayout;
+        texts->setSpacing(1);
+        auto *name = new QLabel(title, this);
+        name->setWordWrap(true);
+        texts->addWidget(name);
+        if (!hint.isEmpty()) {
+            texts->addWidget(new Caption(hint, 12, this));
+        }
+        layout->addLayout(texts, 1);
+        if (control) {
+            if (!dynamic_cast<Toggle *>(control)) {
+                control->setMinimumWidth(ControlWidth);
+                auto *box = qobject_cast<QComboBox *>(control);
+                if (box) { // one width for all, the list itself is as wide as its text
+                    box->view()->setMinimumWidth(box->sizeHint().width());
+                }
+                control->setMaximumWidth(box ? ControlWidth : qMax(ControlWidth, control->sizeHint().width()));
+            }
+            name->setBuddy(control);
+            if (control->accessibleName().isEmpty()) {
+                control->setAccessibleName(title);
+            }
+            layout->addWidget(control, 0, Qt::AlignVCenter);
+        }
+        setMinimumHeight(40);
+        // hints wrap, so the height depends on the width
+        QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
+    }
+
+    /** Takes the row away together with the option it depends on. */
+    void setOff(bool value)
+    {
+        off = value;
+        setVisible(!value);
+    }
+
+    /** Shows where the search has led to. */
+    void flash()
+    {
+        m_flash = true;
+        update();
+        QTimer::singleShot(1600, this, [this] {
+            m_flash = false;
+            update();
+        });
+    }
+
+    QString title, hint, keywords, section;
+    int page = -1;
+    std::function<void()> reveal; // opens the part of the page the row is in
+    bool off = false;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        const bool toggle = dynamic_cast<Toggle *>(m_control) && m_control->isEnabled();
+        if (!m_flash && !(toggle && underMouse())) {
+            return;
+        }
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        VbdMenu::plate(&painter, rect(), 6, VbdMenu::tint(this, m_flash ? 0.12 : 0.04));
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        event->setAccepted(dynamic_cast<Toggle *>(m_control));
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        auto *toggle = dynamic_cast<Toggle *>(m_control);
+        if (toggle && event->button() == Qt::LeftButton && rect().contains(event->position().toPoint())) {
+            toggle->click();
+        }
+    }
+
+private:
+    QWidget *m_control;
+    bool m_flash = false;
+};
+
+/** A page in the list on the left. */
+class NavButton : public PlainButton
+{
+public:
+    NavButton(const QString &text, const QString &iconName, QWidget *parent)
+        : PlainButton(parent)
+        , m_icon(QIcon::fromTheme(iconName))
+    {
+        setText(text);
+        setCheckable(true);
+        setFixedHeight(32);
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(48 + fontMetrics().horizontalAdvance(text()), 32);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        if (isChecked() || underMouse()) {
+            VbdMenu::plate(&painter, rect(), 6, VbdMenu::tint(this, isChecked() ? 0.09 : 0.05));
+        }
+        const QColor accent = VbdMenu::styleColor("BorderFocus", palette().color(QPalette::Link));
+        const auto flip = [this](const QRect &rect) {
+            return QStyle::visualRect(layoutDirection(), this->rect(), rect);
+        };
+        paintIcon(&painter, m_icon, flip(QRect(12, 8, 16, 16)).topLeft(), isChecked() ? accent : VbdMenu::tint(this, 0.8));
+        painter.setPen(VbdMenu::tint(this, isChecked() ? 1 : 0.85));
+        painter.drawText(flip(rect().adjusted(38, 0, -8, 0)),
+                         Qt::AlignVCenter | Qt::AlignAbsolute | (isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft),
+                         text());
+        paintRing(&painter, rect(), 6);
+    }
+
+private:
+    QIcon m_icon;
+};
+
+/** A wide quiet button: "More options" and a search result. */
+class LineButton : public PlainButton
+{
+public:
+    LineButton(const QString &text, const QString &place, QWidget *parent)
+        : PlainButton(parent)
+        , m_place(place)
+    {
+        setText(text);
+        setFixedHeight(36);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    bool centered = false;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const qreal fill = (centered ? 0.05 : 0) + (isDown() ? 0.09 : underMouse() ? 0.05 : 0);
+        if (fill > 0) {
+            VbdMenu::plate(&painter, rect(), 6, VbdMenu::tint(this, fill));
+        }
+        const QRect line = rect().adjusted(12, 0, -12, 0);
+        painter.setPen(VbdMenu::tint(this, 1));
+        if (centered) {
+            const int width = fontMetrics().horizontalAdvance(text());
+            painter.drawText(line, Qt::AlignCenter, text());
+            paintIcon(&painter,
+                      QIcon::fromTheme(isChecked() ? QStringLiteral("go-up-symbolic") : QStringLiteral("go-down-symbolic")),
+                      QPointF((this->width() + width) / 2 + 8, 10),
+                      VbdMenu::tint(this, 0.7));
+        } else {
+            const int place = fontMetrics().horizontalAdvance(m_place) + 16;
+            painter.drawText(line, Qt::AlignVCenter | Qt::AlignLeading, fontMetrics().elidedText(text(), Qt::ElideRight, line.width() - place));
+            painter.setPen(VbdMenu::tint(this, 0.6));
+            painter.drawText(line, Qt::AlignVCenter | Qt::AlignTrailing, m_place);
+        }
+        paintRing(&painter, rect(), 6);
+    }
+
+private:
+    QString m_place;
+};
+
+/** The window has no title bar of its own, see kstyle/vbdheader.h. */
+class CloseButton : public PlainButton
+{
+public:
+    explicit CloseButton(QWidget *parent)
+        : PlainButton(parent)
+    {
+        setFixedSize(36, 24);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const bool dark = palette().color(QPalette::Window).lightnessF() < 0.5;
+        if (underMouse()) {
+            QColor red = dark ? QColor(0xc4, 0x38, 0x38) : QColor(0xc4, 0x2b, 0x1c);
+            red.setAlphaF(isDown() ? 0.8 : 1);
+            VbdMenu::plate(&painter, rect(), 6, red);
+        }
+        painter.setPen(QPen(underMouse() ? QColor(Qt::white) : VbdMenu::tint(this, isActiveWindow() ? 1 : 0.6), 1.2, Qt::SolidLine, Qt::RoundCap));
+        painter.drawLine(QPointF(13.5, 7.5), QPointF(22.5, 16.5));
+        painter.drawLine(QPointF(22.5, 7.5), QPointF(13.5, 16.5));
+    }
+};
+
+/** The strip at the top moves the window. */
+class Header : public QWidget
+{
+public:
+    using QWidget::QWidget;
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton && window()->windowHandle()) {
+            window()->windowHandle()->startSystemMove();
+        }
+    }
+};
+
+/** The list on the left lies on a plate. */
+class Card : public QWidget
+{
+public:
+    using QWidget::QWidget;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        VbdMenu::plate(&painter, rect(), 8, palette().color(QPalette::Base));
+    }
+};
+
+/** A quiet button with a plate, for "Undo", "Reset" and the like. */
+class FootButton : public PlainButton
+{
+public:
+    FootButton(const QString &text, QWidget *parent)
+        : PlainButton(parent)
+    {
+        setText(text);
+        setFixedHeight(28);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(fontMetrics().horizontalAdvance(text()) + 24, 28);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const bool hover = isEnabled() && underMouse();
+        VbdMenu::plate(&painter, rect(), 6, VbdMenu::tint(this, isDown() ? 0.14 : hover ? 0.1 : 0.05));
+        painter.setPen(VbdMenu::tint(this, isEnabled() ? 1 : 0.6));
+        painter.drawText(rect(), Qt::AlignCenter, text());
+        paintRing(&painter, rect(), 6);
+    }
+};
+
+/** Dolphin draws the title bars of its own windows itself, see kstyle/vbdheader.h. */
+inline bool hasOwnHeader()
+{
+    return KSharedConfig::openConfig(QStringLiteral("darklyrc"))
+        ->group(QStringLiteral("VBD"))
+        .readEntry("HeaderApps", QStringList())
+        .contains(QCoreApplication::applicationName());
+}
+
+/** The mark at the end hides the title bar of KWin. */
+inline QString markedTitle(const QString &title)
+{
+    return hasOwnHeader() ? title + QChar(0x2800) : title;
+}
+}

@@ -25,6 +25,12 @@ public:
     KFileItemListWidgetInformant();
     ~KFileItemListWidgetInformant() override;
 
+    /**
+     * VBD: dates, sizes and types get a width that depends on the font only. Folder sizes and types
+     * are loaded after the folder is shown, columns that follow them would jump.
+     */
+    qreal preferredRoleColumnWidth(const QByteArray &role, int index, const KItemListView *view) const override;
+
 protected:
     QString itemText(int index, const KItemListView *view) const override;
     bool itemIsLink(int index, const KItemListView *view) const override;
@@ -33,6 +39,11 @@ protected:
     QFont customizedFontForLinks(const QFont &baseFont) const override;
 
     friend class KItemListDelegateAccessible;
+
+private:
+    qreal fixedTextWidth(const QByteArray &role, const QFont &font) const;
+
+    mutable QHash<QString, qreal> m_fixedTextWidths;
 };
 
 /**

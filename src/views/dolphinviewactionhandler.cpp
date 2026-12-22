@@ -11,6 +11,7 @@
 #include "kitemviews/kfileitemmodel.h"
 #include "selectionmode/actiontexthelper.h"
 #include "settings/viewpropertiesdialog.h"
+#include "vbdmenus.h"
 #include "views/zoomlevelinfo.h"
 #include "views/zoomwidgetaction.h"
 
@@ -418,25 +419,92 @@ void DolphinViewActionHandler::createActions(SelectionMode::ActionTextHelper *ac
     KActionMenu *viewSettings = m_actionCollection->add<KActionMenu>(QStringLiteral("view_settings"));
     viewSettings->setText(i18nc("@action:intoolbar", "View Settings"));
     viewSettings->setWhatsThis(
-        xi18nc("@info:whatsthis View Settings Toolbutton", "This cycles through all view modes. The dropdown menu contains various view-related actions."));
-    const auto actions = viewModeActions->actions();
-    for (QAction *action : actions) {
-        viewSettings->addAction(action);
-    }
-    viewSettings->addSeparator();
-    viewSettings->addAction(zoomWidgetAction);
-    viewSettings->addAction(sortByActionMenu);
-    viewSettings->addAction(groupByActionMenu);
-    viewSettings->addAction(visibleRolesMenu);
-    viewSettings->addAction(showPreview);
-    viewSettings->addAction(showHiddenFiles);
-    viewSettings->addSeparator();
-    viewSettings->addAction(restoreViewSettingsToDefault);
-    viewSettings->addAction(adjustViewProps);
-    viewSettings->setPopupMode(QToolButton::ToolButtonPopupMode::MenuButtonPopup);
-    connect(viewSettings, &KActionMenu::triggered, viewModeActions, &KSelectAction::triggered);
+        xi18nc("@info:whatsthis View Settings Toolbutton", "This opens a panel with the view modes, the icon size, sorting and other view options."));
+    // VBD: one panel instead of a long menu, a click on the button always opens it
+    viewSettings->setPopupMode(QToolButton::InstantPopup);
+    connect(viewSettings->menu(), &QMenu::aboutToShow, this, &DolphinViewActionHandler::fillViewMenu);
     // HACK KActionMenu doesn't set a parent for its menu() causing accessibility traversal issues
     viewSettings->menu()->setParent(QApplication::activeWindow());
+}
+
+void DolphinViewActionHandler::fillViewMenu()
+{
+    if (!m_currentView) {
+        return;
+    }
+    updateIndexerRoleActions();
+    QMenu *menu = m_actionCollection->action(QStringLiteral("view_settings"))->menu();
+    const auto action = [this](const char *name) {
+        return m_actionCollection->action(QLatin1String(name));
+    };
+    m_viewMenuUpdater = nullptr;
+    menu->clear();
+    const auto oldMenus = menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly);
+    qDeleteAll(oldMenus);
+    menu->setMinimumWidth(VbdMenu::Width); // the values on the right change while it is open
+
+    menu->addAction(new VbdMenu::Tiles({{action("icons"), i18nc("@action:inmenu View Mode", "Icons")},
+                                        {action("compact"), i18nc("@action:inmenu View Mode", "Compact")},
+                                        {action("details"), i18nc("@action:inmenu View Mode", "Details")},
+                                        {action("columns"), i18nc("@action:inmenu View Mode", "Columns")}},
+                                       false,
+                                       menu));
+    auto *size = new VbdMenu::Slider(i18nc("@label:slider size of the icons", "Size"), ZoomLevelInfo::maximumLevel(), menu);
+    size->changed = [this](int level) {
+        m_currentView->setZoomLevel(level);
+        updateViewActions();
+    };
+    size->reset = [this] {
+        zoomReset();
+    };
+    menu->addAction(size);
+    menu->addSeparator();
+
+    QMenu *sort = menu->addMenu(QString());
+    VbdMenu::addFields(sort, action("sort")->menu());
+    sort->addSeparator();
+    sort->addActions({action("ascending"), action("descending")});
+    sort->addSeparator();
+    sort->addActions({action("folders_first"), action("hidden_last")});
+
+    QMenu *group = menu->addMenu(QString());
+    group->addActions({action("group_by_none"), action("group_by_same_as_sort")});
+    group->addSeparator();
+    VbdMenu::addFields(group, action("group_by")->menu());
+
+    QMenu *fields = menu->addMenu(QString());
+    VbdMenu::addFields(fields, action("additional_info")->menu());
+    for (QMenu *submenu : {sort, group, fields}) {
+        submenu->setToolTipsVisible(true);
+    }
+    menu->addSeparator();
+
+    menu->addAction(new VbdMenu::Switch(action("show_preview"), i18nc("@option:check", "Previews"), menu));
+    menu->addAction(new VbdMenu::Switch(action("show_hidden_files"), i18nc("@option:check", "Hidden files"), menu));
+    menu->addSeparator();
+
+    if (QAction *restore = action("restore_view_settings_default"); restore->isEnabled()) {
+        connect(menu->addAction(i18nc("@action:inmenu", "Reset view")), &QAction::triggered, restore, &QAction::trigger);
+    }
+    connect(menu->addAction(i18nc("@action:inmenu", "All view options…")), &QAction::triggered, action("view_properties"), &QAction::trigger);
+
+    // The panel stays open while the view changes: the rows show what is set now
+    m_viewMenuUpdater = [this, size, sort, group, fields] {
+        const auto title = [](const QString &name, const QString &value) {
+            return name + QLatin1Char('\t') + value;
+        };
+        size->setValue(m_currentView->zoomLevel());
+        sort->setTitle(title(i18nc("@title:menu", "Sort by"), VbdMenu::plainText(m_sortByActions.value(m_currentView->sortRole()))));
+        const QByteArray groupKey = !m_currentView->groupedSorting() ? QByteArray()
+            : m_currentView->rawGroupRole().isEmpty()                ? QByteArray("same_as_sort")
+                                                                     : m_currentView->rawGroupRole();
+        group->setTitle(title(i18nc("@title:menu", "Group by"), VbdMenu::plainText(m_groupByActions.value(groupKey))));
+        const auto count = m_currentView->visibleRoles().size() - 1; // the name is always there
+        fields->setTitle(title(m_currentView->viewMode() == DolphinView::DetailsView ? i18nc("@title:menu columns of the table", "Columns")
+                                                                                     : i18nc("@title:menu what to show next to the name", "File info"),
+                               count > 0 ? i18ncp("@item:inmenu number of columns", "%1 shown", "%1 shown", count) : i18nc("@item:inmenu no columns", "None")));
+    };
+    m_viewMenuUpdater();
 }
 
 QActionGroup *DolphinViewActionHandler::createFileItemRolesActionGroup(const QString &groupPrefix, KActionCategory *category)
@@ -643,6 +711,10 @@ void DolphinViewActionHandler::updateViewActions()
     slotHiddenFilesShownChanged(m_currentView->hiddenFilesShown());
 
     updateIndexerRoleActions();
+
+    if (m_viewMenuUpdater) {
+        m_viewMenuUpdater();
+    }
 }
 
 void DolphinViewActionHandler::zoomIn()
@@ -731,6 +803,10 @@ void DolphinViewActionHandler::slotVisibleRolesChanged(const QList<QByteArray> &
         const QByteArray &role = it.key();
         KToggleAction *action = it.value();
         action->setChecked(checkedRoles.contains(role));
+    }
+
+    if (m_viewMenuUpdater) { // after a change of the view mode its fields come last
+        m_viewMenuUpdater();
     }
 }
 
