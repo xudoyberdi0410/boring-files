@@ -6,13 +6,14 @@
 
 #include "movetonewfolderitemaction.h"
 
+#include "../vbdnewfilemenu.h"
+
 #include <KFileItem>
 #include <KIO/CopyJob>
 #include <KIO/FileUndoManager>
 #include <KIO/JobUiDelegate>
 #include <KJobWidgets>
 #include <KLocalizedString>
-#include <KNewFileMenu>
 #include <KPluginFactory>
 #include <KProtocolManager>
 
@@ -51,7 +52,8 @@ QList<QAction *> MoveToNewFolderItemAction::actions(const KFileItemListPropertie
     QAction *createFolderFromSelected = new QAction(i18nc("@action:inmenu", "Move to New Folder…"), parentWidget);
     createFolderFromSelected->setIcon(QIcon::fromTheme(QStringLiteral("folder-new")));
     connect(createFolderFromSelected, &QAction::triggered, this, [=, this]() {
-        auto newFileMenu = new KNewFileMenu(parentWidget);
+        auto newFileMenu = new VbdNewFileMenu(parentWidget);
+        newFileMenu->setWindowTitle(i18ncp("@title:window", "Move %1 item to a new folder", "Move %1 items to a new folder", selectedItems.size()));
         newFileMenu->setWorkingDirectory(selectedFileDirPath);
         newFileMenu->createDirectory();
 
@@ -61,6 +63,7 @@ QList<QAction *> MoveToNewFolderItemAction::actions(const KFileItemListPropertie
             KIO::FileUndoManager::self()->recordCopyJob(job);
             newFileMenu->deleteLater();
         });
+        connect(newFileMenu, &KNewFileMenu::directoryCreationRejected, newFileMenu, &QObject::deleteLater);
     });
 
     return {createFolderFromSelected};

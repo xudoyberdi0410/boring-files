@@ -8,6 +8,7 @@
 
 #include "dolphin_folderspanelsettings.h"
 #include "dolphin_generalsettings.h"
+#include "dolphinnewfilemenu.h"
 #include "foldersitemlistwidget.h"
 #include "global.h"
 #include "kitemviews/kfileitemlistview.h"
@@ -17,12 +18,12 @@
 #include "kitemviews/kitemlistselectionmanager.h"
 #include "kitemviews/private/kitemlistroleeditor.h"
 #include "treeviewcontextmenu.h"
+#include "vbdrename.h"
 #include "views/draganddrophelper.h"
 
 #include <KIO/CopyJob>
 #include <KIO/DropJob>
 #include <KIO/FileUndoManager>
-#include <KIO/RenameFileDialog>
 #include <KJobUiDelegate>
 #include <KJobWidgets>
 
@@ -113,9 +114,23 @@ void FoldersPanel::rename(const KFileItem &item)
         const int index = m_model->index(item);
         m_controller->view()->editRole(index, "text");
     } else {
-        KIO::RenameFileDialog *dialog = new KIO::RenameFileDialog(KFileItemList({item}), this);
+        auto *dialog = new VbdRename(KFileItemList({item}), this);
         dialog->open();
     }
+}
+
+void FoldersPanel::createFolder(const KFileItem &parentFolder)
+{
+    auto *menu = new DolphinNewFileMenu(nullptr, nullptr, this);
+    menu->setWorkingDirectory(parentFolder.url());
+    connect(menu, &KNewFileMenu::directoryCreated, this, [this, menu, parentFolder] {
+        if (const int index = m_model->index(parentFolder); index >= 0) {
+            m_model->setExpanded(index, true);
+        }
+        menu->deleteLater();
+    });
+    connect(menu, &KNewFileMenu::directoryCreationRejected, menu, &QObject::deleteLater);
+    menu->createDirectory();
 }
 
 bool FoldersPanel::urlChanged()

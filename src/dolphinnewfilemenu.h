@@ -8,7 +8,7 @@
 
 #include "dolphin_export.h"
 
-#include <KNewFileMenu>
+#include "vbdnewfilemenu.h"
 
 class KJob;
 
@@ -20,7 +20,7 @@ class KJob;
  * All errors are shown in the status bar of Dolphin
  * instead as modal error dialog with an OK button.
  */
-class DOLPHIN_EXPORT DolphinNewFileMenu : public KNewFileMenu
+class DOLPHIN_EXPORT DolphinNewFileMenu : public VbdNewFileMenu
 {
     Q_OBJECT
 

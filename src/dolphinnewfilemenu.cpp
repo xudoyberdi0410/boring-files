@@ -13,7 +13,7 @@
 #include <QAction>
 
 DolphinNewFileMenu::DolphinNewFileMenu(QAction *createDirAction, QAction *createFileAction, QObject *parent)
-    : KNewFileMenu(parent)
+    : VbdNewFileMenu(parent)
 {
     setNewFolderShortcutAction(createDirAction);
     setNewFileShortcutAction(createFileAction);

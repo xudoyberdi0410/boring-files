@@ -127,6 +127,11 @@ target_sources(dolphinprivate PRIVATE
     dolphinremoveaction.cpp
     middleclickactioneventfilter.cpp
     dolphinnewfilemenu.cpp
+    vbdnamedialog.cpp
+    vbdnames.cpp
+    vbdnewfilemenu.cpp
+    vbdrename.cpp
+    vbdrenamedialog.cpp
 
     kitemviews/kfileitemlistview.h
     kitemviews/kfileitemlistwidget.h
@@ -183,6 +188,11 @@ target_sources(dolphinprivate PRIVATE
     dolphinremoveaction.h
     middleclickactioneventfilter.h
     dolphinnewfilemenu.h
+    vbdnamedialog.h
+    vbdnames.h
+    vbdnewfilemenu.h
+    vbdrename.h
+    vbdrenamedialog.h
 )
 
 ecm_qt_declare_logging_category(dolphinprivate
