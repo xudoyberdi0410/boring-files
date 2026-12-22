@@ -343,6 +343,7 @@ target_sources(dolphinstatic PRIVATE
     settings/vbdtoolbardialog.cpp
     jobs/vbdquestions.cpp
     jobs/vbdtransfers.cpp
+    vbdproperties.cpp
     settings/contextmenu/contextmenusettingspage.cpp
     settings/settingspagebase.cpp
     settings/servicemodel.cpp
@@ -417,6 +418,7 @@ target_sources(dolphinstatic PRIVATE
     jobs/vbdquestions.h
     jobs/vbdtransfers.h
     jobs/vbdjobparts.h
+    vbdproperties.h
     settings/contextmenu/contextmenusettingspage.h
     settings/settingspagebase.h
     settings/servicemodel.h
