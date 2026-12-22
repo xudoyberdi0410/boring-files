@@ -95,15 +95,7 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
     GlobalAccel
 )
 
-find_package(KF6UserFeedback ${KF6_MIN_VERSION})
-set_package_properties(KF6UserFeedback
-        PROPERTIES TYPE OPTIONAL
-        PURPOSE "Used for submission of telemetry data"
-        )
-
-if(KF6UserFeedback_FOUND)
-    set(HAVE_KUSERFEEDBACK TRUE)
-endif()
+# No KUserFeedback: its data would go to KDE as if it came from Dolphin.
 
 find_package(KF6 ${KF6_MIN_VERSION} OPTIONAL_COMPONENTS
     DocTools
@@ -207,17 +199,17 @@ install(FILES
 if(FLATPAK)
     ecm_generate_dbus_service_file(
         NAME org.freedesktop.FileManager1
-        EXECUTABLE "${KDE_INSTALL_FULL_BINDIR}/dolphin --daemon"
+        EXECUTABLE "${KDE_INSTALL_FULL_BINDIR}/boring-files --daemon"
         SYSTEMD_SERVICE plasma-dolphin.service
         DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR}
     )
 else()
     ecm_generate_dbus_service_file(
         NAME org.freedesktop.FileManager1
-        EXECUTABLE "${KDE_INSTALL_FULL_BINDIR}/dolphin --daemon"
+        EXECUTABLE "${KDE_INSTALL_FULL_BINDIR}/boring-files --daemon"
         SYSTEMD_SERVICE plasma-dolphin.service
         DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR}
-        RENAME org.kde.dolphin.FileManager1.service
+        RENAME io.github.xudoyberdi0410.boringfiles.FileManager1.service
     )
 endif()
 

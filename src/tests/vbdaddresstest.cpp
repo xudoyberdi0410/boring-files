@@ -1,5 +1,11 @@
-// Адресная строка: в поле нет кнопок, под ним один список, Esc и щелчок мимо закрывают поле.
-// Запуск: kde/stand.py start -- .../vbdaddresstest. В offscreen список отбирает фокус у окна.
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Address bar: no buttons in the field, one list below it, Esc and a click elsewhere close the field.
+// Run: boring/dev/test.sh vbdaddresstest. With the offscreen platform the list takes the focus from the window.
 #include "dolphin_generalsettings.h"
 #include "dolphinmainwindow.h"
 #include "dolphinurlnavigator.h"

@@ -1,4 +1,10 @@
-// Тема рядом с программой: видна ей самой, сильнее настроек пользователя и не достаётся дочерним процессам.
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Theme next to the program: the program sees it, it wins over the settings of the user, child processes do not get it.
 #include "vbdprefix.h"
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -8,7 +14,7 @@
 #include <QTest>
 #include <cstdio>
 
-// Копия этого же файла, запущенная из чужого префикса
+// A copy of this file, started from another prefix
 static int probe()
 {
     VbdPrefix::activate();
@@ -29,7 +35,7 @@ static int probe()
     child.setProcessChannelMode(QProcess::ForwardedChannels);
     child.start(QStringLiteral("env"), {});
     child.waitForFinished();
-    // так же получают окружение KIO и Konsole
+    // KIO and Konsole get the environment the same way
     say("copy", QProcessEnvironment::systemEnvironment().value(QStringLiteral("XDG_DATA_DIRS")));
     return 0;
 }
@@ -66,7 +72,7 @@ class VbdPrefixTest : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        write(QStringLiteral("prefix/share/applications/org.kde.dolphin.desktop"), "");
+        write(QStringLiteral("prefix/share/applications/io.github.xudoyberdi0410.boringfiles.desktop"), "");
         write(QStringLiteral("user/kdeglobals"), "[Icons]\nTheme=user\n\n[KDE]\nSingleClick=true\n");
         QVERIFY(QDir().mkpath(m_dir.filePath(QStringLiteral("prefix/bin"))));
         QVERIFY(QFile::copy(QStringLiteral("/proc/self/exe"), m_dir.filePath(QStringLiteral("prefix/bin/dolphin"))));
@@ -84,11 +90,11 @@ private Q_SLOTS:
         const QStringList out = run();
         QVERIFY2(out.contains(QLatin1String("theme=ours")), qPrintable(out.join(u'\n')));
         QVERIFY(out.contains(QLatin1String("effect=ours")));
-        QVERIFY(out.contains(QLatin1String("click=true"))); // не тема, решает пользователь
+        QVERIFY(out.contains(QLatin1String("click=true"))); // not a part of the theme, up to the user
         QVERIFY(out.contains(QStringLiteral("writes=") + m_dir.filePath(QStringLiteral("user"))));
         QVERIFY(out.contains(QLatin1String("style=unset")));
         QVERIFY(out.contains(QLatin1String("platform=kde")));
-        // дочерний процесс
+        // child process
         QVERIFY(out.contains(QLatin1String("XDG_DATA_DIRS=/usr/share")));
         QVERIFY(out.contains(QLatin1String("XDG_CONFIG_DIRS=/etc/xdg")));
         QVERIFY(out.contains(QLatin1String("QT_STYLE_OVERRIDE=fusion")));

@@ -1,5 +1,11 @@
-// Окно «Открыть с помощью»: поиск, своя команда, терминал, запоминание. Его получает любой запрос KIO о программе.
-// Запуск: kde/stand.py start -- .../vbdopenwithtest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Window "Open With": search, own command, terminal, remembering. Any request of KIO for a program gets it.
+// Run: boring/dev/test.sh vbdopenwithtest
 #include "vbdopenwith.h"
 #include "settings/vbdsettingsrows.h"
 
@@ -69,7 +75,7 @@ public:
 private Q_SLOTS:
     void initTestCase()
     {
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin"));
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles"));
         app(QStringLiteral("vbdtest-zebra"), QStringLiteral("Zebra Notes"), QStringLiteral("MimeType=text/plain;\nKeywords=stripes;"));
         app(QStringLiteral("vbdtest-console"), QStringLiteral("Zebra Console"), QStringLiteral("Terminal=true"));
         app(QStringLiteral("vbdtest-hidden"), QStringLiteral("Zebra Hidden"), QStringLiteral("NoDisplay=true"));

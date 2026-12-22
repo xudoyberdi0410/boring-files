@@ -9,6 +9,7 @@
 #include "dolphinmainwindow.h"
 
 #include "admin/workerintegration.h"
+#include "boringfiles.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinbookmarkhandler.h"
 #include "dolphincontextmenu.h"
@@ -149,7 +150,7 @@ DolphinMainWindow::DolphinMainWindow()
 #ifndef Q_OS_WIN
     setWindowFlags(Qt::WindowContextHelpButtonHint);
 #endif
-    setComponentName(QStringLiteral("dolphin"), QGuiApplication::applicationDisplayName());
+    setComponentName(QStringLiteral(BORING_NAME), QGuiApplication::applicationDisplayName());
     setObjectName(QStringLiteral("Dolphin#"));
 
     setStateConfigGroup("State");
@@ -234,7 +235,7 @@ DolphinMainWindow::DolphinMainWindow()
     m_looks = VbdToolBarDialog::looks(this);
 
     const bool usePhoneUi{KRuntimePlatform::runtimePlatform().contains(QLatin1String("phone"))};
-    setupGUI(Save | Create | ToolBar, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphinui.rc file */);
+    setupGUI(Save | Create | ToolBar, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QStringLiteral("dolphinui.rc"));
     // VBD: filled by the view containers, see DolphinViewContainer::placeStatusBarInWindow()
     auto *windowStatusBar = new QStatusBar(this);
     windowStatusBar->setObjectName(QStringLiteral("vbdStatusBar"));
@@ -787,7 +788,7 @@ void DolphinMainWindow::slotSaveSession()
         m_sessionSaveScheduled = true;
     } else if (!m_sessionSaveTimer->isActive()) {
         // No point in saving the session if the timer is running (since it will save the session again when it times out).
-        KConfigGui::setSessionConfig(QStringLiteral("dolphin"), QStringLiteral("dolphin"));
+        KConfigGui::setSessionConfig(QStringLiteral(BORING_NAME), QStringLiteral(BORING_NAME));
         KConfig *config = KConfigGui::sessionConfig();
         saveGlobalProperties(config);
         savePropertiesInternal(config, 1);
@@ -1882,7 +1883,7 @@ void DolphinMainWindow::setupActions()
 
     QAction *newWindow = KStandardAction::openNew(this, &DolphinMainWindow::openNewMainWindow, actionCollection());
     newWindow->setText(i18nc("@action:inmenu File", "New &Window"));
-    newWindow->setToolTip(i18nc("@info", "Open a new Dolphin window"));
+    newWindow->setToolTip(i18nc("@info", "Open a new Boring Files window"));
     newWindow->setWhatsThis(xi18nc("@info:whatsthis",
                                    "This opens a new "
                                    "window just like this one with the current location."

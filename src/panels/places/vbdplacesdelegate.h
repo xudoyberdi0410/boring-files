@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: sidebar rows. Line icons, a soft pill on the place that contains the open folder,
 // disks on two lines. Section header height repeats KFilePlacesViewDelegate, whose

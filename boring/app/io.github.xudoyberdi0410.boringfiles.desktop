@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Boring Files
+GenericName=File Manager
+GenericName[ru]=Диспетчер файлов
+Comment=Manage your files
+Comment[ru]=Управление файлами
+Exec=boring-files %u
+Icon=io.github.xudoyberdi0410.boringfiles
+Categories=Qt;KDE;System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=files;folders;file management;explorer;finder;
+Keywords[ru]=файлы;папки;проводник;
+StartupWMClass=boringfiles
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[ru]=Новое окно
+Exec=boring-files --new-window

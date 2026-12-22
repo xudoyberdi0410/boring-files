@@ -543,6 +543,7 @@ if (HAVE_KUSERFEEDBACK)
 endif()
 
 add_executable(dolphin)
+set_target_properties(dolphin PROPERTIES OUTPUT_NAME boring-files)
 
 target_sources(dolphin PRIVATE
     dbusinterface.cpp
@@ -572,7 +573,10 @@ ecm_add_app_icon(dolphin
         icons/64-apps-org.kde.dolphin.png
 )
 
-install(FILES icons/org.kde.dolphin.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
+foreach(size 16 24 32 48 64 128 256 512)
+    install(FILES ${CMAKE_SOURCE_DIR}/boring/app/icons/${size}.png DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/${size}x${size}/apps
+            RENAME io.github.xudoyberdi0410.boringfiles.png)
+endforeach()
 
 target_link_libraries(dolphin
     PRIVATE
@@ -649,8 +653,6 @@ if(NOT WIN32)
     target_link_libraries(kcm_dolphinviewmodes dolphinprivate)
     target_link_libraries(kcm_dolphingeneral dolphinprivate)
 
-    install( FILES org.kde.dolphin.appdata.xml DESTINATION ${KDE_INSTALL_METAINFODIR} )
-
     install(TARGETS kcm_dolphinviewmodes DESTINATION ${KDE_INSTALL_PLUGINDIR}/dolphin/kcms )
     install(TARGETS kcm_dolphingeneral DESTINATION ${KDE_INSTALL_PLUGINDIR}/dolphin/kcms )
 endif()
@@ -662,12 +664,12 @@ endif()
 
 ########### install files ###############
 
-install( PROGRAMS org.kde.dolphin.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
+install( PROGRAMS ${CMAKE_SOURCE_DIR}/boring/app/io.github.xudoyberdi0410.boringfiles.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
 
 install( DIRECTORY DESTINATION "${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel" )
 
 install(
-    CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink \"${KDE_INSTALL_FULL_APPDIR}/org.kde.dolphin.desktop\" \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel/org.kde.dolphin.desktop\")"
+    CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink \"${KDE_INSTALL_FULL_APPDIR}/io.github.xudoyberdi0410.boringfiles.desktop\" \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel/io.github.xudoyberdi0410.boringfiles.desktop\")"
 )
 
 install( FILES settings/dolphin_directoryviewpropertysettings.kcfg

@@ -1,5 +1,11 @@
-// Окно выбора значка: разделы, поиск, текущий и недавние значки, рисунок с диска, сброс, ленивая загрузка.
-// Запуск: kde/stand.py start -- .../vbdicontest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Window for choosing an icon: sections, search, current and recent icons, a picture from the disk, reset, lazy loading.
+// Run: boring/dev/test.sh vbdicontest
 #include "settings/vbdicondialog.h"
 #include "settings/vbdsettingsrows.h"
 
@@ -91,7 +97,7 @@ private Q_SLOTS:
         const QByteArray dirs = qEnvironmentVariableIsEmpty("XDG_DATA_DIRS") ? QByteArray("/usr/local/share:/usr/share") : qgetenv("XDG_DATA_DIRS");
         qputenv("XDG_DATA_DIRS", QByteArray(home + ':' + dirs));
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin"));
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles"));
         KSharedConfig::openStateConfig()->deleteGroup(QStringLiteral("IconWindow"));
     }
 

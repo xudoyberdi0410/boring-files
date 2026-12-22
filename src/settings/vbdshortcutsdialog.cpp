@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #include "vbdshortcutsdialog.h"
 
 #include "vbdactionnames.h"
@@ -109,7 +115,7 @@ QList<QStringList> caps(const QKeySequence &keys)
 
 QString setTitle(const QString &name)
 {
-    return name == DefaultSet ? i18nc("@item the set of shortcuts that comes with Dolphin", "Default") : name;
+    return name == DefaultSet ? i18nc("@item the set of shortcuts that comes with Boring Files", "Default") : name;
 }
 
 QString setFile(const QString &component, const QString &set)
@@ -872,7 +878,7 @@ void VbdShortcutsDialog::rebuild()
         }
     };
 
-    caption(i18nc("@title:group of pages", "Dolphin"));
+    caption(i18nc("@title:group of pages", "Boring Files"));
     const struct {
         int id;
         QString title;
@@ -882,7 +888,7 @@ void VbdShortcutsDialog::rebuild()
               {VbdActions::Files, i18nc("@title:group of toolbar buttons", "Files"), "vbd-place-documents"},
               {VbdActions::Windows, i18nc("@title:group of toolbar buttons", "Windows and tabs"), "window-new"},
               {VbdActions::Panels, i18nc("@title:group of toolbar buttons", "Panels"), "sidebar-show-symbolic"},
-              {VbdActions::Program, i18nc("@title:group of toolbar buttons", "Dolphin"), "configure"}};
+              {VbdActions::Program, i18nc("@title:group of toolbar buttons", "Boring Files"), "configure"}};
     for (const auto &page : pages) {
         addPage(page.id, page.title, QLatin1String(page.icon));
         fill(page.id);
@@ -1021,7 +1027,7 @@ void VbdShortcutsDialog::filter()
     m_nothing->setVisible(!first);
     QString nothing = searching ? i18nc("@info", "Nothing found. Try another word.") : i18nc("@info", "Nothing has been changed yet.");
     if (!m_searchKeys.isEmpty()) {
-        nothing = i18nc("@info %1 is a shortcut", "Dolphin does nothing on %1.", text(m_searchKeys));
+        nothing = i18nc("@info %1 is a shortcut", "Boring Files does nothing on %1.", text(m_searchKeys));
         const auto users = KGlobalAccel::globalShortcutsByKey(m_searchKeys);
         for (const KGlobalShortcutInfo &user : users) {
             nothing += QLatin1Char('\n')

@@ -1,6 +1,12 @@
-// Окна копирования, конфликта имён, ошибок и удаления: появляются с задержкой, не закрывают вопрос, отвечают заданию.
-// Запуск: kde/stand.py start -- .../vbdjobstest
-// Посмотреть глазами: VBD_SHOW=progress|many|conflict|folder|itself|resume|blocked|skip|characters|delete|deletemany|trash|full|empty
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Windows for copying, name conflicts, errors and deletion: they appear with a delay, do not cover a question, answer the job.
+// Run: boring/dev/test.sh vbdjobstest
+// To look at one: VBD_SHOW=progress|many|conflict|folder|itself|resume|blocked|skip|characters|delete|deletemany|trash|full|empty
 #include "dolphinmainwindow.h"
 #include "jobs/vbdjobparts.h"
 #include "jobs/vbdquestions.h"
@@ -187,7 +193,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(!qEnvironmentVariableIsSet("VBD_SHOW")); // the colours are in the settings
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin")); // the windows have their own headers only there
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles")); // the windows have their own headers only there
         install();
         QVERIFY(Tracker::self());
         m_window = std::make_unique<DolphinMainWindow>();

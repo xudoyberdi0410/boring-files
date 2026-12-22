@@ -171,7 +171,7 @@ void DolphinSettingsDialog::addPages(const QUrl &url, KActionCollection *actions
                                                      QStringLiteral("copy_to_inactive_split_view"),
                                                      QStringLiteral("move_to_inactive_split_view")}));
 
-    group(i18nc("@title:group of settings pages", "Dolphin"));
+    group(i18nc("@title:group of settings pages", "Boring Files"));
 
     // ---- Windows and tabs
     page(i18nc("@title settings page", "Windows & tabs"), QStringLiteral("window-new"));
@@ -179,7 +179,7 @@ void DolphinSettingsDialog::addPages(const QUrl &url, KActionCollection *actions
     choice(folders,
            {folders->m_rememberOpenedTabsRadioButton, folders->m_homeUrlRadioButton},
            {i18nc("@option what opens on startup", "Last session"), i18nc("@option what opens on startup", "Folder")},
-           i18nc("@label", "Open Dolphin with"));
+           i18nc("@label", "Open Boring Files with"));
     {
         // The path is checked on disk, so it is taken when it is complete and not at every letter.
         auto *field = new QWidget;
@@ -518,7 +518,7 @@ void DolphinSettingsDialog::addPages(const QUrl &url, KActionCollection *actions
            confirmations->m_confirmHide,
            i18nc("@option:check ask before", "Hiding a file"),
            i18nc("@info", "When the new name starts with a dot"));
-    section(i18nc("@title:group", "Ask in Dolphin before"));
+    section(i18nc("@title:group", "Ask in Boring Files before"));
     toggle(confirmations, confirmations->m_confirmClosingMultipleTabs, i18nc("@option:check ask before", "Closing a window with several tabs"));
 #if HAVE_TERMINAL
     toggle(confirmations,
@@ -733,7 +733,7 @@ void DolphinSettingsDialog::fillServices()
     }
     QVBoxLayout *outer = m_layout;
     m_layout = m_servicesLayout;
-    const QList<std::pair<QString, QList<int>>> groups{{i18nc("@title:group", "Of Dolphin"), own},
+    const QList<std::pair<QString, QList<int>>> groups{{i18nc("@title:group", "Of Boring Files"), own},
                                                        {i18nc("@title:group", "Added by programs"), added},
                                                        {i18nc("@title:group", "Version control"), versions}};
     for (auto [title, indexes] : groups) {

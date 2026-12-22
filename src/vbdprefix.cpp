@@ -1,9 +1,10 @@
 /*
- * SPDX-FileCopyrightText: 2026 Very Boring Desktop
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "boringfiles.h"
 #include "vbdprefix.h"
 
 #include <cstdlib>
@@ -52,7 +53,7 @@ void prepend(const char *name, const std::string &dir, const char *fallback)
 /*
  * Qt and KDE Frameworks ask for the search paths with getenv(), and the one in the executable wins over the one in libc.
  * Child processes get "environ", which is not touched. qputenv() would be simpler, but then every program opened from
- * Dolphin, and every shell in its terminal panel, would inherit our theme.
+ * Boring Files, and every shell in its terminal panel, would inherit our theme.
  */
 extern "C" __attribute__((visibility("default"), used)) char *getenv(const char *name) noexcept
 {
@@ -69,7 +70,7 @@ void VbdPrefix::activate()
 {
     std::error_code error;
     const auto prefix = std::filesystem::read_symlink("/proc/self/exe", error).parent_path().parent_path();
-    if (error || prefix == "/usr" || !std::filesystem::exists(prefix / "share/applications/org.kde.dolphin.desktop", error)) {
+    if (error || prefix == "/usr" || !std::filesystem::exists(prefix / "share/applications/" BORING_ID ".desktop", error)) {
         return; // part of the system or started from the build directory
     }
 

@@ -3,6 +3,6 @@ Description=Dolphin file manager
 PartOf=graphical-session.target
 
 [Service]
-ExecStart=@KDE_INSTALL_FULL_BINDIR@/dolphin --daemon
+ExecStart=@KDE_INSTALL_FULL_BINDIR@/boring-files --daemon
 BusName=org.freedesktop.FileManager1
 Slice=background.slice

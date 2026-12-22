@@ -1,5 +1,11 @@
-// Окно «Кнопки шапки»: доступны все действия, изменения сразу видны и сохраняются, отмена и сброс возвращают прежнее.
-// Запуск: kde/stand.py start -- .../vbdtoolbartest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Toolbar buttons: all actions are available, changes show and are saved at once, undo and reset bring the former ones back.
+// Run: boring/dev/test.sh vbdtoolbartest
 #include "dolphinmainwindow.h"
 #include "settings/vbdsettingsrows.h"
 #include "settings/vbdtoolbardialog.h"
@@ -91,7 +97,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin"));
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles"));
     }
 
     void init()

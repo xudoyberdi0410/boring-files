@@ -1,5 +1,11 @@
-// Окно «Быстрые клавиши»: все действия на месте, запись, конфликты, отмена, сброс, наборы, файлы; всё сохраняется как у KDE.
-// Запуск: kde/stand.py start -- .../vbdshortcutstest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Keyboard shortcuts: all actions, recording, conflicts, undo, reset, sets, files; everything is saved the way KDE does it.
+// Run: boring/dev/test.sh vbdshortcutstest
 #include "dolphinmainwindow.h"
 #include "settings/vbdactionnames.h"
 #include "settings/vbdsettingsrows.h"
@@ -145,13 +151,13 @@ private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin"));
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles"));
     }
 
     void init()
     {
         const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-        for (const char *dir : {"/kxmlgui5/dolphin", "/kxmlgui5/konsole", "/dolphin/shortcuts", "/konsole/shortcuts"}) {
+        for (const char *dir : {"/kxmlgui5/boringfiles", "/kxmlgui5/konsole", "/boringfiles/shortcuts", "/konsole/shortcuts"}) {
             QDir(data + QLatin1String(dir)).removeRecursively();
         }
         KSharedConfig::openConfig()->deleteGroup(QStringLiteral("Shortcut Schemes"));
@@ -362,7 +368,7 @@ private Q_SLOTS:
         m_dialog->m_byKeys->trigger();
         press(Qt::Key_F9, Qt::AltModifier | Qt::ShiftModifier);
         QTRY_VERIFY(m_dialog->m_nothing->isVisible());
-        QCOMPARE(m_dialog->m_nothing->text(), QStringLiteral("Dolphin does nothing on Alt+Shift+F9."));
+        QCOMPARE(m_dialog->m_nothing->text(), QStringLiteral("Boring Files does nothing on Alt+Shift+F9."));
         QTest::keyClick(m_dialog->m_search, Qt::Key_Escape);
         QVERIFY(m_dialog->isVisible());
         QVERIFY(visible().contains(QStringLiteral("Home")));

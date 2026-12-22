@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: the window that shows how copying, moving and deleting goes, instead of KWidgetJobTracker.
 // One window for all the work of one main window.

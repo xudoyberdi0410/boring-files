@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: the window "Properties". It is the KPropertiesDialog of KIO with new contents, so whoever opens
 // one (Dolphin, the places panel, the menu "Create new", another program over D-Bus) gets this window.

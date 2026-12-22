@@ -107,7 +107,7 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     topLayout->addItem(new QSpacerItem(0, Dolphin::VERTICAL_SPACER_HEIGHT, QSizePolicy::Fixed, QSizePolicy::Fixed));
     // Opening Folders
     auto *openingFoldersLabel = new QLabel{i18nc("@label:checkbox", "Opening Folders:")};
-    m_openExternallyCalledFolderInNewTab = new QCheckBox(i18nc("@option:check Opening Folders", "Keep a single Dolphin window, opening new folders in tabs"));
+    m_openExternallyCalledFolderInNewTab = new QCheckBox(i18nc("@option:check Opening Folders", "Keep a single Boring Files window, opening new folders in tabs"));
     openingFoldersLabel->setAccessibleName(m_openExternallyCalledFolderInNewTab->text());
     topLayout->addRow(openingFoldersLabel, m_openExternallyCalledFolderInNewTab);
     // Window
@@ -217,7 +217,7 @@ void FoldersTabsSettingsPage::applySettings()
 
     // Remove saved state if "remember open tabs" has been turned off
     if (!m_rememberOpenedTabsRadioButton->isChecked()) {
-        KConfigGroup windowState{KSharedConfig::openConfig(QStringLiteral("dolphinrc")), QStringLiteral("WindowState")};
+        KConfigGroup windowState{KSharedConfig::openConfig(QStringLiteral("boringfilesrc")), QStringLiteral("WindowState")};
         if (windowState.exists()) {
             windowState.deleteGroup();
         }

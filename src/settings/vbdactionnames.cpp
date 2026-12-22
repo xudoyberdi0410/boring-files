@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #include "vbdactionnames.h"
 
 #include <KActionCollection>
@@ -93,7 +99,7 @@ const QList<KnownSection> &knownSections()
           {"show_information_panel", kli18nc("@action toolbar button", "Information panel")},
           {"show_terminal_panel", kli18nc("@action toolbar button", "Terminal panel")},
           {"panels", kli18nc("@action toolbar button", "All panels")}}},
-        {kli18nc("@title:group of toolbar buttons", "Dolphin"),
+        {kli18nc("@title:group of toolbar buttons", "Boring Files"),
          Program,
          {{"hamburger_menu", kli18nc("@action toolbar button", "Main menu")},
           {"options_configure", kli18nc("@action toolbar button", "Settings")},
@@ -158,7 +164,7 @@ const QList<KnownSection> &knownSections()
           {"focus_terminal_panel", kli18nc("@action toolbar button", "Go to terminal panel")},
           {"switch_terminal_url_sync", kli18nc("@action toolbar button", "Terminal follows folder")}},
          true},
-        {kli18nc("@title:group of toolbar buttons", "More of Dolphin"),
+        {kli18nc("@title:group of toolbar buttons", "More of Boring Files"),
          Program,
          {{"options_show_menubar", kli18nc("@action toolbar button", "Menu bar")},
           {"options_configure_toolbars", kli18nc("@action toolbar button", "Toolbar buttons")},
@@ -167,7 +173,7 @@ const QList<KnownSection> &knownSections()
           {"switch_application_language", kli18nc("@action toolbar button", "Language")},
           {"help_contents", kli18nc("@action toolbar button", "Handbook")},
           {"help_whats_this", kli18nc("@action toolbar button", "What is this?")},
-          {"help_about_app", kli18nc("@action toolbar button", "About Dolphin")},
+          {"help_about_app", kli18nc("@action toolbar button", "About Boring Files")},
           {"help_about_kde", {}},
           {"help_report_bug", kli18nc("@action toolbar button", "Report a problem")},
           {"help_donate", kli18nc("@action toolbar button", "Donate")},

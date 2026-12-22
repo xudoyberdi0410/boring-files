@@ -1,5 +1,11 @@
-// Окно настроек: ни одна прежняя настройка не потеряна, изменение сохраняется сразу, сброс страницы не трогает остальные.
-// Запуск: kde/stand.py start -- .../vbdsettingstest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Settings: no former setting is lost, a change is saved at once, resetting a page leaves the others alone.
+// Run: boring/dev/test.sh vbdsettingstest
 #include "dolphin_contextmenusettings.h"
 #include "dolphin_detailsmodesettings.h"
 #include "dolphin_generalsettings.h"
@@ -53,7 +59,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin"));
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles"));
     }
 
     void init()

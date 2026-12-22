@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: parts of the windows that appear while files are copied, moved and deleted.
 #include "settings/vbdsettingsrows.h"

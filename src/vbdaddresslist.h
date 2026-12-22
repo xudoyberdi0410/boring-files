@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: the one list under the address field. It replaces three controls of KUrlNavigator:
 // the scheme button, the history arrow and the separate completion popup.

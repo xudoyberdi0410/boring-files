@@ -5,6 +5,7 @@
  */
 
 #include "dbusinterface.h"
+#include "boringfiles.h"
 #include "dolphin_generalsettings.h"
 #include "global.h"
 
@@ -32,7 +33,7 @@ void DBusInterface::ShowFolders(const QStringList &uriList, const QString &start
     if (urls.isEmpty()) {
         return;
     }
-    const auto serviceName = isDaemon() ? QString() : QStringLiteral("org.kde.dolphin-%1").arg(QCoreApplication::applicationPid());
+    const auto serviceName = isDaemon() ? QString() : QStringLiteral(BORING_ID "-%1").arg(QCoreApplication::applicationPid());
     if (!Dolphin::attachToExistingInstance(urls, false, GeneralSettings::splitView(), serviceName, startUpId)) {
         Dolphin::openNewWindow(urls);
     }
@@ -44,7 +45,7 @@ void DBusInterface::ShowItems(const QStringList &uriList, const QString &startUp
     if (urls.isEmpty()) {
         return;
     }
-    const auto serviceName = isDaemon() ? QString() : QStringLiteral("org.kde.dolphin-%1").arg(QCoreApplication::applicationPid());
+    const auto serviceName = isDaemon() ? QString() : QStringLiteral(BORING_ID "-%1").arg(QCoreApplication::applicationPid());
     if (!Dolphin::attachToExistingInstance(urls, true, GeneralSettings::splitView(), serviceName, startUpId)) {
         Dolphin::openNewWindow(urls, nullptr, Dolphin::OpenNewWindowFlag::Select);
     };

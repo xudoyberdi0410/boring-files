@@ -1,5 +1,11 @@
-// Строка фильтра: все прежние режимы на месте. Свободное сочетание клавиш не попадает в поиск по первым буквам.
-// Запуск: kde/stand.py start -- .../vbdfiltertest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Filter bar: all former modes are there. An unused shortcut does not end up in the search by first letters.
+// Run: boring/dev/test.sh vbdfiltertest
 #include "dolphinmainwindow.h"
 #include "dolphinviewcontainer.h"
 #include "filterbar/filterbar.h"

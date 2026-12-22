@@ -1,5 +1,11 @@
-// Окно свойств: страницы KIO опознаны, имя и права меняются на диске, чужие и изменённые страницы видны как есть.
-// Запуск: kde/stand.py start -- .../vbdpropertiestest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Properties: the pages of KIO are recognized, name and permissions change on the disk, unknown and changed pages stay visible.
+// Run: boring/dev/test.sh vbdpropertiestest
 #include "vbdproperties.h"
 #include "settings/vbdsettingsrows.h"
 
@@ -151,7 +157,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin"));
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles"));
         VbdProperties::install(qApp);
     }
 

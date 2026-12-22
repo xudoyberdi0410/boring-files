@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 // New names for one and many items, and that undoing brings all of them back.
 // Run: kde/stand.py start -- .../vbdrenametest
 #include "vbdrename.h"

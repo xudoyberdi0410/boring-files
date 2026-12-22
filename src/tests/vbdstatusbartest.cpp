@@ -1,4 +1,10 @@
-// Строка состояния идёт от левого края окна, одна на все области, без свободного места.
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// The status bar starts at the left edge of the window, is shared by all views and does not show the free space.
 #include "dolphin_generalsettings.h"
 #include "dolphinmainwindow.h"
 #include "dolphintabpage.h"
@@ -60,7 +66,7 @@ private Q_SLOTS:
         QTRY_COMPARE(text(w), QStringLiteral("2 folders"));
         tab->setSplitViewEnabled(false, WithoutAnimation);
         QTRY_COMPARE(shown(w).size(), 1);
-        QTest::qWait(100); // удалённые области
+        QTest::qWait(100); // removed views
         QCOMPARE(w.findChildren<DolphinStatusBar *>().size(), 1);
     }
     void modeCanChange()
@@ -74,16 +80,16 @@ private Q_SLOTS:
             QTRY_COMPARE(text(w), QStringLiteral("2 folders"));
             QVERIFY(!container->isAncestorOf(shown(w).first()));
             GeneralSettings::setShowStatusBar(GeneralSettings::EnumShowStatusBar::Small);
-            GeneralSettings::self()->save(); // вид перечитывает настройки с диска
+            GeneralSettings::self()->save(); // the view reads the settings from the disk again
             container->readSettings();
             QTRY_COMPARE(text(w), QStringLiteral("2 folders"));
             QVERIFY(container->isAncestorOf(shown(w).first()));
             GeneralSettings::setShowStatusBar(GeneralSettings::EnumShowStatusBar::Disabled);
-            GeneralSettings::self()->save(); // вид перечитывает настройки с диска
+            GeneralSettings::self()->save(); // the view reads the settings from the disk again
             container->readSettings();
             QTRY_COMPARE(shown(w).size(), 0);
             GeneralSettings::setShowStatusBar(GeneralSettings::EnumShowStatusBar::FullWidth);
-            GeneralSettings::self()->save(); // вид перечитывает настройки с диска
+            GeneralSettings::self()->save(); // the view reads the settings from the disk again
             container->readSettings();
         }
     }

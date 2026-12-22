@@ -1,4 +1,10 @@
-// Колонки таблицы не должны двигаться, пока Dolphin досчитывает файлы в папках и типы.
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// The columns of the table must not move while the number of files in folders and the types are still being read.
 #include "dolphinmainwindow.h"
 #include "kitemviews/kfileitemlistview.h"
 #include "kitemviews/kfileitemmodel.h"
@@ -24,7 +30,7 @@ class VbdColumnsTest : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        QCoreApplication::setApplicationName(QStringLiteral("dolphin")); // вид «Таблица» из профиля
+        QCoreApplication::setApplicationName(QStringLiteral("boringfiles")); // the table view of the profile
         const QString root = m_dir.path();
         fill(root + QStringLiteral("/a/one"), 1);
         fill(root + QStringLiteral("/a/many"), 390);
@@ -94,13 +100,13 @@ private Q_SLOTS:
             }
         }
         QCOMPARE(jumps, 0);
-        // горизонтальной прокрутки нет ни в каком окне: лишние колонки убираются
+        // no window scrolls sideways: columns without room go away
         auto *view = w.findChild<KItemListContainer *>()->controller()->view();
         QVERIFY(view->maximumItemOffset() <= view->size().width());
     }
     void rowIconIsAZoomStep()
     {
-        // иначе после смены вида значки 24px превращаются в 22px и строки сжимаются
+        // or else 24px icons turn into 22px after a change of the view and the rows shrink
         QCOMPARE(ZoomLevelInfo::iconSizeForZoomLevel(ZoomLevelInfo::zoomLevelForIconSize(QSize(24, 24))), 24);
     }
 };

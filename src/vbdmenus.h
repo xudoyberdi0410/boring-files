@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #pragma once
 // VBD: parts of the two menus of the toolbar, "view" and "...": a row of tiles, a slider and switches.
 // They are widget actions, because KHamburgerMenu moves the actions into a menu of its own.

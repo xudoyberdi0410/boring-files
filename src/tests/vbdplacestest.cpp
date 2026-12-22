@@ -1,4 +1,10 @@
-// Щёлкает мышью по боковой панели и таблице Dolphin; падение = провал.
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// Clicks through the sidebar and the table; a crash is a failure.
 #include "dolphinmainwindow.h"
 #include "kitemviews/kitemlistcontainer.h"
 #include "panels/places/placespanel.h"
@@ -60,7 +66,7 @@ private Q_SLOTS:
             for (int x = 10; x < view->width(); x += 60)
                 QTest::mouseMove(view->viewport(), QPoint(x, y));
         }
-        for (int i = 0; i < 4; ++i) { // сортировка щелчком по шапке
+        for (int i = 0; i < 4; ++i) { // sort by clicking the header
             QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, QPoint(view->width() - 40 - i * 100, 17));
             QTest::qWait(300);
         }

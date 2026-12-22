@@ -6,6 +6,7 @@
 
 #include "dolphintabwidget.h"
 
+#include "boringfiles.h"
 #include "dolphin_generalsettings.h"
 #include "dolphintabbar.h"
 #include "dolphinviewcontainer.h"
@@ -503,7 +504,7 @@ void DolphinTabWidget::detachTab(int index)
     args << QStringLiteral("--new-window");
 
     KIO::CommandLauncherJob *job = new KIO::CommandLauncherJob(Dolphin::program(), args, this);
-    job->setDesktopName(QStringLiteral("org.kde.dolphin"));
+    job->setDesktopName(QStringLiteral(BORING_ID));
     job->start();
 
     closeTab(index);

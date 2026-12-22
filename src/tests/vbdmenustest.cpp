@@ -1,5 +1,11 @@
-// Меню «вид» и «…»: плитки, ползунок и переключатели работают, не закрывая панель, и ни одна функция не потеряна.
-// Запуск: kde/stand.py start -- .../vbdmenustest
+/*
+ * SPDX-FileCopyrightText: 2026 Khudoberdi
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// The view menu and the main menu: tiles, slider and switches work without closing the panel, and no function is lost.
+// Run: boring/dev/test.sh vbdmenustest
 #include "vbdmenus.h"
 #include "dolphinmainwindow.h"
 #include "dolphinviewcontainer.h"

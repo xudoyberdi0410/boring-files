@@ -7,6 +7,7 @@
  */
 
 #include "admin/workerintegration.h"
+#include "boringfiles.h"
 #include "config-dolphin.h"
 #include "dbusinterface.h"
 #include "dolphin_generalsettings.h"
@@ -104,7 +105,7 @@ int main(int argc, char **argv)
             xi18ndc(dolphinTranslationDomain,
                     "@info:shell %1 is a terminal command",
                     "Running <application>Dolphin</application> with <command>sudo</command> is discouraged. Please run <icode>%1</icode> instead.",
-                    QStringLiteral("dolphin --sudo")))
+                    QStringLiteral(BORING_BINARY " --sudo")))
                   << '\n';
         // We could perform a privilege de-escalation here and continue as normal. It is a bit safer though to simply let the user restart without sudo.
         return EXIT_FAILURE;
@@ -118,7 +119,7 @@ int main(int argc, char **argv)
 
     QApplication app(argc, argv);
     VbdProperties::install(&app);
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("org.kde.dolphin"), app.windowIcon()));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral(BORING_ID), app.windowIcon()));
 
 #if HAVE_STYLE_MANAGER
     /**
@@ -138,13 +139,18 @@ int main(int argc, char **argv)
     KLocalizedString::setApplicationDomain(dolphinTranslationDomain);
 
     KAboutData aboutData(
-        QStringLiteral("dolphin"),
-        i18n("Dolphin"),
+        QStringLiteral(BORING_NAME),
+        QStringLiteral("Boring Files"),
         QStringLiteral(DOLPHIN_VERSION_STRING),
         i18nc("@title", "File Manager"),
         KAboutLicense::GPL,
         i18nc("@info:credit", "© 2006–%1 The Dolphin Developers", QStringLiteral("2026"))); // years term not localized, pass as string, not int
-    aboutData.setHomepage(QStringLiteral("https://apps.kde.org/dolphin"));
+    aboutData.setOtherText(i18nc("@info:credit", "Based on Dolphin, the file manager of KDE. Boring Files is not made or supported by KDE."));
+    aboutData.setHomepage(QStringLiteral(BORING_URL));
+    aboutData.setBugAddress(BORING_URL "/issues"); // not the bug tracker of KDE
+    aboutData.setOrganizationDomain(BORING_DOMAIN);
+    aboutData.setDesktopFileName(QStringLiteral(BORING_ID));
+    aboutData.addAuthor(QStringLiteral("Khudoberdi"), i18nc("@info:credit", "Boring Files: design and changes to Dolphin"));
     aboutData.addAuthor(i18nc("@info:credit", "Felix Ernst"),
                         i18nc("@info:credit", "Maintainer (since 2021) and developer"),
                         QStringLiteral("felixernst@kde.org"));
@@ -288,7 +294,7 @@ int main(int argc, char **argv)
     DBusInterface interface;
 
     if (!app.isSessionRestored()) {
-        KConfigGui::setSessionConfig(QStringLiteral("dolphin"), QStringLiteral("dolphin"));
+        KConfigGui::setSessionConfig(QStringLiteral(BORING_NAME), QStringLiteral(BORING_NAME));
     }
 
     // Only restore session if:
@@ -300,7 +306,7 @@ int main(int argc, char **argv)
     // 4. There is a session available to restore
     if (app.isSessionRestored() || (!parser.isSet(QStringLiteral("new-window")) && GeneralSettings::rememberOpenedTabs())) {
         // Get saved state data for the last-closed Dolphin instance
-        const QString serviceName = QStringLiteral("org.kde.dolphin-%1").arg(QCoreApplication::applicationPid());
+        const QString serviceName = QStringLiteral(BORING_ID "-%1").arg(QCoreApplication::applicationPid());
         const auto instancesCount = Dolphin::dolphinGuiInstances(serviceName).size();
         if (instancesCount == 1 || (app.isSessionRestored() && instancesCount > 0)) {
             const QString className = KXmlGuiWindow::classNameOfToplevel(1);

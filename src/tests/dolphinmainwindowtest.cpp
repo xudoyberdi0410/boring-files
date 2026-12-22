@@ -181,13 +181,13 @@ void DolphinMainWindowTest::testSyncDesktopAndPhoneUi()
     std::unordered_set<QString> exceptions{{QStringLiteral("version"), QStringLiteral("ToolBar")}};
 
     QDomDocument desktopUi;
-    QFile desktopUiXmlFile(":/kxmlgui5/dolphin/dolphinui.rc");
+    QFile desktopUiXmlFile(":/kxmlgui5/boringfiles/dolphinui.rc");
     QVERIFY2(desktopUiXmlFile.open(QIODevice::ReadOnly), qPrintable(QStringLiteral("couldn't open %1").arg(desktopUiXmlFile.fileName())));
     desktopUi.setContent(&desktopUiXmlFile);
     desktopUiXmlFile.close();
 
     QDomDocument phoneUi;
-    QFile phoneUiXmlFile(":/kxmlgui5/dolphin/dolphinuiforphones.rc");
+    QFile phoneUiXmlFile(":/kxmlgui5/boringfiles/dolphinuiforphones.rc");
     QVERIFY2(phoneUiXmlFile.open(QIODevice::ReadOnly), qPrintable(QStringLiteral("couldn't open %1").arg(phoneUiXmlFile.fileName())));
     phoneUi.setContent(&phoneUiXmlFile);
     phoneUiXmlFile.close();
