@@ -14,6 +14,7 @@
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
 #include "global.h"
+#include "jobs/vbdquestions.h"
 #include "vbdprefix.h"
 #if HAVE_KUSERFEEDBACK
 #include "userfeedback/dolphinfeedbackprovider.h"
@@ -169,6 +170,7 @@ int main(int argc, char **argv)
 
     KAboutData::setApplicationData(aboutData);
     KCrash::initialize();
+    VbdJobs::install(); // VBD: own windows for copying, deleting and their questions
 
     QCommandLineParser parser;
     aboutData.setupCommandLine(&parser);

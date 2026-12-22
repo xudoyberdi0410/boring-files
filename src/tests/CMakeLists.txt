@@ -216,3 +216,4 @@ ecm_add_test(vbdprefixtest.cpp ../vbdprefix.cpp TEST_NAME vbdprefixtest LINK_LIB
 target_include_directories(vbdprefixtest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_definitions(vbdprefixtest PRIVATE VBD_PLUGIN_DIR="${KDE_INSTALL_QTPLUGINDIR}")
 target_link_options(vbdprefixtest PRIVATE "LINKER:--export-dynamic-symbol=getenv")
+ecm_add_test(vbdjobstest.cpp TEST_NAME vbdjobstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)

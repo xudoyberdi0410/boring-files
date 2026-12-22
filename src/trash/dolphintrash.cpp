@@ -10,6 +10,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 #include <KIO/DeleteOrTrashJob>
+#include <KIO/JobUiDelegateFactory>
 #include <KJob>
 #include <KLocalizedString>
 #include <KNotification>
@@ -90,6 +91,7 @@ KIO::DeleteOrTrashJob *Trash::empty(QWidget *window)
 {
     using Iface = KIO::AskUserActionInterface;
     auto *emptyJob = new KIO::DeleteOrTrashJob(QList<QUrl>{}, Iface::EmptyTrash, Iface::DefaultConfirmation, window);
+    emptyJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window)); // VBD: own question
     QObject::connect(emptyJob, &KJob::result, emptyJob, [emptyJob] {
         if (!emptyJob->error()) {
             notifyEmptied();
