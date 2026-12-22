@@ -878,7 +878,7 @@ void DolphinMainWindow::createDirectory(const QUrl &parent)
     // dialogs. BUG:481401
     if (!m_newFileMenu->isCreateDirectoryRunning()) {
         m_newFileMenu->setWorkingDirectory(parent);
-        m_newFileMenu->createDirectory();
+        static_cast<DolphinNewFileMenu *>(m_newFileMenu)->createDirectory();
     }
 }
 
@@ -887,7 +887,7 @@ void DolphinMainWindow::createFile()
     // Use the same logic as in createDirectory()
     if (!m_newFileMenu->isCreateFileRunning()) {
         m_newFileMenu->setWorkingDirectory(activeViewContainer()->url());
-        m_newFileMenu->createFile();
+        static_cast<DolphinNewFileMenu *>(m_newFileMenu)->createFile();
     }
 }
 

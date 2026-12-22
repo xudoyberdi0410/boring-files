@@ -5,11 +5,16 @@
 
 # movetonewfolderitemaction plugin
 
+# Other apps load the plugin too, so it has the window for the name inside and does not need dolphinprivate.
 kcoreaddons_add_plugin(movetonewfolderitemaction
     SOURCES movetonewfolderitemaction.cpp movetonewfolderitemaction.h
+        ../vbdnewfilemenu.cpp ../vbdnewfilemenu.h ../vbdnamedialog.cpp ../vbdnamedialog.h ../vbdnames.cpp ../vbdnames.h
     INSTALL_NAMESPACE "kf6/kfileitemaction")
+target_include_directories(movetonewfolderitemaction PRIVATE .. ${CMAKE_CURRENT_BINARY_DIR}/..)
 
 target_link_libraries(movetonewfolderitemaction
+    KF6::ColorScheme
+    KF6::IconWidgets
     KF6::I18n
     KF6::KIOCore
     KF6::KIOWidgets

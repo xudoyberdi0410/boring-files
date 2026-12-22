@@ -204,7 +204,7 @@ endif()
 # MoveToNewFolderItemActionTest
 ecm_add_test(movetonewfolderitemactiontest.cpp ../itemactions/movetonewfolderitemaction.cpp
 TEST_NAME movetonewfolderitemactiontest
-LINK_LIBRARIES Qt6::Test KF6::I18n KF6::KIOCore KF6::KIOWidgets KF6::KIOFileWidgets)
+LINK_LIBRARIES dolphinprivate Qt6::Test KF6::I18n KF6::KIOCore KF6::KIOWidgets KF6::KIOFileWidgets)
 ecm_add_test(vbdplacestest.cpp TEST_NAME vbdplacestest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdcolumnstest.cpp TEST_NAME vbdcolumnstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdstatusbartest.cpp TEST_NAME vbdstatusbartest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
@@ -222,3 +222,5 @@ ecm_add_test(vbdshortcutstest.cpp TEST_NAME vbdshortcutstest LINK_LIBRARIES dolp
 ecm_add_test(vbdicontest.cpp TEST_NAME vbdicontest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdopenwithtest.cpp TEST_NAME vbdopenwithtest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdfiltertest.cpp TEST_NAME vbdfiltertest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdrenametest.cpp TEST_NAME vbdrenametest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdnewitemtest.cpp TEST_NAME vbdnewitemtest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)

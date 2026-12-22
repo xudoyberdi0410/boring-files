@@ -60,6 +60,11 @@ void TreeViewContextMenu::open(const QPoint &pos)
         connect(pasteAction, &QAction::triggered, this, &TreeViewContextMenu::paste);
         pasteAction->setEnabled(canPaste);
 
+        QAction *newFolderAction = popup->addAction(QIcon::fromTheme(QStringLiteral("folder-new")), i18nc("@action:inmenu", "New Folder…"), this, [this] {
+            m_parent->createFolder(m_fileItem);
+        });
+        newFolderAction->setEnabled(capabilities.supportsWriting());
+        popup->addSeparator();
         popup->addAction(cutAction);
         popup->addAction(copyAction);
         popup->addAction(pasteAction);
