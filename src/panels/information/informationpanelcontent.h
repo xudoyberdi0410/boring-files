@@ -120,6 +120,8 @@ private Q_SLOTS:
     void slotHasVideoChanged(bool hasVideo);
 
 private:
+    void tidyMetaData();
+
     /**
      * Sets the text for the label \a m_nameLabel and assures that the
      * text is split in a way that it can be wrapped within the

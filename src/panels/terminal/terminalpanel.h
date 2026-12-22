@@ -73,6 +73,7 @@ protected:
     bool urlChanged() override;
 
     void showEvent(QShowEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
 
 private Q_SLOTS:
     void slotMostLocalUrlResult(KJob *job);

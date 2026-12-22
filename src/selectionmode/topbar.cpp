@@ -27,8 +27,8 @@ TopBar::TopBar(QWidget *parent)
 
     BackgroundColorHelper::instance()->controlBackgroundColor(this);
 
-    m_fullLabelString = i18nc("@info label above the view explaining the state", "Selection Mode: Click on files or folders to select or deselect them.");
-    m_shortLabelString = i18nc("@info label above the view explaining the state", "Selection Mode");
+    m_fullLabelString = i18nc("@info label above the view explaining the state", "Click files and folders to select them");
+    m_shortLabelString = i18nc("@info label above the view explaining the state", "Selecting files");
     m_label = new QLabel(contentsContainer);
     m_label->setMinimumWidth(0);
     m_label->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard | Qt::LinksAccessibleByKeyboard); // for keyboard accessibility
@@ -50,7 +50,7 @@ TopBar::TopBar(QWidget *parent)
         contentsContainer};
 
     m_closeButton = new QPushButton(QIcon::fromTheme(QStringLiteral("window-close-symbolic")), "", contentsContainer);
-    m_closeButton->setText(i18nc("@action:button", "Exit Selection Mode"));
+    m_closeButton->setText(i18nc("@action:button stop selecting files", "Done"));
     m_closeButton->setFlat(true);
     connect(m_closeButton, &QAbstractButton::clicked, this, &TopBar::selectionModeLeavingRequested);
 
@@ -58,7 +58,7 @@ TopBar::TopBar(QWidget *parent)
     auto contentsMargins = layout->contentsMargins();
     m_preferredHeight = contentsMargins.top() + m_label->sizeHint().height() + contentsMargins.bottom();
     m_closeButton->setFixedHeight(m_preferredHeight);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(0, 0, 9, 0); // VBD: the card with the files is 5 px narrower than the view
 
     layout->addStretch();
     layout->addWidget(m_label);

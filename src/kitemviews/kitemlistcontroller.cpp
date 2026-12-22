@@ -492,6 +492,11 @@ bool KItemListController::keyPressEvent(QKeyEvent *event)
         // Shift-produced characters (e.g. punctuation) keep their literal
         // meaning so they remain searchable.
         const QString text = event->text();
+        // VBD: a free shortcut such as Ctrl+S brings a control character, it is not a part of a name
+        if (!text.isEmpty() && !text.at(0).isPrint()) {
+            event->ignore();
+            return false;
+        }
         const bool searchBackwards = shiftPressed && text.size() == 1 && text.at(0).isLetter();
         m_keyboardManager->addKeys(text, searchBackwards);
         // Make sure unconsumed events get propagated up the chain. #302329

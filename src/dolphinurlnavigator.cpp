@@ -12,6 +12,7 @@
 #include "dolphinurlnavigatorscontroller.h"
 #include "global.h"
 #include "vbdaddresslist.h"
+#include "vbdreadonlybadge.h"
 
 #include <KLineEdit>
 #include <KLocalizedString>
@@ -20,7 +21,6 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QKeyEvent>
-#include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
 
@@ -56,9 +56,7 @@ DolphinUrlNavigator::DolphinUrlNavigator(const QUrl &url, QWidget *parent)
 
     connect(this, &KUrlNavigator::returnPressed, this, &DolphinUrlNavigator::slotReturnPressed);
 
-    auto readOnlyBadge = new QLabel();
-    readOnlyBadge->setPixmap(QIcon::fromTheme(QStringLiteral("emblem-readonly")).pixmap(12, 12));
-    readOnlyBadge->setToolTip(i18nc("@info:tooltip of a 'locked' symbol in url navigator", "This folder is not writable for you."));
+    auto readOnlyBadge = new VbdReadOnlyBadge;
     readOnlyBadge->hide();
     setBadgeWidget(readOnlyBadge);
 }

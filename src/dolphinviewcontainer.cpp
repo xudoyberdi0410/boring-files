@@ -27,6 +27,7 @@
 
 #include <KActionCollection>
 #include <KApplicationTrader>
+#include <KColorScheme>
 #include <KFileItemActions>
 #include <KFilePlacesModel>
 #include <KIO/JobUiDelegateFactory>
@@ -46,17 +47,52 @@
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTimer>
+#include <QToolButton>
 #include <QUrl>
 #include <QUrlQuery>
 
 bool isSearchUrl(const QUrl &url)
 {
     return url.scheme().contains(QLatin1String("search"));
+}
+
+/** VBD: the kind of a message is told not only by its colour */
+static QIcon vbdMessageIcon(KMessageWidget::MessageType type)
+{
+    const KColorScheme scheme(QPalette::Active, KColorScheme::Window);
+    QString name;
+    KColorScheme::ForegroundRole role = KColorScheme::ActiveText;
+    switch (type) {
+    case KMessageWidget::Positive:
+        name = QStringLiteral("vbd-message-done");
+        role = KColorScheme::PositiveText;
+        break;
+    case KMessageWidget::Information:
+        name = QStringLiteral("vbd-message-info");
+        break;
+    case KMessageWidget::Warning:
+        name = QStringLiteral("vbd-message-warning");
+        role = KColorScheme::NeutralText;
+        break;
+    case KMessageWidget::Error:
+        name = QStringLiteral("vbd-message-error");
+        role = KColorScheme::NegativeText;
+        break;
+    }
+    QPixmap pixmap = QIcon::fromTheme(name).pixmap(QSize(16, 16), qApp->devicePixelRatio());
+    if (pixmap.isNull()) {
+        return {};
+    }
+    QPainter painter(&pixmap);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(pixmap.rect(), scheme.foreground(role).color());
+    return pixmap;
 }
 
 // An overview of the widgets contained by this ViewContainer
@@ -101,6 +137,9 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_messageWidget = new KMessageWidget(this);
     m_messageWidget->setCloseButtonVisible(true);
     m_messageWidget->setPosition(KMessageWidget::Header);
+    // VBD: the style leaves the gap empty, so that the message is as wide as the card with the files, see MessageBar in kstyle/vbdcontrols.h
+    m_messageWidget->setProperty("_vbd_gap", QVariant::fromValue(QMargins(0, 0, 5, 6)));
+    m_messageWidget->setContentsMargins(8, 0, 5, 6);
     m_messageWidget->hide();
 
 #if !defined(Q_OS_WIN) && !defined(Q_OS_HAIKU)
@@ -674,6 +713,7 @@ void DolphinViewContainer::showMessage(const QString &message, KMessageWidget::M
     // https://bugreports.qt.io/browse/QTBUG-1276
     m_messageWidget->setWordWrap(true);
     m_messageWidget->setMessageType(messageType);
+    m_messageWidget->setIcon(vbdMessageIcon(messageType));
 
     const QList<QAction *> previousMessageWidgetActions = m_messageWidget->actions();
     for (auto action : previousMessageWidgetActions) {
@@ -686,6 +726,11 @@ void DolphinViewContainer::showMessage(const QString &message, KMessageWidget::M
     m_messageWidget->setWordWrap(false);
     const int unwrappedWidth = m_messageWidget->sizeHint().width();
     m_messageWidget->setWordWrap(unwrappedWidth > size().width());
+
+    const auto buttons = m_messageWidget->findChildren<QToolButton *>();
+    for (QToolButton *button : buttons) { // VBD: only the cross is flat, next to other buttons too. The message has just made them anew
+        button->setAutoRaise(std::find(buttonActions.begin(), buttonActions.end(), button->defaultAction()) == buttonActions.end());
+    }
 
     if (m_messageWidget->isVisible()) {
         m_messageWidget->hide();
@@ -915,6 +960,7 @@ void DolphinViewContainer::slotDirectoryLoadingCompleted()
 void DolphinViewContainer::slotDirectoryLoadingCanceled()
 {
     m_statusBar->showProgress(QString(), 100);
+    updateStatusBar(); // VBD: or it goes on telling about the previous folder
 }
 
 void DolphinViewContainer::slotUrlIsFileError(const QUrl &url)

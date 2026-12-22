@@ -340,6 +340,7 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/panelsettingspage.cpp
     settings/interface/previewssettingspage.cpp
     settings/dolphinsettingsdialog.cpp
+    vbdopenwith.cpp
     settings/vbdtoolbardialog.cpp
     settings/contextmenu/contextmenusettingspage.cpp
     settings/settingspagebase.cpp
@@ -411,6 +412,7 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/panelsettingspage.h
     settings/interface/previewssettingspage.h
     settings/dolphinsettingsdialog.h
+    vbdopenwith.h
     settings/vbdtoolbardialog.h
     settings/contextmenu/contextmenusettingspage.h
     settings/settingspagebase.h

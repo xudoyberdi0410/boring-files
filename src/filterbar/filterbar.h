@@ -14,8 +14,8 @@
 
 class QLineEdit;
 class QToolButton;
-class QComboBox;
 class QAction;
+class QActionGroup;
 
 /**
  * @brief Provides an input field for filtering the currently shown items.
@@ -47,7 +47,7 @@ public Q_SLOTS:
     /** Clears the input field if the "lock button" is disabled. */
     void clearIfUnlocked();
     /** The input field is cleared also if the "lock button" is released. */
-    void slotToggleLockButton(bool checked);
+    void slotToggleLock(bool checked);
 
 Q_SIGNALS:
     /**
@@ -85,10 +85,15 @@ protected:
 
 private:
     QLineEdit *m_filterInput;
-    QToolButton *m_lockButton;
-    QToolButton *m_caseSensitiveButton;
-    QComboBox *m_filterModeComboBox;
+    // VBD: one button with a menu instead of a lock, "Ab" and a list of modes in a row
+    QToolButton *m_optionsButton;
+    QActionGroup *m_modes;
+    QAction *m_lockAction;
+    QAction *m_caseSensitiveAction;
     QAction *m_invalidPatternAction;
+
+    /** The button names the options that differ from the usual ones. */
+    void updateOptions();
 
     /** Enable or disable the alterative view for when a pattern is invalid */
     void updateInvalidPatternView();
