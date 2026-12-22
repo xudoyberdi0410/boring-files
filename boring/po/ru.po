@@ -1,0 +1,3665 @@
+# Russian translation of the strings of Boring Files. The rest comes from po/ru/dolphin.po.
+# boring/build.sh puts this file on top of it, boring/dev/check-po.py checks it.
+msgid ""
+msgstr ""
+"Project-Id-Version: boring-files\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=n==1 ? 3 : n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
+
+msgctxt "@action:inmenu"
+msgid "New folder"
+msgstr "Папка"
+
+msgctxt "@action:inmenu"
+msgid "New tab"
+msgstr "Вкладка"
+
+msgctxt "@action:inmenu"
+msgid "New window"
+msgstr "Окно"
+
+msgctxt "@action:inmenu"
+msgid "Terminal"
+msgstr "Терминал"
+
+msgctxt "@title:menu"
+msgid "New file"
+msgstr "Создать файл"
+
+msgctxt "@title:menu"
+msgid "Panels"
+msgstr "Панели"
+
+msgctxt "@action:inmenu"
+msgid "Select files"
+msgstr "Выбрать файлы"
+
+msgctxt "@action:inmenu"
+msgid "Filter"
+msgstr "Фильтр"
+
+msgctxt "@action:inmenu"
+msgid "Settings…"
+msgstr "Настройки…"
+
+msgctxt "@action:inmenu toolbar buttons"
+msgid "Icons only"
+msgstr "Только значки"
+
+msgctxt "@action:inmenu toolbar buttons"
+msgid "Text beside"
+msgstr "Текст сбоку"
+
+msgctxt "@action:inmenu toolbar buttons"
+msgid "Text below"
+msgstr "Текст снизу"
+
+msgctxt "@action:inmenu toolbar buttons"
+msgid "Text only"
+msgstr "Только текст"
+
+msgctxt "@label:slider size of the icons"
+msgid "Size"
+msgstr "Размер"
+
+msgctxt "@option:check %1 is the name of a button"
+msgid "Text on “%1”"
+msgstr "Текст на «%1»"
+
+msgctxt "@item:inmenu toolbar position"
+msgid "Top"
+msgstr "Сверху"
+
+msgctxt "@item:inmenu toolbar position"
+msgid "Bottom"
+msgstr "Снизу"
+
+msgctxt "@item:inmenu toolbar position"
+msgid "Left"
+msgstr "Слева"
+
+msgctxt "@item:inmenu toolbar position"
+msgid "Right"
+msgstr "Справа"
+
+msgctxt "@title:menu"
+msgid "Position"
+msgstr "Место"
+
+msgctxt "@option:check"
+msgid "Move by dragging"
+msgstr "Перемещать мышью"
+
+msgctxt "@action:inmenu"
+msgid "Choose buttons…"
+msgstr "Выбрать кнопки…"
+
+msgctxt "@info:placeholder"
+msgid "Folder or server address"
+msgstr "Папка или адрес сервера"
+
+msgctxt "@title:window"
+msgid "Settings"
+msgstr "Настройки"
+
+msgctxt "@info:placeholder"
+msgid "Search settings"
+msgstr "Поиск настроек"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Закрыть"
+
+msgctxt "@title:group of settings pages"
+msgid "Boring Files"
+msgstr "Boring Files"
+
+msgctxt "@title settings page"
+msgid "Windows & tabs"
+msgstr "Окна и вкладки"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Запуск"
+
+msgctxt "@option what opens on startup"
+msgid "Last session"
+msgstr "Прошлый сеанс"
+
+msgctxt "@option what opens on startup"
+msgid "Folder"
+msgstr "Папку"
+
+msgctxt "@label"
+msgid "Open Boring Files with"
+msgstr "При запуске открывать"
+
+msgctxt "@label:textbox"
+msgid "Startup folder"
+msgstr "Начальная папка"
+
+msgctxt "@action:button choose a folder"
+msgid "Choose"
+msgstr "Выбрать"
+
+msgctxt "@action:inmenu"
+msgid "Choose Folder…"
+msgstr "Выбрать папку…"
+
+msgctxt "@action:inmenu"
+msgid "Use Current Folder"
+msgstr "Текущая папка"
+
+msgctxt "@action:inmenu"
+msgid "Use Home Folder"
+msgstr "Домашняя папка"
+
+msgctxt "@option:check"
+msgid "Start with two panes"
+msgstr "Открывать сразу две панели"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Вкладки"
+
+msgctxt "@option:check"
+msgid "Keep everything in one window"
+msgstr "Всё в одном окне"
+
+msgctxt "@info"
+msgid "Folders opened from other programs become tabs"
+msgstr "Папки из других программ открываются во вкладках"
+
+msgctxt "@option:check"
+msgid "Show the tab bar even with one tab"
+msgstr "Показывать панель вкладок и с одной вкладкой"
+
+msgctxt "@option:check"
+msgid "Close button on tabs"
+msgstr "Кнопка закрытия на вкладках"
+
+msgctxt "@option tab width"
+msgid "Fit the name"
+msgstr "По названию"
+
+msgctxt "@option tab width"
+msgid "All equal"
+msgstr "Одинаковая"
+
+msgctxt "@option tab width"
+msgid "Fill the bar"
+msgstr "На всю панель"
+
+msgctxt "@label"
+msgid "Tab width"
+msgstr "Ширина вкладок"
+
+msgctxt "@option where a new tab opens"
+msgid "Next to current"
+msgstr "Рядом с текущей"
+
+msgctxt "@option where a new tab opens"
+msgid "At the end"
+msgstr "В конце"
+
+msgctxt "@label"
+msgid "New tabs open"
+msgstr "Новые вкладки"
+
+msgctxt "@label:listbox"
+msgid "When split view is turned off"
+msgstr "При выходе из двухпанельного режима"
+
+msgctxt "@option:check"
+msgid "Full path in the window title"
+msgstr "Полный путь в заголовке окна"
+
+msgctxt "@info"
+msgid "Seen on the taskbar and in the window switcher"
+msgstr "Виден на панели задач и при переключении окон"
+
+msgctxt "@title settings page"
+msgid "Opening files"
+msgstr "Открытие файлов"
+
+msgctxt "@title:group"
+msgid "Opening"
+msgstr "Открытие"
+
+msgctxt "@label:listbox"
+msgid "Opening a script"
+msgstr "Открытие сценария"
+
+msgctxt "@info"
+msgid "A file that is both a text and a program"
+msgstr "Файл, который одновременно и текст, и программа"
+
+msgctxt "@option:check"
+msgid "Open archives like folders"
+msgstr "Открывать архивы как папки"
+
+msgctxt "@info"
+msgid "Look inside without unpacking"
+msgstr "Содержимое видно без распаковки"
+
+msgctxt "@option:check"
+msgid "Open folders while dragging"
+msgstr "Открывать папки при перетаскивании"
+
+msgctxt "@info"
+msgid "Hold the files over a folder to go into it"
+msgstr "Задержите файлы над папкой, чтобы войти в неё"
+
+msgctxt "@title:group"
+msgid "In the list of files"
+msgstr "В списке файлов"
+
+msgctxt "@option:check"
+msgid "Rename right in the list"
+msgstr "Переименовывать прямо в списке"
+
+msgctxt "@info"
+msgid "Several files at once are always renamed in a separate window"
+msgstr "Несколько файлов сразу всегда переименовываются в отдельном окне"
+
+msgctxt "@option:check"
+msgid "Selection mark when pointing at a file"
+msgstr "Отметка выбора при наведении на файл"
+
+msgctxt "@option:check"
+msgid "Details when pointing at a file"
+msgstr "Сведения при наведении на файл"
+
+msgctxt "@title:group"
+msgid "Empty space"
+msgstr "Пустое место"
+
+msgctxt "@label:listbox"
+msgid "Double-click on empty space"
+msgstr "Двойной щелчок по пустому месту"
+
+msgctxt "@label:textbox"
+msgid "Command"
+msgstr "Команда"
+
+msgctxt "@title settings page"
+msgid "Bars & panels"
+msgstr "Строки и панели"
+
+msgctxt "@title:group"
+msgid "Address bar"
+msgstr "Строка адреса"
+
+msgctxt "@option:check"
+msgid "Show the full path"
+msgstr "Показывать полный путь"
+
+msgctxt "@info"
+msgid "From the root of the disk, not from Home"
+msgstr "От корня диска, а не от домашней папки"
+
+msgctxt "@option:check"
+msgid "Always a text field"
+msgstr "Всегда текстовое поле"
+
+msgctxt "@info"
+msgid "Otherwise a click on the empty part starts typing"
+msgstr "Иначе поле открывается щелчком по пустому месту"
+
+msgctxt "@title:group"
+msgid "Other bars"
+msgstr "Другие строки"
+
+msgctxt "@option status bar"
+msgid "Full"
+msgstr "Полная"
+
+msgctxt "@option status bar"
+msgid "Small"
+msgstr "Краткая"
+
+msgctxt "@option status bar"
+msgid "Off"
+msgstr "Скрыта"
+
+msgctxt "@label"
+msgid "Status bar"
+msgstr "Строка состояния"
+
+msgctxt "@option:check"
+msgid "Icon size slider in the status bar"
+msgstr "Ползунок размера значков в строке состояния"
+
+msgctxt "@option:check"
+msgid "Filter bar in new windows"
+msgstr "Панель фильтра в новых окнах"
+
+msgctxt "@title:group"
+msgid "Information panel"
+msgstr "Панель сведений"
+
+msgctxt "@option:check"
+msgid "Preview"
+msgstr "Миниатюра"
+
+msgctxt "@option:check"
+msgid "Play music and videos at once"
+msgstr "Сразу воспроизводить музыку и видео"
+
+msgctxt "@option:check"
+msgid "Follow the pointer"
+msgstr "Следовать за указателем"
+
+msgctxt "@info"
+msgid "Shows the file under the pointer, not only the selected one"
+msgstr "Показывает файл под указателем, а не только выбранный"
+
+msgctxt "@option date format"
+msgid "Long"
+msgstr "Полные"
+
+msgctxt "@option date format"
+msgid "Short"
+msgstr "Краткие"
+
+msgctxt "@label"
+msgid "Dates"
+msgstr "Даты"
+
+msgctxt "@title:group"
+msgid "Folders panel"
+msgstr "Панель папок"
+
+msgctxt "@option:check"
+msgid "Start from Home"
+msgstr "Начинать с домашней папки"
+
+msgctxt "@info"
+msgid "Other disks appear when you leave the home folder"
+msgstr "Другие диски появятся, когда вы выйдете из домашней папки"
+
+msgctxt "@title:group of settings pages"
+msgid "Files"
+msgstr "Файлы"
+
+msgctxt "@title settings page"
+msgid "Names & columns"
+msgstr "Имена и столбцы"
+
+msgctxt "@title:group"
+msgid "Names"
+msgstr "Имена"
+
+msgctxt "@option sorting of names"
+msgid "By number: 1, 2, 10"
+msgstr "По числам: 1, 2, 10"
+
+msgctxt "@option sorting of names"
+msgid "By letter: 1, 10, 2"
+msgstr "По буквам: 1, 10, 2"
+
+msgctxt "@option sorting of names"
+msgid "By letter, capitals first"
+msgstr "По буквам, сначала заглавные"
+
+msgctxt "@label"
+msgid "Order of names"
+msgstr "Порядок имён"
+
+msgctxt "@option long names"
+msgid "Some very… name.txt"
+msgstr "Очень… имя.txt"
+
+msgctxt "@option long names"
+msgid "Some very long….txt"
+msgstr "Очень длинн….txt"
+
+msgctxt "@label"
+msgid "Long names"
+msgstr "Длинные имена"
+
+msgctxt "@option:check"
+msgid "Hide backup copies too"
+msgstr "Скрывать и резервные копии"
+
+msgctxt "@info"
+msgid "Files like notes.txt~ and notes.bak disappear with the hidden ones"
+msgstr "Файлы вроде notes.txt~ и notes.bak исчезают вместе со скрытыми"
+
+msgctxt "@title:group"
+msgid "Columns"
+msgstr "Столбцы"
+
+msgctxt "@option size of a folder"
+msgid "Items"
+msgstr "Число объектов"
+
+msgctxt "@option size of a folder"
+msgid "Size"
+msgstr "Размер"
+
+msgctxt "@option size of a folder"
+msgid "Nothing"
+msgstr "Ничего"
+
+msgctxt "@label"
+msgid "For folders show"
+msgstr "Для папок показывать"
+
+msgctxt "@label:spinbox"
+msgid "Count the size"
+msgstr "Подсчёт размера"
+
+msgctxt "@info"
+msgid "Deeper is more exact but slower"
+msgstr "Чем глубже, тем точнее, но медленнее"
+
+msgctxt "@option date style"
+msgid "Today, yesterday"
+msgstr "Сегодня, вчера"
+
+msgctxt "@option date style"
+msgid "Exact"
+msgstr "Точные"
+
+msgctxt "@option permissions style"
+msgid "Both"
+msgstr "Оба вида"
+
+msgctxt "@title settings page"
+msgid "Views"
+msgstr "Вид"
+
+msgctxt "@title:group"
+msgid "All folders"
+msgstr "Все папки"
+
+msgctxt "@option view of folders"
+msgid "Same for all"
+msgstr "Одинаковый"
+
+msgctxt "@option view of folders"
+msgid "Own for each"
+msgstr "У каждой свой"
+
+msgctxt "@label"
+msgid "View of folders"
+msgstr "Вид папок"
+
+msgctxt "@info"
+msgid "Its own view is remembered inside the folder"
+msgstr "Свой вид запоминается в самой папке"
+
+msgctxt "@option:check"
+msgid "Icons for folders with photos and videos"
+msgstr "Значки для папок с фото и видео"
+
+msgctxt "@title:group"
+msgid "Look of a view"
+msgstr "Настройка вида"
+
+msgctxt "@option view"
+msgid "Icons"
+msgstr "Значки"
+
+msgctxt "@option view"
+msgid "Compact"
+msgstr "Список"
+
+msgctxt "@option view"
+msgid "Details"
+msgstr "Таблица"
+
+msgctxt "@option view"
+msgid "Columns"
+msgstr "Столбцы"
+
+msgctxt "@label:slider"
+msgid "Icon size"
+msgstr "Размер значков"
+
+msgctxt "@label:slider"
+msgid "Icon size with previews"
+msgstr "Размер миниатюр"
+
+msgctxt "@label:listbox"
+msgid "Width of names"
+msgstr "Ширина имён"
+
+msgctxt "@label:listbox"
+msgid "Lines in a name"
+msgstr "Строк в имени"
+
+msgctxt "@option:check"
+msgid "Closer together"
+msgstr "Плотнее друг к другу"
+
+msgctxt "@option:check"
+msgid "Arrows that open a folder in place"
+msgstr "Стрелки, раскрывающие папку на месте"
+
+msgctxt "@option where a click works"
+msgid "Whole row"
+msgstr "По всей строке"
+
+msgctxt "@option where a click works"
+msgid "Name only"
+msgstr "По имени"
+
+msgctxt "@label"
+msgid "A click works on"
+msgstr "Щелчок действует"
+
+msgctxt "@label:listbox"
+msgid "Width of columns"
+msgstr "Ширина столбцов"
+
+msgctxt "@label:listbox"
+msgid "Font"
+msgstr "Шрифт"
+
+msgctxt "@title settings page"
+msgid "Previews"
+msgstr "Миниатюры"
+
+msgctxt "@title:group"
+msgid "Where"
+msgstr "Где"
+
+msgctxt "@label:spinbox"
+msgid "On this computer"
+msgstr "На этом компьютере"
+
+msgctxt "@label:spinbox"
+msgid "On the network"
+msgstr "В сети"
+
+msgctxt "@info"
+msgid "Every preview has to be downloaded"
+msgstr "Миниатюры придётся загружать"
+
+msgctxt "@option:check"
+msgid "Folders on the network"
+msgstr "Папки в сети"
+
+msgctxt "@title:group of settings pages"
+msgid "Actions"
+msgstr "Действия"
+
+msgctxt "@title settings page"
+msgid "Right-click menu"
+msgstr "Контекстное меню"
+
+msgctxt "@title settings page"
+msgid "Confirmations"
+msgstr "Подтверждения"
+
+msgctxt "@title:group"
+msgid "Ask before"
+msgstr "Спрашивать, прежде чем"
+
+msgctxt "@option:check ask before"
+msgid "Deleting forever"
+msgstr "Удалить навсегда"
+
+msgctxt "@option:check ask before"
+msgid "Emptying the trash"
+msgstr "Очистить корзину"
+
+msgctxt "@option:check ask before"
+msgid "Moving to the trash"
+msgstr "Удалить в корзину"
+
+msgctxt "@info"
+msgid "Files can be restored from there"
+msgstr "Оттуда файлы можно восстановить"
+
+msgctxt "@option:check ask before"
+msgid "Changing the type of a file"
+msgstr "Изменить тип файла"
+
+msgctxt "@info"
+msgid "When the new name ends differently: .jpg, .png"
+msgstr "Когда у нового имени другое окончание: .jpg, .png"
+
+msgctxt "@option:check ask before"
+msgid "Hiding a file"
+msgstr "Скрыть файл"
+
+msgctxt "@info"
+msgid "When the new name starts with a dot"
+msgstr "Когда новое имя начинается с точки"
+
+msgctxt "@title:group"
+msgid "Ask in Boring Files before"
+msgstr "Спрашивать в Boring Files, прежде чем"
+
+msgctxt "@option:check ask before"
+msgid "Closing a window with several tabs"
+msgstr "Закрыть окно с несколькими вкладками"
+
+msgctxt "@option:check ask before"
+msgid "Closing a terminal where a program is running"
+msgstr "Закрыть терминал, в котором работает программа"
+
+msgctxt "@option:check ask before"
+msgid "Opening many folders at once"
+msgstr "Открыть сразу много папок"
+
+msgctxt "@option:check ask before"
+msgid "Opening many terminals at once"
+msgstr "Открыть сразу много терминалов"
+
+msgctxt "@option:check ask before"
+msgid "Acting as an administrator"
+msgstr "Действовать от имени администратора"
+
+msgctxt "@action:button"
+msgid "Reset this page"
+msgstr "Сбросить эту страницу"
+
+msgctxt "@title settings page"
+msgid "Trash"
+msgstr "Корзина"
+
+msgctxt "@title:group"
+msgid "Cleaning"
+msgstr "Очистка"
+
+msgctxt "@label:listbox"
+msgid "Disk"
+msgstr "Диск"
+
+msgctxt "@info"
+msgid "Every disk has a trash of its own"
+msgstr "У каждого диска своя корзина"
+
+msgctxt "@option:check"
+msgid "Delete old files by themselves"
+msgstr "Удалять старые файлы автоматически"
+
+msgctxt "@label:spinbox"
+msgid "Older than"
+msgstr "Старше"
+
+msgctxt "@option:check"
+msgid "Limit the size"
+msgstr "Ограничить размер"
+
+msgctxt "@label:spinbox"
+msgid "Part of the disk"
+msgstr "Доля диска"
+
+msgctxt "@label:listbox"
+msgid "When the trash is full"
+msgstr "Когда корзина заполнена"
+
+msgctxt "@title settings page"
+msgid "Privacy"
+msgstr "Конфиденциальность"
+
+msgctxt "@option what is sent"
+msgid "Nothing"
+msgstr "Ничего"
+
+msgctxt "@option what is sent"
+msgid "About the system"
+msgstr "Общие сведения о системе"
+
+msgctxt "@option what is sent"
+msgid "And how often it is used"
+msgstr "И как часто используется Boring Files"
+
+msgctxt "@option what is sent"
+msgid "And system details"
+msgstr "И подробности о системе"
+
+msgctxt "@option what is sent"
+msgid "And what is used"
+msgstr "И какие функции используются"
+
+msgctxt "@label:listbox"
+msgid "Send"
+msgstr "Отправлять"
+
+msgctxt "@info"
+msgid "Without names, files and addresses"
+msgstr "Без имён, файлов и адресов"
+
+msgctxt "@option surveys"
+msgid "Never"
+msgstr "Никогда"
+
+msgctxt "@option surveys"
+msgid "Now and then"
+msgstr "Иногда"
+
+msgctxt "@option surveys"
+msgid "Always"
+msgstr "Всегда"
+
+msgctxt "@label:listbox"
+msgid "Take part in surveys"
+msgstr "Участвовать в опросах"
+
+msgctxt "@action:button"
+msgid "Show…"
+msgstr "Показать…"
+
+msgctxt "@title:window"
+msgid "What Is Sent"
+msgstr "Что отправляется"
+
+msgctxt "@label"
+msgid "What exactly is sent"
+msgstr "Что именно отправляется"
+
+msgctxt "@title:group"
+msgid "Of Boring Files"
+msgstr "Пункты Boring Files"
+
+msgctxt "@title:group"
+msgid "Added by programs"
+msgstr "Пункты других программ"
+
+msgctxt "@title:group"
+msgid "Version control"
+msgstr "Контроль версий"
+
+msgctxt "@title:group"
+msgid "What"
+msgstr "Что"
+
+msgctxt "@title:group"
+msgid "Rare kinds of files"
+msgstr "Редкие типы файлов"
+
+msgctxt "@action:button"
+msgid "More options"
+msgstr "Ещё настройки"
+
+msgctxt "@action:button"
+msgid "Fewer options"
+msgstr "Свернуть"
+
+msgctxt "@label size of an icon in pixels"
+msgid "%1 px"
+msgstr "%1 px"
+
+msgctxt "@info"
+msgid "Nothing found. Try another word."
+msgstr "Ничего не найдено. Попробуйте другое слово."
+
+msgctxt "@title"
+msgid "Search"
+msgstr "Поиск"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Getting around"
+msgstr "Переходы"
+
+msgctxt "@action toolbar button"
+msgid "Address bar"
+msgstr "Строка адреса"
+
+msgctxt "@action toolbar button"
+msgid "Search"
+msgstr "Поиск"
+
+msgctxt "@action toolbar button"
+msgid "Stop loading"
+msgstr "Остановить загрузку"
+
+msgctxt "@action toolbar button"
+msgid "Add to places"
+msgstr "Добавить в «Точки входа»"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "View"
+msgstr "Вид"
+
+msgctxt "@action toolbar button"
+msgid "View menu"
+msgstr "Меню «Вид»"
+
+msgctxt "@action toolbar button"
+msgid "Choose view"
+msgstr "Выбор вида"
+
+msgctxt "@action toolbar button"
+msgid "Icons view"
+msgstr "Вид: значки"
+
+msgctxt "@action toolbar button"
+msgid "Compact view"
+msgstr "Вид: список"
+
+msgctxt "@action toolbar button"
+msgid "Details view"
+msgstr "Вид: таблица"
+
+msgctxt "@action toolbar button"
+msgid "Columns view"
+msgstr "Вид: столбцы"
+
+msgctxt "@action toolbar button"
+msgid "Larger icons"
+msgstr "Крупнее значки"
+
+msgctxt "@action toolbar button"
+msgid "Smaller icons"
+msgstr "Мельче значки"
+
+msgctxt "@action toolbar button"
+msgid "Icon size"
+msgstr "Размер значков"
+
+msgctxt "@action toolbar button"
+msgid "Sort by"
+msgstr "Сортировка"
+
+msgctxt "@action toolbar button"
+msgid "Group by"
+msgstr "Группировка"
+
+msgctxt "@action toolbar button"
+msgid "File info"
+msgstr "Сведения о файле"
+
+msgctxt "@action toolbar button"
+msgid "Previews"
+msgstr "Миниатюры"
+
+msgctxt "@action toolbar button"
+msgid "Hidden files"
+msgstr "Скрытые файлы"
+
+msgctxt "@action toolbar button"
+msgid "Filter"
+msgstr "Фильтр"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Files"
+msgstr "Файлы"
+
+msgctxt "@action toolbar button"
+msgid "Create new"
+msgstr "Создать"
+
+msgctxt "@action toolbar button"
+msgid "New folder"
+msgstr "Создать папку"
+
+msgctxt "@action toolbar button"
+msgid "New file"
+msgstr "Создать файл"
+
+msgctxt "@action toolbar button"
+msgid "Duplicate"
+msgstr "Создать копию"
+
+msgctxt "@action toolbar button"
+msgid "Move to trash"
+msgstr "Удалить в корзину"
+
+msgctxt "@action toolbar button"
+msgid "Delete forever"
+msgstr "Удалить навсегда"
+
+msgctxt "@action toolbar button"
+msgid "Select files"
+msgstr "Выбрать файлы"
+
+msgctxt "@action toolbar button"
+msgid "Select all"
+msgstr "Выделить всё"
+
+msgctxt "@action toolbar button"
+msgid "Copy path"
+msgstr "Копировать путь"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Windows and tabs"
+msgstr "Окна и вкладки"
+
+msgctxt "@action toolbar button"
+msgid "New tab"
+msgstr "Новая вкладка"
+
+msgctxt "@action toolbar button"
+msgid "New window"
+msgstr "Новое окно"
+
+msgctxt "@action toolbar button"
+msgid "Two panes"
+msgstr "Две панели"
+
+msgctxt "@action toolbar button"
+msgid "Reopen closed tab"
+msgstr "Вернуть закрытую вкладку"
+
+msgctxt "@action toolbar button"
+msgid "Closed tabs"
+msgstr "Закрытые вкладки"
+
+msgctxt "@action toolbar button"
+msgid "Close tab"
+msgstr "Закрыть вкладку"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Panels"
+msgstr "Панели"
+
+msgctxt "@action toolbar button"
+msgid "Places panel"
+msgstr "Панель точек входа"
+
+msgctxt "@action toolbar button"
+msgid "Folders panel"
+msgstr "Панель папок"
+
+msgctxt "@action toolbar button"
+msgid "Information panel"
+msgstr "Панель сведений"
+
+msgctxt "@action toolbar button"
+msgid "Terminal panel"
+msgstr "Панель терминала"
+
+msgctxt "@action toolbar button"
+msgid "All panels"
+msgstr "Все панели"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Boring Files"
+msgstr "Boring Files"
+
+msgctxt "@action toolbar button"
+msgid "Main menu"
+msgstr "Главное меню"
+
+msgctxt "@action toolbar button"
+msgid "Settings"
+msgstr "Настройки"
+
+msgctxt "@action toolbar button"
+msgid "Open terminal"
+msgstr "Открыть терминал"
+
+msgctxt "@action toolbar button"
+msgid "Disk usage"
+msgstr "Использование диска"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Between the buttons"
+msgstr "Между кнопками"
+
+msgctxt "@item between toolbar buttons"
+msgid "Line"
+msgstr "Черта"
+
+msgctxt "@item between toolbar buttons"
+msgid "Flexible space"
+msgstr "Растяжимый промежуток"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "More for files"
+msgstr "Ещё для файлов"
+
+msgctxt "@action toolbar button"
+msgid "New folder inside"
+msgstr "Создать папку внутри"
+
+msgctxt "@action toolbar button"
+msgid "Invert selection"
+msgstr "Обратить выделение"
+
+msgctxt "@action toolbar button"
+msgid "Select, with a menu"
+msgstr "Выделение, с меню"
+
+msgctxt "@action toolbar button"
+msgid "Open in new tab"
+msgstr "Открыть в новой вкладке"
+
+msgctxt "@action toolbar button"
+msgid "Open all in new tabs"
+msgstr "Всё в новых вкладках"
+
+msgctxt "@action toolbar button"
+msgid "Open in new window"
+msgstr "Открыть в новом окне"
+
+msgctxt "@action toolbar button"
+msgid "Open in second pane"
+msgstr "Открыть во второй панели"
+
+msgctxt "@action toolbar button"
+msgid "Terminal in this folder"
+msgstr "Терминал в этой папке"
+
+msgctxt "@action toolbar button"
+msgid "Show target of link"
+msgstr "Показать цель ссылки"
+
+msgctxt "@action toolbar button"
+msgid "Compare files"
+msgstr "Сравнить файлы"
+
+msgctxt "@action toolbar button"
+msgid "Actions for the view"
+msgstr "Действия для этой папки"
+
+msgctxt "@action toolbar button"
+msgid "Delete by the trash key"
+msgstr "Удалить клавишей Delete"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "More for the view"
+msgstr "Ещё для вида"
+
+msgctxt "@action toolbar button"
+msgid "Usual icon size"
+msgstr "Обычный размер значков"
+
+msgctxt "@action toolbar button"
+msgid "Folders first"
+msgstr "Сначала папки"
+
+msgctxt "@action toolbar button"
+msgid "Hidden files last"
+msgstr "Скрытые файлы в конце"
+
+msgctxt "@action toolbar button"
+msgid "View of this folder"
+msgstr "Вид этой папки"
+
+msgctxt "@action toolbar button"
+msgid "Reset view"
+msgstr "Сбросить вид"
+
+msgctxt "@action toolbar button"
+msgid "Text encoding"
+msgstr "Кодировка текста"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "More for tabs and panes"
+msgstr "Ещё для вкладок и панелей"
+
+msgctxt "@action toolbar button"
+msgid "Next tab"
+msgstr "Следующая вкладка"
+
+msgctxt "@action toolbar button"
+msgid "Previous tab"
+msgstr "Предыдущая вкладка"
+
+msgctxt "@action toolbar button"
+msgid "Last tab"
+msgstr "Последняя вкладка"
+
+msgctxt "@action toolbar button"
+msgid "Two panes, with a menu"
+msgstr "Две панели, с меню"
+
+msgctxt "@action toolbar button"
+msgid "Go to other pane"
+msgstr "Перейти в другую панель"
+
+msgctxt "@action toolbar button"
+msgid "Copy to other pane"
+msgstr "Копия в другую панель"
+
+msgctxt "@action toolbar button"
+msgid "Move to other pane"
+msgstr "Перенос в другую панель"
+
+msgctxt "@action toolbar button"
+msgid "Pane to new window"
+msgstr "Панель в новое окно"
+
+msgctxt "@action toolbar button"
+msgid "Panes to tabs"
+msgstr "Панели во вкладки"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "More for search and address"
+msgstr "Ещё для поиска и адреса"
+
+msgctxt "@action toolbar button"
+msgid "Open search"
+msgstr "Открыть поиск"
+
+msgctxt "@action toolbar button"
+msgid "Open filter"
+msgstr "Открыть фильтр"
+
+msgctxt "@action toolbar button"
+msgid "Find a command"
+msgstr "Найти команду"
+
+msgctxt "@action toolbar button"
+msgid "Address as text"
+msgstr "Адрес текстом"
+
+msgctxt "@action toolbar button"
+msgid "Type an address"
+msgstr "Ввести адрес"
+
+msgctxt "@action toolbar button"
+msgid "Add bookmark"
+msgstr "Добавить закладку"
+
+msgctxt "@action toolbar button"
+msgid "Bookmark all tabs"
+msgstr "Все вкладки в закладки"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "More for panels"
+msgstr "Ещё для панелей"
+
+msgctxt "@action toolbar button"
+msgid "Go to places panel"
+msgstr "Перейти к точкам входа"
+
+msgctxt "@action toolbar button"
+msgid "Go to terminal panel"
+msgstr "Перейти к терминалу"
+
+msgctxt "@action toolbar button"
+msgid "Terminal follows folder"
+msgstr "Терминал идёт за папкой"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "More of Boring Files"
+msgstr "Ещё в Boring Files"
+
+msgctxt "@action toolbar button"
+msgid "Menu bar"
+msgstr "Строка меню"
+
+msgctxt "@action toolbar button"
+msgid "Toolbar buttons"
+msgstr "Кнопки панели"
+
+msgctxt "@action toolbar button"
+msgid "Keyboard shortcuts"
+msgstr "Комбинации клавиш"
+
+msgctxt "@action toolbar button"
+msgid "Color scheme"
+msgstr "Цветовая схема"
+
+msgctxt "@action toolbar button"
+msgid "Language"
+msgstr "Язык"
+
+msgctxt "@action toolbar button"
+msgid "Handbook"
+msgstr "Руководство"
+
+msgctxt "@action toolbar button"
+msgid "What is this?"
+msgstr "Что это?"
+
+msgctxt "@action toolbar button"
+msgid "About Boring Files"
+msgstr "О программе Boring Files"
+
+msgctxt "@action toolbar button"
+msgid "Report a problem"
+msgstr "Сообщить об ошибке"
+
+msgctxt "@action toolbar button"
+msgid "Donate"
+msgstr "Пожертвовать"
+
+msgctxt "@info:tooltip"
+msgid "Take off the toolbar"
+msgstr "Убрать с панели"
+
+msgctxt "@info:tooltip"
+msgid "Name, icon and place"
+msgstr "Имя, значок и место"
+
+msgctxt "@title:window"
+msgid "Toolbar Buttons"
+msgstr "Кнопки панели"
+
+msgctxt "@title"
+msgid "On the toolbar"
+msgstr "На панели"
+
+msgctxt "@info:placeholder"
+msgid "Search buttons"
+msgstr "Поиск кнопок"
+
+msgctxt "@info"
+msgid "Drag to change the order"
+msgstr "Меняйте порядок мышью"
+
+msgctxt "@action:button"
+msgid "Undo"
+msgstr "Отменить"
+
+msgctxt "@action:button"
+msgid "Reset"
+msgstr "Сбросить"
+
+msgctxt "@info:tooltip"
+msgid "The usual buttons with their own names and icons"
+msgstr "Обычные кнопки со своими именами и значками"
+
+msgctxt "@action:button"
+msgid "More buttons"
+msgstr "Ещё кнопки"
+
+msgctxt "@action:button"
+msgid "Fewer buttons"
+msgstr "Свернуть"
+
+msgctxt "@info"
+msgid "Click to add a button or take it off, or drag it to its place"
+msgstr "Щёлкните, чтобы добавить или убрать кнопку, или перетащите её на место"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Sorting"
+msgstr "Сортировка"
+
+msgctxt "@action toolbar button, %1 is a field of files"
+msgid "Sort by: %1"
+msgstr "Порядок: %1"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Grouping"
+msgstr "Группировка"
+
+msgctxt "@action toolbar button, %1 is a field of files"
+msgid "Group by: %1"
+msgstr "Группы: %1"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "File info"
+msgstr "Сведения о файле"
+
+msgctxt "@action toolbar button, %1 is a field of files"
+msgid "Show: %1"
+msgstr "Показ: %1"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Tabs by number"
+msgstr "Вкладки по номеру"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Other"
+msgstr "Другое"
+
+msgctxt "@action:inmenu"
+msgid "Rename"
+msgstr "Переименовать"
+
+msgctxt "@action:inmenu"
+msgid "Change icon…"
+msgstr "Изменить значок…"
+
+msgctxt "@action:inmenu"
+msgid "Usual name and icon"
+msgstr "Обычные имя и значок"
+
+msgctxt "@option:check"
+msgid "Text beside the icon"
+msgstr "Текст рядом со значком"
+
+msgctxt "@action:inmenu"
+msgid "Move up"
+msgstr "Переместить выше"
+
+msgctxt "@action:inmenu"
+msgid "Move down"
+msgstr "Переместить ниже"
+
+msgctxt "@action:inmenu"
+msgid "Take off the toolbar"
+msgstr "Убрать с панели"
+
+msgctxt "@info:whatsthis Statusbar"
+msgid "<para>This is the <emphasis>Statusbar</emphasis>. It contains two elements by default (left to right):<list><item>A <emphasis>text field</emphasis> that displays the size of selected items. If only one item is selected the name and type is shown as well.</item><item>A <emphasis>zoom slider</emphasis> that allows you to adjust the size of the icons in the view.</item></list></para>"
+msgstr "<para>Это <emphasis>строка состояния</emphasis>. По умолчанию в ней два элемента (слева направо):<list><item><emphasis>Текстовое поле</emphasis> с размером выбранных объектов. Если выбран один объект, показаны ещё его имя и тип.</item><item><emphasis>Ползунок масштаба</emphasis>, который меняет размер значков.</item></list></para>"
+
+msgctxt "@title:group addresses opened before"
+msgid "Recent"
+msgstr "Недавние"
+
+msgctxt "@item the home folder"
+msgid "Home"
+msgstr "Домашняя папка"
+
+msgctxt "@title:group kinds of servers"
+msgid "Connect to"
+msgstr "Подключиться"
+
+msgctxt "@item kind of server"
+msgid "Windows share"
+msgstr "Папка Windows"
+
+msgctxt "@item kind of server"
+msgid "SSH server"
+msgstr "Сервер SSH"
+
+msgctxt "@item kind of server"
+msgid "FTP server"
+msgstr "Сервер FTP"
+
+msgctxt "@item kind of server"
+msgid "WebDAV"
+msgstr "WebDAV"
+
+msgctxt "@item kind of server"
+msgid "NFS"
+msgstr "NFS"
+
+msgctxt "@item kind of server"
+msgid "SSH without SFTP"
+msgstr "SSH без SFTP"
+
+msgctxt "@title:group addresses of special folders"
+msgid "Other places"
+msgstr "Другие места"
+
+msgctxt "@item the root folder"
+msgid "File system"
+msgstr "Файловая система"
+
+msgctxt "@item"
+msgid "Trash"
+msgstr "Корзина"
+
+msgctxt "@item"
+msgid "Desktop"
+msgstr "Рабочий стол"
+
+msgctxt "@item"
+msgid "Fonts"
+msgstr "Шрифты"
+
+msgctxt "@item"
+msgid "Programs"
+msgstr "Программы"
+
+msgctxt "@info:tooltip"
+msgid "Double-click for the default size"
+msgstr "Двойной щелчок возвращает обычный размер"
+
+msgctxt "@action:inmenu more fields to sort by, group by or show"
+msgid "More"
+msgstr "Ещё"
+
+msgctxt "@info:whatsthis View Settings Toolbutton"
+msgid "This opens a panel with the view modes, the icon size, sorting and other view options."
+msgstr "Открывает панель с видами, размером значков, сортировкой и другими параметрами вида."
+
+msgctxt "@option:check"
+msgid "Previews"
+msgstr "Миниатюры"
+
+msgctxt "@option:check"
+msgid "Hidden files"
+msgstr "Скрытые файлы"
+
+msgctxt "@action:inmenu"
+msgid "Reset view"
+msgstr "Сбросить вид"
+
+msgctxt "@action:inmenu"
+msgid "All view options…"
+msgstr "Все параметры вида…"
+
+msgctxt "@title:menu"
+msgid "Sort by"
+msgstr "Сортировка"
+
+msgctxt "@title:menu"
+msgid "Group by"
+msgstr "Группировка"
+
+msgctxt "@title:menu columns of the table"
+msgid "Columns"
+msgstr "Столбцы"
+
+msgctxt "@title:menu what to show next to the name"
+msgid "File info"
+msgstr "Сведения о файле"
+
+msgctxt "@item:inmenu number of columns"
+msgid "%1 shown"
+msgid_plural "%1 shown"
+msgstr[0] "%1 столбец"
+msgstr[1] "%1 столбца"
+msgstr[2] "%1 столбцов"
+msgstr[3] "%1 столбец"
+
+msgctxt "@item:inmenu no columns"
+msgid "None"
+msgstr "Нет"
+
+msgctxt "@label:textbox"
+msgid "Filter"
+msgstr "Фильтр"
+
+msgctxt "@info:tooltip"
+msgid "This expression is not finished or has a mistake"
+msgstr "Выражение не закончено или содержит ошибку"
+
+msgctxt "@info:tooltip"
+msgid "How to filter"
+msgstr "Как искать"
+
+msgctxt "@item:inmenu how to filter by name"
+msgid "Plain text"
+msgstr "Обычный текст"
+
+msgctxt "@item:inmenu how to filter by name"
+msgid "Text with * and ?"
+msgstr "Текст с * и ?"
+
+msgctxt "@item:inmenu how to filter by name"
+msgid "Regular expression"
+msgstr "Регулярное выражение"
+
+msgctxt "@option:check in a menu"
+msgid "Match upper and lower case"
+msgstr "Учитывать регистр"
+
+msgctxt "@option:check in a menu"
+msgid "Keep when changing folders"
+msgstr "Сохранять при переходе в другую папку"
+
+msgctxt "@label an option of the filter that is on"
+msgid "Match case"
+msgstr "С учётом регистра"
+
+msgctxt "@label an option of the filter that is on"
+msgid "Kept"
+msgstr "Сохраняется"
+
+msgctxt "@info:placeholder"
+msgid "Part of a name"
+msgstr "Часть имени"
+
+msgctxt "@info:placeholder"
+msgid "Part of a name or *.jpg"
+msgstr "Часть имени или *.jpg"
+
+msgctxt "@info:placeholder"
+msgid "Regular expression"
+msgstr "Регулярное выражение"
+
+msgctxt "@info the place for deleted files"
+msgid "Trash"
+msgstr "Корзина"
+
+msgctxt "@info the home folder"
+msgid "Home"
+msgstr "Домашняя папка"
+
+msgctxt "@info this file is larger than the other one"
+msgid "Larger"
+msgstr "Больше"
+
+msgctxt "@info this file is newer than the other one"
+msgid "Newer"
+msgstr "Новее"
+
+msgctxt "@title:window"
+msgid "Name Is Taken"
+msgstr "Имя занято"
+
+msgctxt "@title a file is copied to where it already is"
+msgid "%1 is already here"
+msgstr "%1 здесь уже есть"
+
+msgctxt "@title"
+msgid "%1 was not copied to the end"
+msgstr "%1 скопирован не до конца"
+
+msgctxt "@title %1 is the name of a folder, %2 is where it is"
+msgid "The folder %1 is already in %2"
+msgstr "В папке «%2» уже есть папка %1"
+
+msgctxt "@title %1 is a file, %2 is a folder"
+msgid "%1 is already in %2"
+msgstr "В папке «%2» уже есть %1"
+
+msgctxt "@info"
+msgid "It would be copied over itself. Give the copy another name."
+msgstr "Файл копируется сам в себя. Дайте копии другое имя."
+
+msgctxt "@info"
+msgid "%1 item"
+msgid_plural "%1 items"
+msgstr[0] "%1 объект"
+msgstr[1] "%1 объекта"
+msgstr[2] "%1 объектов"
+msgstr[3] "%1 объект"
+
+msgctxt "@title:column the file that is being moved"
+msgid "Being moved"
+msgstr "Перемещается"
+
+msgctxt "@title:column the file that is being copied"
+msgid "Being copied"
+msgstr "Копируется"
+
+msgctxt "@title:column the part that has been copied before"
+msgid "Copied so far"
+msgstr "Уже скопировано"
+
+msgctxt "@title:column"
+msgid "Already there"
+msgstr "Уже есть"
+
+msgctxt "@info"
+msgid "The files are exactly the same."
+msgstr "Файлы полностью совпадают."
+
+msgctxt "@info"
+msgid "The files look the same: their size, beginning, middle and end match."
+msgstr "Похоже, файлы одинаковые: совпадают размер, начало, середина и конец."
+
+msgctxt "@info"
+msgid "The size is the same, the contents differ."
+msgstr "Размер одинаковый, содержимое разное."
+
+msgctxt "@info"
+msgid "Merging adds the new files to the folder. You will be asked about files with the same name."
+msgstr "При объединении новые файлы добавятся в папку. Про файлы с одинаковыми именами будет отдельный вопрос."
+
+msgctxt "@info"
+msgid "It cannot be replaced, but both can be kept."
+msgstr "Заменить нельзя, но можно сохранить оба."
+
+msgctxt "@action:button opens a program that shows the difference"
+msgid "Compare"
+msgstr "Сравнить"
+
+msgctxt "@label:textbox"
+msgid "Name of the copy"
+msgstr "Имя копии"
+
+msgctxt "@label:textbox"
+msgid "New name"
+msgstr "Новое имя"
+
+msgctxt "@option"
+msgid "Do the same with all folders whose names are taken"
+msgstr "Так же для всех папок с занятыми именами"
+
+msgctxt "@option"
+msgid "Do the same with all files whose names are taken"
+msgstr "Так же для всех файлов с занятыми именами"
+
+msgctxt "@info:tooltip"
+msgid "Stops here. What is already done stays"
+msgstr "Остановить на этом. Уже сделанное останется"
+
+msgctxt "@action:button"
+msgid "Skip"
+msgstr "Пропустить"
+
+msgctxt "@info:tooltip"
+msgid "Leave this one and go on with the rest"
+msgstr "Оставить как есть и перейти к остальным"
+
+msgctxt "@action:button"
+msgid "Replace older"
+msgstr "Заменить старые"
+
+msgctxt "@info:tooltip"
+msgid "Replaces the files that are older than the new ones, skips the others"
+msgstr "Заменяет файлы, которые старше новых, остальные пропускает"
+
+msgctxt "@action:button"
+msgid "Start over"
+msgstr "Начать заново"
+
+msgctxt "@action:button"
+msgid "Replace"
+msgstr "Заменить"
+
+msgctxt "@info:tooltip"
+msgid "The file that is already there will be lost"
+msgstr "Файл, который там уже есть, пропадёт"
+
+msgctxt "@action:button"
+msgid "Make a copy"
+msgstr "Создать копию"
+
+msgctxt "@action:button"
+msgid "Keep both"
+msgstr "Сохранить оба"
+
+msgctxt "@action:button puts the files of two folders together"
+msgid "Merge"
+msgstr "Объединить"
+
+msgctxt "@action:button goes on with the copying from where it has stopped"
+msgid "Continue"
+msgstr "Продолжить"
+
+msgctxt "@info"
+msgid "Each one gets a number of its own at the end"
+msgstr "К каждому имени в конце добавится номер"
+
+msgctxt "@info"
+msgid "This name is taken too"
+msgstr "Это имя тоже занято"
+
+msgctxt "@title:window"
+msgid "Something Went Wrong"
+msgstr "Ошибка"
+
+msgctxt "@title"
+msgid "This name cannot be used there"
+msgstr "Такое имя там использовать нельзя"
+
+msgctxt "@title"
+msgid "This could not be deleted"
+msgstr "Не удалось удалить"
+
+msgctxt "@title"
+msgid "This could not be moved"
+msgstr "Не удалось переместить"
+
+msgctxt "@title"
+msgid "This could not be copied"
+msgstr "Не удалось скопировать"
+
+msgctxt "@title"
+msgid "Something went wrong"
+msgstr "Что-то пошло не так"
+
+msgctxt "@info"
+msgid "The characters that are not allowed can be replaced with “_”."
+msgstr "Недопустимые символы можно заменить на «_»."
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "ОК"
+
+msgctxt "@action:button"
+msgid "Skip all"
+msgstr "Пропустить все"
+
+msgctxt "@info:tooltip"
+msgid "Leave everything that causes an error and do not ask again"
+msgstr "Пропускать всё, что вызывает ошибку, и больше не спрашивать"
+
+msgctxt "@action:button replaces the characters in all names"
+msgid "Replace all"
+msgstr "Заменить везде"
+
+msgctxt "@action:button replaces the characters in the name"
+msgid "Replace"
+msgstr "Заменить"
+
+msgctxt "@action:button"
+msgid "Try again"
+msgstr "Повторить"
+
+msgctxt "@title:window"
+msgid "Move to Trash"
+msgstr "Удаление в корзину"
+
+msgctxt "@title:window"
+msgid "Delete"
+msgstr "Удаление"
+
+msgctxt "@title"
+msgid "Empty the trash?"
+msgstr "Очистить корзину?"
+
+msgctxt "@info"
+msgid "Everything in it will be deleted, on all disks."
+msgstr "Всё её содержимое будет удалено, на всех дисках."
+
+msgctxt "@title"
+msgid "Move this to the trash?"
+msgstr "Удалить в корзину?"
+
+msgctxt "@title"
+msgid "Delete this permanently?"
+msgstr "Удалить навсегда?"
+
+msgctxt "@title"
+msgid "Move %1 item to the trash?"
+msgid_plural "Move %1 items to the trash?"
+msgstr[0] "Удалить %1 объект в корзину?"
+msgstr[1] "Удалить %1 объекта в корзину?"
+msgstr[2] "Удалить %1 объектов в корзину?"
+msgstr[3] "Удалить %1 объект в корзину?"
+
+msgctxt "@title"
+msgid "Delete %1 item permanently?"
+msgid_plural "Delete %1 items permanently?"
+msgstr[0] "Удалить %1 объект навсегда?"
+msgstr[1] "Удалить %1 объекта навсегда?"
+msgstr[2] "Удалить %1 объектов навсегда?"
+msgstr[3] "Удалить %1 объект навсегда?"
+
+msgctxt "@info the folder the files are in"
+msgid "From %1"
+msgstr "Откуда: %1"
+
+msgctxt "@info"
+msgid "It does not fit in the trash."
+msgid_plural "They do not fit in the trash."
+msgstr[0] "Объекты не помещаются в корзину."
+msgstr[1] "Объекты не помещаются в корзину."
+msgstr[2] "Объекты не помещаются в корзину."
+msgstr[3] "Объект не помещается в корзину."
+
+msgctxt "@info"
+msgid "There is no trash on this disk."
+msgstr "На этом диске нет корзины."
+
+msgctxt "@info"
+msgid "You can bring it back from the trash later."
+msgid_plural "You can bring them back from the trash later."
+msgstr[0] "Объекты можно будет восстановить из корзины."
+msgstr[1] "Объекты можно будет восстановить из корзины."
+msgstr[2] "Объекты можно будет восстановить из корзины."
+msgstr[3] "Объект можно будет восстановить из корзины."
+
+msgctxt "@info"
+msgid "This cannot be undone."
+msgstr "Отменить это нельзя."
+
+msgctxt "@option"
+msgid "Do not ask again"
+msgstr "Больше не спрашивать"
+
+msgctxt "@info"
+msgid "You can change it in Settings, Confirmations"
+msgstr "Изменить можно в настройках: «Подтверждения»"
+
+msgctxt "@action:button"
+msgid "Move to trash"
+msgstr "Удалить в корзину"
+
+msgctxt "@action:button"
+msgid "Empty trash"
+msgstr "Очистить корзину"
+
+msgctxt "@action:button"
+msgid "Delete"
+msgstr "Удалить"
+
+msgctxt "@info time until the copying is done"
+msgid "a few seconds left"
+msgstr "осталось несколько секунд"
+
+msgctxt "@info time until the copying is done"
+msgid "%1 second left"
+msgid_plural "%1 seconds left"
+msgstr[0] "осталась %1 секунда"
+msgstr[1] "осталось %1 секунды"
+msgstr[2] "осталось %1 секунд"
+msgstr[3] "осталась %1 секунда"
+
+msgctxt "@info time until the copying is done"
+msgid "%1 minute left"
+msgid_plural "%1 minutes left"
+msgstr[0] "осталась %1 минута"
+msgstr[1] "осталось %1 минуты"
+msgstr[2] "осталось %1 минут"
+msgstr[3] "осталась %1 минута"
+
+msgctxt "@info time until the copying is done, hours and minutes"
+msgid "%1 h %2 min left"
+msgstr "осталось %1 ч %2 мин"
+
+msgctxt "@info how long the copying took"
+msgid "%1 second"
+msgid_plural "%1 seconds"
+msgstr[0] "%1 секунду"
+msgstr[1] "%1 секунды"
+msgstr[2] "%1 секунд"
+msgstr[3] "%1 секунду"
+
+msgctxt "@info how long the copying took"
+msgid "%1 minute"
+msgid_plural "%1 minutes"
+msgstr[0] "%1 минуту"
+msgstr[1] "%1 минуты"
+msgstr[2] "%1 минут"
+msgstr[3] "%1 минуту"
+
+msgctxt "@info how long the copying took, hours and minutes"
+msgid "%1 h %2 min"
+msgstr "%1 ч %2 мин"
+
+msgctxt "@action:button where a file goes and how many are left"
+msgid "Details"
+msgstr "Подробнее"
+
+msgctxt "@info %1 is a file"
+msgid "Copying %1"
+msgstr "Копирование: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Copied %1"
+msgstr "Скопировано: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Moving %1"
+msgstr "Перемещение: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Moved %1"
+msgstr "Перемещено: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Linking %1"
+msgstr "Создание ссылки: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Linked %1"
+msgstr "Создана ссылка: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Moving %1 to the trash"
+msgstr "Удаление в корзину: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Moved %1 to the trash"
+msgstr "Удалено в корзину: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Deleting %1"
+msgstr "Удаление: %1"
+
+msgctxt "@info %1 is a file"
+msgid "Deleted %1"
+msgstr "Удалено: %1"
+
+msgctxt "@info"
+msgid "Copying %1 item"
+msgid_plural "Copying %1 items"
+msgstr[0] "Копирование %1 объекта"
+msgstr[1] "Копирование %1 объектов"
+msgstr[2] "Копирование %1 объектов"
+msgstr[3] "Копирование %1 объекта"
+
+msgctxt "@info"
+msgid "Copied %1 item"
+msgid_plural "Copied %1 items"
+msgstr[0] "Скопирован %1 объект"
+msgstr[1] "Скопировано %1 объекта"
+msgstr[2] "Скопировано %1 объектов"
+msgstr[3] "Скопирован %1 объект"
+
+msgctxt "@info"
+msgid "Moving %1 item"
+msgid_plural "Moving %1 items"
+msgstr[0] "Перемещение %1 объекта"
+msgstr[1] "Перемещение %1 объектов"
+msgstr[2] "Перемещение %1 объектов"
+msgstr[3] "Перемещение %1 объекта"
+
+msgctxt "@info"
+msgid "Moved %1 item"
+msgid_plural "Moved %1 items"
+msgstr[0] "Перемещён %1 объект"
+msgstr[1] "Перемещено %1 объекта"
+msgstr[2] "Перемещено %1 объектов"
+msgstr[3] "Перемещён %1 объект"
+
+msgctxt "@info"
+msgid "Linking %1 item"
+msgid_plural "Linking %1 items"
+msgstr[0] "Создание %1 ссылки"
+msgstr[1] "Создание %1 ссылок"
+msgstr[2] "Создание %1 ссылок"
+msgstr[3] "Создание %1 ссылки"
+
+msgctxt "@info"
+msgid "Linked %1 item"
+msgid_plural "Linked %1 items"
+msgstr[0] "Создана %1 ссылка"
+msgstr[1] "Создано %1 ссылки"
+msgstr[2] "Создано %1 ссылок"
+msgstr[3] "Создана %1 ссылка"
+
+msgctxt "@info"
+msgid "Moving %1 item to the trash"
+msgid_plural "Moving %1 items to the trash"
+msgstr[0] "Удаление %1 объекта в корзину"
+msgstr[1] "Удаление %1 объектов в корзину"
+msgstr[2] "Удаление %1 объектов в корзину"
+msgstr[3] "Удаление %1 объекта в корзину"
+
+msgctxt "@info"
+msgid "Moved %1 item to the trash"
+msgid_plural "Moved %1 items to the trash"
+msgstr[0] "Удалён в корзину %1 объект"
+msgstr[1] "Удалено в корзину %1 объекта"
+msgstr[2] "Удалено в корзину %1 объектов"
+msgstr[3] "Удалён в корзину %1 объект"
+
+msgctxt "@info"
+msgid "Deleting %1 item"
+msgid_plural "Deleting %1 items"
+msgstr[0] "Удаление %1 объекта"
+msgstr[1] "Удаление %1 объектов"
+msgstr[2] "Удаление %1 объектов"
+msgstr[3] "Удаление %1 объекта"
+
+msgctxt "@info"
+msgid "Deleted %1 item"
+msgid_plural "Deleted %1 items"
+msgstr[0] "Удалён %1 объект"
+msgstr[1] "Удалено %1 объекта"
+msgstr[2] "Удалено %1 объектов"
+msgstr[3] "Удалён %1 объект"
+
+msgctxt "@info"
+msgid "Emptying the trash"
+msgstr "Очистка корзины"
+
+msgctxt "@info"
+msgid "The trash is empty"
+msgstr "Корзина пуста"
+
+msgctxt "@info"
+msgid "Working"
+msgstr "Выполнение"
+
+msgctxt "@title:window"
+msgid "Copying"
+msgstr "Копирование"
+
+msgctxt "@title:window"
+msgid "Moving"
+msgstr "Перемещение"
+
+msgctxt "@title:window"
+msgid "Linking"
+msgstr "Создание ссылок"
+
+msgctxt "@title:window"
+msgid "Deleting"
+msgstr "Удаление"
+
+msgctxt "@title:window"
+msgid "Working"
+msgstr "Выполнение"
+
+msgctxt "@info the folder the files are taken from"
+msgid "from %1"
+msgstr "откуда: %1"
+
+msgctxt "@info the folders the files are copied from and to"
+msgid "from %1 to %2"
+msgstr "%1 → %2"
+
+msgctxt "@info the folder the files are copied to"
+msgid "to %1"
+msgstr "куда: %1"
+
+msgctxt "@info"
+msgid "1 item"
+msgstr "1 объект"
+
+msgctxt "@info how many are done"
+msgid "%1 of %2 items"
+msgstr "объекты: %1 из %2"
+
+msgctxt "@info"
+msgid "1 file"
+msgstr "1 файл"
+
+msgctxt "@info how many are done"
+msgid "%1 of %2 files"
+msgstr "файлы: %1 из %2"
+
+msgctxt "@info"
+msgid "1 folder"
+msgstr "1 папка"
+
+msgctxt "@info how many are done"
+msgid "%1 of %2 folders"
+msgstr "папки: %1 из %2"
+
+msgctxt "@info a size and a time"
+msgid "%1 in %2"
+msgstr "%1 за %2"
+
+msgctxt "@info"
+msgid "Done in %1"
+msgstr "Готово за %1"
+
+msgctxt "@info the copying is stopped for a while"
+msgid "Paused"
+msgstr "Пауза"
+
+msgctxt "@info how much is copied"
+msgid "%1 of %2"
+msgstr "%1 из %2"
+
+msgctxt "@info"
+msgid "Getting ready…"
+msgstr "Подготовка…"
+
+msgctxt "@info speed"
+msgid "%1/s"
+msgstr "%1/с"
+
+msgctxt "@info nothing has been copied for some seconds"
+msgid "waiting for the disk or the network"
+msgstr "ожидание диска или сети"
+
+msgctxt "@label the file that is being copied now"
+msgid "Now"
+msgstr "Сейчас"
+
+msgctxt "@label the folder the files are taken from"
+msgid "From"
+msgstr "Откуда"
+
+msgctxt "@label the folder the files are copied to"
+msgid "To"
+msgstr "Куда"
+
+msgctxt "@label how many files are copied"
+msgid "Done"
+msgstr "Готово"
+
+msgctxt "@label a message of the job"
+msgid "Note"
+msgstr "Сообщение"
+
+msgctxt "@option"
+msgid "Keep this window open when it is done"
+msgstr "Не закрывать это окно по завершении"
+
+msgctxt "@action:button"
+msgid "Open file"
+msgstr "Открыть файл"
+
+msgctxt "@action:button"
+msgid "Open folder"
+msgstr "Открыть папку"
+
+msgctxt "@action:button opens the copied folder itself"
+msgid "Open"
+msgstr "Открыть"
+
+msgctxt "@action:button goes on with the copying"
+msgid "Resume"
+msgstr "Продолжить"
+
+msgctxt "@action:button"
+msgid "Pause"
+msgstr "Пауза"
+
+msgctxt "@info:tooltip"
+msgid "Show how the work goes"
+msgstr "Показать ход работы"
+
+msgctxt "@action:button puts the window away, the copying goes on"
+msgid "Hide"
+msgstr "Скрыть"
+
+msgctxt "@info:tooltip"
+msgid "Hide. The work goes on"
+msgstr "Скрыть. Работа продолжится"
+
+msgctxt "@title the copying has stopped because of an error"
+msgid "Not finished"
+msgstr "Не завершено"
+
+msgctxt "@title the copying is over"
+msgid "Done"
+msgstr "Готово"
+
+msgctxt "@title the copying is stopped for a while"
+msgid "Paused"
+msgstr "Пауза"
+
+msgctxt "@title the size of the work is not known yet"
+msgid "Working…"
+msgstr "Выполняется…"
+
+msgctxt "@title"
+msgid "%1% done"
+msgstr "%1%"
+
+msgctxt "@title:window copying, moving and so on"
+msgid "%1 operation"
+msgid_plural "%1 operations"
+msgstr[0] "%1 операция"
+msgstr[1] "%1 операции"
+msgstr[2] "%1 операций"
+msgstr[3] "%1 операция"
+
+msgctxt "@title:window what is done and how far it is"
+msgid "%1: %2"
+msgstr "%1 · %2"
+
+msgctxt "@action:button what is done and how far it is"
+msgid "%1: %2"
+msgstr "%1 · %2"
+
+msgctxt "@info the copying was stopped by the user"
+msgid "Cancelled"
+msgstr "Отменено"
+
+msgctxt "@info:placeholder for a comment to a file, there is room for one short word"
+msgid "Add…"
+msgstr "Ввести…"
+
+msgctxt "@info label above the view explaining the state"
+msgid "Click files and folders to select them"
+msgstr "Щёлкайте файлы и папки, чтобы выбрать их"
+
+msgctxt "@info label above the view explaining the state"
+msgid "Selecting files"
+msgstr "Выбор файлов"
+
+msgctxt "@action:button stop selecting files"
+msgid "Done"
+msgstr "Готово"
+
+msgctxt "@action toolbar button"
+msgid "Paste"
+msgstr "Вставить"
+
+msgctxt "@action toolbar button"
+msgid "Undo"
+msgstr "Отменить"
+
+msgctxt "@action toolbar button"
+msgid "Redo"
+msgstr "Повторить"
+
+msgctxt "@action toolbar button"
+msgid "Search in another program"
+msgstr "Поиск в другой программе"
+
+msgctxt "@title:group of toolbar buttons"
+msgid "Right-click menu"
+msgstr "Контекстное меню"
+
+msgctxt "@title:window"
+msgid "Choose an Icon"
+msgstr "Выбор значка"
+
+msgctxt "@info:placeholder"
+msgid "Search icons"
+msgstr "Поиск значков"
+
+msgctxt "@title:group of icons"
+msgid "Recent"
+msgstr "Недавние"
+
+msgctxt "@title:group of icons"
+msgid "All icons"
+msgstr "Все значки"
+
+msgctxt "@title:group of icons"
+msgid "Folders & places"
+msgstr "Папки и места"
+
+msgctxt "@title:group of icons"
+msgid "File types"
+msgstr "Типы файлов"
+
+msgctxt "@title:group of icons"
+msgid "Programs"
+msgstr "Программы"
+
+msgctxt "@title:group of icons"
+msgid "Actions"
+msgstr "Действия"
+
+msgctxt "@title:group of icons"
+msgid "Devices"
+msgstr "Устройства"
+
+msgctxt "@title:group of icons"
+msgid "Categories"
+msgstr "Категории"
+
+msgctxt "@title:group of icons"
+msgid "Status"
+msgstr "Состояния"
+
+msgctxt "@title:group of icons"
+msgid "Badges"
+msgstr "Эмблемы"
+
+msgctxt "@title:group of icons"
+msgid "Faces"
+msgstr "Смайлики"
+
+msgctxt "@title:group of icons"
+msgid "Other"
+msgstr "Другие"
+
+msgctxt "@action:button"
+msgid "Usual icon"
+msgstr "Обычный значок"
+
+msgctxt "@info:tooltip"
+msgid "Take the chosen icon away"
+msgstr "Убрать выбранный значок"
+
+msgctxt "@action:button choose a file"
+msgid "Browse…"
+msgstr "Обзор…"
+
+msgctxt "@info:tooltip"
+msgid "Take a picture from the disk"
+msgstr "Взять картинку с диска"
+
+msgctxt "@info"
+msgid "Click an icon to use it"
+msgstr "Щёлкните значок, чтобы выбрать его"
+
+msgctxt "@option kind of icons"
+msgid "All"
+msgstr "Все"
+
+msgctxt "@option kind of icons"
+msgid "Regular"
+msgstr "Обычные"
+
+msgctxt "@option kind of icons"
+msgid "One color"
+msgstr "Одноцветные"
+
+msgctxt "@label"
+msgid "Kind of icons"
+msgstr "Вид значков"
+
+msgctxt "@label"
+msgid "Icons"
+msgstr "Значки"
+
+msgctxt "@title:window"
+msgid "Choose a Picture"
+msgstr "Выбор картинки"
+
+msgctxt "@item:inlistbox"
+msgid "Pictures"
+msgstr "Картинки"
+
+msgctxt "between two shortcuts of one action"
+msgid " or "
+msgstr " или "
+
+msgctxt "@item the set of shortcuts that comes with Boring Files"
+msgid "Default"
+msgstr "Стандартный"
+
+msgctxt "@info:tooltip"
+msgid "Click to change these keys"
+msgstr "Щёлкните, чтобы изменить комбинацию"
+
+msgctxt "@info:tooltip"
+msgid "Add second keys"
+msgstr "Добавить вторую комбинацию"
+
+msgctxt "@info:tooltip"
+msgid "Back to usual: no keys"
+msgstr "Вернуть обычное: без комбинации"
+
+msgctxt "@info:tooltip %1 is a shortcut"
+msgid "Back to usual: %1"
+msgstr "Вернуть обычную: %1"
+
+msgctxt "@info:tooltip"
+msgid "More"
+msgstr "Ещё"
+
+msgctxt "@info in a field that waits for a shortcut"
+msgid "Press the keys…"
+msgstr "Нажмите клавиши…"
+
+msgctxt "@info on an action without a shortcut"
+msgid "Set keys"
+msgstr "Задать комбинацию"
+
+msgctxt "@title:window"
+msgid "Keyboard Shortcuts"
+msgstr "Комбинации клавиш"
+
+msgctxt "@info:placeholder"
+msgid "Search"
+msgstr "Поиск"
+
+msgctxt "@label:textbox"
+msgid "Search by name or keys"
+msgstr "Поиск по названию или клавишам"
+
+msgctxt "@info:tooltip"
+msgid "Find out what keys do: press them"
+msgstr "Узнать, что делают клавиши: нажмите их"
+
+msgctxt "@action:button opens a menu"
+msgid "More…"
+msgstr "Ещё…"
+
+msgctxt "@info:tooltip"
+msgid "Sets of shortcuts, files and printing"
+msgstr "Наборы комбинаций, файлы и печать"
+
+msgctxt "@info:tooltip"
+msgid "Sets of shortcuts"
+msgstr "Наборы комбинаций"
+
+msgctxt "@info:tooltip"
+msgid "The usual keys for everything"
+msgstr "Вернуть все обычные комбинации"
+
+msgctxt "@title:group of pages"
+msgid "Boring Files"
+msgstr "Boring Files"
+
+msgctxt "@title:group of pages"
+msgid "Also"
+msgstr "Также"
+
+msgctxt "@title:group of shortcuts"
+msgid "Terminal"
+msgstr "Терминал"
+
+msgctxt "@title:group of shortcuts that work in every program"
+msgid "In every program"
+msgstr "Во всех программах"
+
+msgctxt "@title:group of pages"
+msgid "Yours"
+msgstr "Ваше"
+
+msgctxt "@title:group of shortcuts"
+msgid "Changed"
+msgstr "Изменённые"
+
+msgctxt "@action:button"
+msgid "Fewer shortcuts"
+msgstr "Свернуть"
+
+msgctxt "@action:button"
+msgid "More shortcuts"
+msgstr "Ещё комбинации"
+
+msgctxt "@info"
+msgid "Shortcuts that differ from the usual ones"
+msgstr "Комбинации, которые отличаются от обычных"
+
+msgctxt "@info"
+msgid "Click a row, then press the new keys. Esc leaves everything as it was."
+msgstr "Щёлкните строку и нажмите новые клавиши. Esc оставит всё как было."
+
+msgctxt "@info"
+msgid "Nothing has been changed yet."
+msgstr "Пока ничего не изменено."
+
+msgctxt "@info %1 is a shortcut"
+msgid "Boring Files does nothing on %1."
+msgstr "В Boring Files комбинация %1 ничего не делает."
+
+msgctxt "@info %1 is an action, %2 a program"
+msgid "In every program it means “%1” (%2)."
+msgstr "Во всех программах это «%1» (%2)."
+
+msgctxt "@action:button %1 is the name of a set of shortcuts"
+msgid "Set: %1"
+msgstr "Набор: %1"
+
+msgctxt "@info the name of an action in the panel with the terminal"
+msgid "Terminal: %1"
+msgstr "Терминал: %1"
+
+msgctxt "@info %1 is a shortcut, %2 an action"
+msgid "%1 is already used for “%2”."
+msgstr "Комбинация %1 уже занята: «%2»."
+
+msgctxt "@info %1 is a shortcut, %2 an action, %3 its shortcut"
+msgid "%1 gets in the way of “%2”: %3."
+msgstr "Комбинация %1 помешает «%2»: %3."
+
+msgctxt "@info"
+msgid "Its keys cannot be changed."
+msgstr "Её нельзя изменить."
+
+msgctxt "@info %1 is a shortcut, %2 an action, %3 a program"
+msgid "In every program %1 means “%2” (%3). It will not work there any more."
+msgstr "Во всех программах %1 это «%2» (%3). Там комбинация перестанет работать."
+
+msgctxt "@info %1 is a shortcut, %2 what it does in most programs"
+msgid "%1 usually means “%2” in programs."
+msgstr "В программах %1 обычно означает «%2»."
+
+msgctxt "@action:button"
+msgid "Press other keys"
+msgstr "Нажать другие"
+
+msgctxt "@action:button"
+msgid "Use it here"
+msgstr "Назначить здесь"
+
+msgctxt "@action:button"
+msgid "Use it anyway"
+msgstr "Всё равно назначить"
+
+msgctxt "@action:inmenu"
+msgid "Set keys"
+msgstr "Задать комбинацию"
+
+msgctxt "@action:inmenu"
+msgid "Change keys"
+msgstr "Изменить комбинацию"
+
+msgctxt "@action:inmenu"
+msgid "Add second keys"
+msgstr "Добавить вторую комбинацию"
+
+msgctxt "@action:inmenu"
+msgid "Change second keys"
+msgstr "Изменить вторую комбинацию"
+
+msgctxt "@action:inmenu the key on the keyboard"
+msgid "Use the Esc key"
+msgstr "Назначить клавишу Esc"
+
+msgctxt "@action:inmenu %1 is a shortcut"
+msgid "Remove %1"
+msgstr "Убрать %1"
+
+msgctxt "@action:inmenu"
+msgid "Back to usual: no keys"
+msgstr "Вернуть обычное: без комбинации"
+
+msgctxt "@action:inmenu %1 is a shortcut"
+msgid "Back to usual: %1"
+msgstr "Вернуть обычную: %1"
+
+msgctxt "@info"
+msgid "The set could not be saved."
+msgstr "Не удалось сохранить набор."
+
+msgctxt "@title:menu"
+msgid "Set of shortcuts"
+msgstr "Набор комбинаций"
+
+msgctxt "@action:inmenu"
+msgid "New set…"
+msgstr "Новый набор…"
+
+msgctxt "@info"
+msgid "A new set begins with the present shortcuts. The old one stays as it is."
+msgstr "В новый набор войдут текущие комбинации. Старый останется как есть."
+
+msgctxt "@action:button"
+msgid "Create"
+msgstr "Создать"
+
+msgctxt "@info:placeholder"
+msgid "Name of the set"
+msgstr "Название набора"
+
+msgctxt "@action:inmenu"
+msgid "Make these the usual keys of “%1”"
+msgstr "Сделать обычными для набора «%1»"
+
+msgctxt "@action:inmenu"
+msgid "Delete “%1”…"
+msgstr "Удалить «%1»…"
+
+msgctxt "@info"
+msgid "Delete the set “%1”? The default shortcuts come back, this cannot be undone."
+msgstr "Удалить набор «%1»? Вернутся стандартные комбинации, отменить это нельзя."
+
+msgctxt "@item:inlistbox"
+msgid "Shortcuts"
+msgstr "Комбинации клавиш"
+
+msgctxt "@action:inmenu"
+msgid "Save to a file…"
+msgstr "Сохранить в файл…"
+
+msgctxt "@title:window"
+msgid "Save Shortcuts"
+msgstr "Сохранение комбинаций"
+
+msgctxt "@action:inmenu"
+msgid "Take from a file…"
+msgstr "Загрузить из файла…"
+
+msgctxt "@title:window"
+msgid "Take Shortcuts from a File"
+msgstr "Загрузка комбинаций из файла"
+
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Печать…"
+
+msgctxt "@info"
+msgid "The file could not be saved: %1"
+msgstr "Не удалось сохранить файл: %1"
+
+msgctxt "@info"
+msgid "There are no shortcuts in this file."
+msgstr "В этом файле нет комбинаций."
+
+msgctxt "@title of a printed page"
+msgid "Shortcuts of %1"
+msgstr "Комбинации клавиш: %1"
+
+msgctxt "@info"
+msgid "The choice could not be saved: %1"
+msgstr "Не удалось сохранить выбор: %1"
+
+msgctxt "@info"
+msgid "The choice could not be saved for “.%1” files."
+msgstr "Не удалось сохранить выбор для файлов «.%1»."
+
+msgctxt "@option:check %1 is a file name extension"
+msgid "Always use it for “.%1” files"
+msgstr "Всегда открывать так файлы «.%1»"
+
+msgctxt "@option:check"
+msgid "Always use it for folders"
+msgstr "Всегда открывать так папки"
+
+msgctxt "@option:check %1 is a protocol such as mailto"
+msgid "Always use it for “%1” links"
+msgstr "Всегда открывать так ссылки «%1»"
+
+msgctxt "@option:check %1 is a type of file, for example PNG image"
+msgid "Always use it for this type: %1"
+msgstr "Всегда открывать так этот тип: %1"
+
+msgctxt "@title:window"
+msgid "Open With"
+msgstr "Открыть с помощью"
+
+msgctxt "@title %1 is a file name"
+msgid "Open “%1” with"
+msgstr "Открыть «%1» с помощью"
+
+msgctxt "@title"
+msgid "Choose an app"
+msgstr "Выберите программу"
+
+msgctxt "@title"
+msgid "Open %1 file with"
+msgid_plural "Open %1 files with"
+msgstr[0] "Открыть %1 файл с помощью"
+msgstr[1] "Открыть %1 файла с помощью"
+msgstr[2] "Открыть %1 файлов с помощью"
+msgstr[3] "Открыть %1 файл с помощью"
+
+msgctxt "@info:placeholder"
+msgid "Search apps"
+msgstr "Поиск программ"
+
+msgctxt "@title"
+msgid "Apps"
+msgstr "Программы"
+
+msgctxt "@info"
+msgid "Nothing found. Try another word, or enter a command under “More options”."
+msgstr "Ничего не найдено. Попробуйте другое слово или введите команду: «Ещё настройки»."
+
+msgctxt "@action:button"
+msgid "Open"
+msgstr "Открыть"
+
+msgctxt "@info:placeholder a program with its parameters"
+msgid "Program or command"
+msgstr "Команда"
+
+msgctxt "@info:tooltip"
+msgid "The file is added at the end. To put it elsewhere, write %f for one file, %F for several files,\n%u or %U for addresses, %d or %D for the folder."
+msgstr "Файл добавляется в конец. Чтобы вставить его в другое место, напишите %f для одного файла, %F для нескольких,\n%u или %U для адресов, %d или %D для папки."
+
+msgctxt "@label:textbox"
+msgid "Own command"
+msgstr "Своя команда"
+
+msgctxt "@option:check"
+msgid "Run in a terminal"
+msgstr "Запускать в терминале"
+
+msgctxt "@option:check"
+msgid "Leave the terminal open when the program ends"
+msgstr "Не закрывать терминал после завершения программы"
+
+msgctxt "@action:button"
+msgid "Find more apps"
+msgstr "Найти другие программы"
+
+msgctxt "@info the app store"
+msgid "in Discover"
+msgstr "в Discover"
+
+msgctxt "@info the app that opens this file on a double click"
+msgid "Used now"
+msgstr "Используется сейчас"
+
+msgctxt "@title:group apps for this type of file"
+msgid "Suggested"
+msgstr "Подходящие"
+
+msgctxt "@title:group"
+msgid "All apps"
+msgstr "Все программы"
+
+msgctxt "@title:group"
+msgid "Other apps"
+msgstr "Другие программы"
+
+msgctxt "@item:inlistbox %1 is a command"
+msgid "Run “%1”"
+msgstr "Выполнить «%1»"
+
+msgctxt "@info"
+msgid "Command"
+msgstr "Команда"
+
+msgctxt "@info:tooltip"
+msgid "Change the icon"
+msgstr "Изменить значок"
+
+msgctxt "@info the exact size"
+msgid "%1 byte"
+msgid_plural "%1 bytes"
+msgstr[0] "%1 байт"
+msgstr[1] "%1 байта"
+msgstr[2] "%1 байт"
+msgstr[3] "%1 байт"
+
+msgctxt "@info an empty folder contains"
+msgid "Nothing"
+msgstr "Пусто"
+
+msgctxt "@info"
+msgid "%1 file"
+msgid_plural "%1 files"
+msgstr[0] "%1 файл"
+msgstr[1] "%1 файла"
+msgstr[2] "%1 файлов"
+msgstr[3] "%1 файл"
+
+msgctxt "@info"
+msgid "%1 folder"
+msgid_plural "%1 folders"
+msgstr[0] "%1 папка"
+msgstr[1] "%1 папки"
+msgstr[2] "%1 папок"
+msgstr[3] "%1 папка"
+
+msgctxt "@info number of files, number of folders"
+msgid "%1, %2"
+msgstr "%1, %2"
+
+msgctxt "@info a day, a time"
+msgid "%1, %2"
+msgstr "%1, %2"
+
+msgctxt "@label:textbox"
+msgid "Name"
+msgstr "Имя"
+
+msgctxt "@title several files and folders are selected"
+msgid "%1 item"
+msgid_plural "%1 items"
+msgstr[0] "%1 объект"
+msgstr[1] "%1 объекта"
+msgstr[2] "%1 объектов"
+msgstr[3] "%1 объект"
+
+msgctxt "@info"
+msgid "Link that leads nowhere"
+msgstr "Ссылка ведёт в никуда"
+
+msgctxt "@info %1 is a type of file"
+msgid "Link · %1"
+msgstr "Ссылка · %1"
+
+msgctxt "@action:button change the access of all files inside"
+msgid "Change everything"
+msgstr "Изменить всё"
+
+msgctxt "@action:button"
+msgid "Save"
+msgstr "Сохранить"
+
+msgctxt "@info:status"
+msgid "Changes are not saved yet"
+msgstr "Изменения не сохранены"
+
+msgctxt "@info %1 lists who may do what"
+msgid "All files and folders inside will get the same access: %1. This cannot be undone."
+msgstr "Все файлы и папки внутри получат те же права доступа: %1. Отменить это нельзя."
+
+msgctxt "@action:button"
+msgid "Back"
+msgstr "Назад"
+
+msgctxt "@info"
+msgid "Save the changes before closing?"
+msgstr "Сохранить изменения перед закрытием?"
+
+msgctxt "@action:button"
+msgid "Don't save"
+msgstr "Не сохранять"
+
+msgctxt "@info:status"
+msgid "Saving…"
+msgstr "Сохранение…"
+
+msgctxt "@title:tab"
+msgid "General"
+msgstr "Общие"
+
+msgctxt "@action:inmenu"
+msgid "Choose another icon…"
+msgstr "Изменить значок…"
+
+msgctxt "@action:inmenu"
+msgid "Bring back the usual icon"
+msgstr "Вернуть обычный значок"
+
+msgctxt "@info:tooltip"
+msgid "The name of the file says one thing, what is written in it says another"
+msgstr "Имя файла говорит об одном, а содержимое о другом"
+
+msgctxt "@label the real type of the contents"
+msgid "Inside it is"
+msgstr "На самом деле"
+
+msgctxt "@info the place of a file"
+msgid "Trash"
+msgstr "Корзина"
+
+msgctxt "@action:button"
+msgid "Copy the path"
+msgstr "Копировать путь"
+
+msgctxt "@label where the file is"
+msgid "Location"
+msgstr "Расположение"
+
+msgctxt "@label where the files are"
+msgid "Location"
+msgstr "Расположение"
+
+msgctxt "@info"
+msgid "Different folders"
+msgstr "Разные папки"
+
+msgctxt "@action:button show the file a link leads to"
+msgid "Show"
+msgstr "Показать"
+
+msgctxt "@label the target of a link"
+msgid "Leads to"
+msgstr "Ссылается на"
+
+msgctxt "@info"
+msgid "There is nothing at this address any more"
+msgstr "По этому адресу уже ничего нет"
+
+msgctxt "@action:button"
+msgid "Describe this type of files…"
+msgstr "Описать этот тип файлов…"
+
+msgctxt "@label the program a file opens with"
+msgid "Opens with"
+msgstr "Открывается в"
+
+msgctxt "@item:inlistbox no program is chosen"
+msgid "Not chosen"
+msgstr "Не выбрано"
+
+msgctxt "@info"
+msgid "Applies to all files of this type at once"
+msgstr "Действует сразу на все файлы этого типа"
+
+msgctxt "@action:button opens a program with a map of the disk"
+msgid "What takes the space"
+msgstr "Использование диска"
+
+msgctxt "@label a date"
+msgid "Changed"
+msgstr "Изменено"
+
+msgctxt "@label a date"
+msgid "Created"
+msgstr "Создано"
+
+msgctxt "@label a date"
+msgid "Last opened"
+msgstr "Открыто"
+
+msgctxt "@title:group"
+msgid "Dates"
+msgstr "Даты"
+
+msgctxt "@title:group"
+msgid "Before it was deleted"
+msgstr "До удаления"
+
+msgctxt "@title:group"
+msgid "More"
+msgstr "Ещё"
+
+msgctxt "@item:inlistbox"
+msgid "Another program…"
+msgstr "Другая программа…"
+
+msgctxt "@item:inlistbox"
+msgid "All settings of this type…"
+msgstr "Все настройки этого типа…"
+
+msgctxt "@label number of files in a folder"
+msgid "Contains"
+msgstr "Внутри"
+
+msgctxt "@action:button"
+msgid "Count again"
+msgstr "Пересчитать"
+
+msgctxt "@info"
+msgid "Not counted"
+msgstr "Не подсчитано"
+
+msgctxt "@action:button"
+msgid "Count"
+msgstr "Подсчитать"
+
+msgctxt "@info"
+msgid "%1 on the disk"
+msgstr "%1 на диске"
+
+msgctxt "@info exact size, size on the disk"
+msgid "%1, %2 on the disk"
+msgstr "%1, %2 на диске"
+
+msgctxt "@action:button stop counting the size"
+msgid "Stop"
+msgstr "Остановить"
+
+msgctxt "@info:status"
+msgid "Counting…"
+msgstr "Подсчёт…"
+
+msgctxt "@info:status %1 is a size"
+msgid "Counting… %1"
+msgstr "Подсчёт… %1"
+
+msgctxt "@info the counting was stopped"
+msgid "At least %1"
+msgstr "Не меньше %1"
+
+msgctxt "@title:group"
+msgid "Disk"
+msgstr "Диск"
+
+msgctxt "@info"
+msgid "How much is free is not known"
+msgstr "Неизвестно, сколько свободно"
+
+msgctxt "@info free space, size of the disk, percent"
+msgid "%1 free of %2, %3% used"
+msgstr "Свободно %1 из %2, занято %3%"
+
+msgctxt "@action:button more about the disk"
+msgid "More about the disk"
+msgstr "Подробнее о диске"
+
+msgctxt "@label the device a disk is on"
+msgid "Device"
+msgstr "Устройство"
+
+msgctxt "@label the file system"
+msgid "Format"
+msgstr "Файловая система"
+
+msgctxt "@label the folder a disk is mounted on"
+msgid "Opens at"
+msgstr "Подключён в"
+
+msgctxt "@info"
+msgid "The icon was not changed: there is no right to write to <filename>%1</filename>."
+msgstr "Значок не изменён: нет права записи в <filename>%1</filename>."
+
+msgctxt "@option what a user may do with a file"
+msgid "No access"
+msgstr "Нет доступа"
+
+msgctxt "@option what a user may do with a file"
+msgid "View"
+msgstr "Просмотр"
+
+msgctxt "@option what a user may do with a file"
+msgid "Edit"
+msgstr "Изменение"
+
+msgctxt "@info in a list of who may do what"
+msgid "as in the detailed access"
+msgstr "как в подробных правах"
+
+msgctxt "@info the files have different access"
+msgid "as it was"
+msgstr "как было"
+
+msgctxt "@info who may do what"
+msgid "owner – %1, group – %2, everyone else – %3"
+msgstr "владелец – %1, группа – %2, остальные – %3"
+
+msgctxt "@title:tab who may read and change the file"
+msgid "Access"
+msgstr "Права доступа"
+
+msgctxt "@title:group"
+msgid "Who may do what"
+msgstr "Кому что можно"
+
+msgctxt "@info"
+msgid "A link has no access of its own, it follows the file it leads to."
+msgstr "У ссылки нет своих прав доступа: действуют права файла, на который она ведёт."
+
+msgctxt "@info"
+msgid "The access can be changed when the file is taken out of the trash."
+msgstr "Права доступа можно изменить, когда файл будет восстановлен из корзины."
+
+msgctxt "@info"
+msgid "The files belong to different users. Only the owner can change the access."
+msgstr "Файлы принадлежат разным пользователям. Права доступа меняет только владелец."
+
+msgctxt "@info %1 is a user"
+msgid "Only the owner, %1, can change this."
+msgstr "Изменить это может только владелец, %1."
+
+msgctxt "@info"
+msgid "The access is set up in detail, three simple choices are not enough to show it. See “Detailed access” below."
+msgstr "Права настроены подробно, тремя простыми вариантами их не показать. Они ниже, в «Подробных правах»."
+
+msgctxt "@info"
+msgid "“View” opens the folder, “Edit” also adds, renames and deletes files in it."
+msgstr "«Просмотр» позволяет открыть папку, «Изменение» ещё и добавлять, переименовывать и удалять в ней файлы."
+
+msgctxt "@label the owner of the files"
+msgid "Owners"
+msgstr "Владельцы"
+
+msgctxt "@label %1 is a user"
+msgid "You (%1)"
+msgstr "Вы (%1)"
+
+msgctxt "@label %1 is a user"
+msgid "Owner (%1)"
+msgstr "Владелец (%1)"
+
+msgctxt "@label the group of users of the files"
+msgid "Their groups"
+msgstr "Их группы"
+
+msgctxt "@label %1 is a group of users"
+msgid "Group “%1”"
+msgstr "Группа «%1»"
+
+msgctxt "@label all other users"
+msgid "Everyone else"
+msgstr "Все остальные"
+
+msgctxt "@info"
+msgid "Now it differs from file to file"
+msgstr "Сейчас у файлов по-разному"
+
+msgctxt "@info"
+msgid "Others only add new ones"
+msgstr "Остальные могут только добавлять новые"
+
+msgctxt "@info"
+msgid "Only for programs and scripts you trust"
+msgstr "Только для программ и сценариев, которым доверяете"
+
+msgctxt "@option:check"
+msgid "Only owners delete and rename their files"
+msgstr "Удаляют и переименовывают только владельцы"
+
+msgctxt "@option:check"
+msgid "May be run as a program"
+msgstr "Можно запускать как программу"
+
+msgctxt "@action:button"
+msgid "Detailed access…"
+msgstr "Подробные права…"
+
+msgctxt "@info:tooltip"
+msgid "Separate marks for reading, writing and running, and access for single users"
+msgstr "Отдельные отметки для чтения, записи и запуска, права отдельных пользователей"
+
+msgctxt "@title:group"
+msgid "Belongs to"
+msgstr "Кому принадлежит"
+
+msgctxt "@label the owner of a file"
+msgid "User"
+msgstr "Пользователь"
+
+msgctxt "@label a group of users"
+msgid "Group"
+msgstr "Группа"
+
+msgctxt "@info the files have different owners"
+msgid "Different"
+msgstr "Разные"
+
+msgctxt "@title:group"
+msgid "Files inside"
+msgstr "Файлы внутри"
+
+msgctxt "@option:check"
+msgid "The same access for everything inside"
+msgstr "Те же права для всего внутри"
+
+msgctxt "@info"
+msgid "All files and folders in this one, however deep. You will be asked once more."
+msgstr "Для всех вложенных файлов и папок на любой глубине. Перед этим будет ещё один вопрос."
+
+msgctxt "@title:window"
+msgid "Detailed access"
+msgstr "Подробные права"
+
+msgctxt "@option:check"
+msgid "New files belong to the owner of this folder"
+msgstr "Новые файлы принадлежат владельцу этой папки"
+
+msgctxt "@option:check"
+msgid "Runs with the rights of its owner"
+msgstr "Запускается с правами владельца"
+
+msgctxt "@option:check"
+msgid "New files belong to the group of this folder"
+msgstr "Новые файлы принадлежат группе этой папки"
+
+msgctxt "@option:check"
+msgid "Runs with the rights of its group"
+msgstr "Запускается с правами группы"
+
+msgctxt "@option:check"
+msgid "Stays in memory (Linux ignores it)"
+msgstr "Остаётся в памяти (Linux это не учитывает)"
+
+msgctxt "@info"
+msgid "Click a mark in the table to set it or to take it away"
+msgstr "Щёлкните отметку в таблице, чтобы поставить или снять её"
+
+msgctxt "@title:column a user or a group"
+msgid "Who"
+msgstr "Кто"
+
+msgctxt "@title:column the name of a user or a group"
+msgid "Name"
+msgstr "Имя"
+
+msgctxt "@title:column a right"
+msgid "Read"
+msgstr "Чтение"
+
+msgctxt "@title:column a right"
+msgid "Write"
+msgstr "Запись"
+
+msgctxt "@title:column a right"
+msgid "Open"
+msgstr "Открытие"
+
+msgctxt "@title:column a right"
+msgid "Run"
+msgstr "Запуск"
+
+msgctxt "@title:column what the rights add up to"
+msgid "In effect"
+msgstr "Итог"
+
+msgctxt "@title:tab compare checksums"
+msgid "Verify"
+msgstr "Проверка"
+
+msgctxt "@title:group"
+msgid "Has it been downloaded without errors?"
+msgstr "Файл загружен без ошибок?"
+
+msgctxt "@info"
+msgid "Many sites print a checksum next to a download: a long row of letters and digits. Copy it and paste it here."
+msgstr "На многих сайтах рядом с файлом указана контрольная сумма: длинный ряд букв и цифр. Скопируйте её и вставьте сюда."
+
+msgctxt "@info:placeholder"
+msgid "Checksum from the site"
+msgstr "Контрольная сумма с сайта"
+
+msgctxt "@title:group"
+msgid "Checksums of this file"
+msgstr "Контрольные суммы этого файла"
+
+msgctxt "@title:group"
+msgid "Are these files the same?"
+msgstr "Одинаковы ли эти файлы?"
+
+msgctxt "@info"
+msgid "Calculate any of the checksums: they are the same only when the files are."
+msgstr "Вычислите любую из контрольных сумм: они совпадут, только если файлы одинаковые."
+
+msgctxt "@action:button count a checksum"
+msgid "Calculate"
+msgstr "Вычислить"
+
+msgctxt "@action:button %1 is a kind of checksum"
+msgid "Calculate %1"
+msgstr "Вычислить %1"
+
+msgctxt "@title:tab"
+msgid "Program"
+msgstr "Программа"
+
+msgctxt "@title:group"
+msgid "In the menu"
+msgstr "В меню"
+
+msgctxt "@label:textbox name of a program"
+msgid "Name"
+msgstr "Название"
+
+msgctxt "@label:textbox"
+msgid "What it is"
+msgstr "Что это"
+
+msgctxt "@info:placeholder"
+msgid "Web browser"
+msgstr "Веб-браузер"
+
+msgctxt "@label:textbox"
+msgid "Description"
+msgstr "Описание"
+
+msgctxt "@title:group"
+msgid "How it starts"
+msgstr "Запуск"
+
+msgctxt "@label:textbox"
+msgid "Program"
+msgstr "Программа"
+
+msgctxt "@label:textbox"
+msgid "Options"
+msgstr "Параметры"
+
+msgctxt "@label:textbox"
+msgid "In the folder"
+msgstr "В папке"
+
+msgctxt "@label:textbox environment variables"
+msgid "Variables"
+msgstr "Переменные"
+
+msgctxt "@action:button"
+msgid "Terminal, user, graphics card…"
+msgstr "Терминал, пользователь, видеокарта…"
+
+msgctxt "@title:group"
+msgid "Files it opens"
+msgstr "Какие файлы открывает"
+
+msgctxt "@title:window of a program"
+msgid "How it starts"
+msgstr "Запуск"
+
+msgctxt "@title:tab"
+msgid "Link"
+msgstr "Ссылка"
+
+msgctxt "@title:group"
+msgid "What it opens"
+msgstr "Что открывает"
+
+msgctxt "@label:textbox a site, a folder or a file"
+msgid "Address"
+msgstr "Адрес"
+
+msgctxt "@info"
+msgid "A site, a folder or a file"
+msgstr "Сайт, папка или файл"
+
+msgctxt "@info:tooltip of the lock after the path"
+msgid "You can’t add, rename or delete files in this folder"
+msgstr "В этой папке нельзя добавлять, переименовывать и удалять файлы"
+
+msgctxt "@info:status %1 is what has been typed"
+msgid "No name starts with “%1”"
+msgstr "Нет имён, которые начинаются на «%1»"
+
+msgctxt "@action:inmenu"
+msgid "Open in Split View"
+msgstr "Открыть во второй панели"
+
+msgctxt "@title:window"
+msgid "Move %1 item to a new folder"
+msgid_plural "Move %1 items to a new folder"
+msgstr[0] "Переместить %1 объект в новую папку"
+msgstr[1] "Переместить %1 объекта в новую папку"
+msgstr[2] "Переместить %1 объектов в новую папку"
+msgstr[3] "Переместить %1 объект в новую папку"
+
+msgctxt "@action:inmenu"
+msgid "New Folder…"
+msgstr "Создать папку…"
+
+msgctxt "@info:placeholder"
+msgid "Name of the folder"
+msgstr "Имя папки"
+
+msgctxt "@info:placeholder"
+msgid "Name of the file"
+msgstr "Имя файла"
+
+msgctxt "@info %1 is a folder, or a place and the folders in it"
+msgid "In %1"
+msgstr "Где: %1"
+
+msgctxt "@title:window"
+msgid "New folder"
+msgstr "Новая папка"
+
+msgctxt "@title:window"
+msgid "New file"
+msgstr "Новый файл"
+
+msgctxt "@title:window"
+msgid "Rename"
+msgstr "Переименование"
+
+msgctxt "@action:button"
+msgid "Color and icon"
+msgstr "Цвет и значок"
+
+msgctxt "@info:tooltip an icon of a folder"
+msgid "Usual"
+msgstr "Обычная"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Red"
+msgstr "Красная"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Orange"
+msgstr "Оранжевая"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Yellow"
+msgstr "Жёлтая"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Green"
+msgstr "Зелёная"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Turquoise"
+msgstr "Бирюзовая"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Blue"
+msgstr "Синяя"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Purple"
+msgstr "Фиолетовая"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Brown"
+msgstr "Коричневая"
+
+msgctxt "@info:tooltip the color of a folder"
+msgid "Grey"
+msgstr "Серая"
+
+msgctxt "@action:button opens a window with all the icons"
+msgid "Other icon…"
+msgstr "Другой значок…"
+
+msgctxt "@info"
+msgid "The icon can be changed later in the properties of the folder."
+msgstr "Позже значок можно изменить в свойствах папки."
+
+msgctxt "@info %1 is one or two dots"
+msgid "“%1” is a name the system needs for itself."
+msgstr "Имя «%1» занято самой системой."
+
+msgctxt "@info"
+msgid "The name is too long."
+msgstr "Имя слишком длинное."
+
+msgctxt "@info %1 is one or more characters"
+msgid "This disk can’t store names with %1"
+msgstr "На этом диске в именах не может быть %1"
+
+msgctxt "@info %1 is ~ and the name of a user"
+msgid "“%1” means the home folder of a user, take another name."
+msgstr "«%1» означает домашнюю папку пользователя, возьмите другое имя."
+
+msgctxt "@info"
+msgid "“%1” is a file, there can’t be a folder in it."
+msgstr "«%1» это файл, папки в нём быть не может."
+
+msgctxt "@info %1 is a path"
+msgid "Will create %1"
+msgstr "Будет создана папка %1"
+
+msgctxt "@info %1 is some folders, one in another"
+msgid "Folders one in another: %1"
+msgstr "Папки одна в другой: %1"
+
+msgctxt "@info"
+msgid "A name can’t have “/”, a similar character will take its place: %1"
+msgstr "В имени не может быть «/», вместо неё встанет похожий знак: %1"
+
+msgctxt "@info"
+msgid "The name starts with a dot, so the folder will be hidden."
+msgstr "Имя начинается с точки, поэтому папка будет скрытой."
+
+msgctxt "@info"
+msgid "The name starts with a dot, so the file will be hidden."
+msgstr "Имя начинается с точки, поэтому файл будет скрытым."
+
+msgctxt "@info"
+msgid "A name that starts with “~” is easy to mix up with a home folder in the terminal."
+msgstr "Имя с «~» в начале в терминале легко спутать с домашней папкой."
+
+msgctxt "@info"
+msgid "The name starts with a space, so it will come before all the others."
+msgstr "Имя начинается с пробела, поэтому окажется раньше всех остальных."
+
+msgctxt "@info"
+msgid "The end of the name after the dot has changed. The file may open in another app or not at all."
+msgstr "Изменилось окончание имени после точки. Файл может открыться в другой программе или не открыться совсем."
+
+msgctxt "@info"
+msgid "There is a folder with this name already."
+msgstr "Папка с таким именем уже есть."
+
+msgctxt "@info"
+msgid "There is a file with this name already."
+msgstr "Файл с таким именем уже есть."
+
+msgctxt "@info the top folder of the disk"
+msgid "The whole disk"
+msgstr "Весь диск"
+
+msgctxt "Default name for a new folder"
+msgid "New Folder"
+msgstr "Новая папка"
+
+msgctxt "@title job"
+msgid "Renaming"
+msgstr "Переименование"
+
+msgctxt "@label the old name of a file"
+msgid "From"
+msgstr "Было"
+
+msgctxt "@label the new name of a file"
+msgid "To"
+msgstr "Стало"
+
+msgctxt "@info what is wrong with a new name"
+msgid "empty name"
+msgstr "пустое имя"
+
+msgctxt "@info what is wrong with a new name"
+msgid "not allowed"
+msgstr "недопустимо"
+
+msgctxt "@info what is wrong with a new name"
+msgid "too long"
+msgstr "длинное"
+
+msgctxt "@info what is wrong with a new name"
+msgid "repeated"
+msgstr "повтор"
+
+msgctxt "@info what is wrong with a new name"
+msgid "taken"
+msgstr "занято"
+
+msgctxt "@info"
+msgid "Nothing is left of the name."
+msgstr "От имени ничего не осталось."
+
+msgctxt "@info"
+msgid "The system needs this name for itself."
+msgstr "Это имя занято самой системой."
+
+msgctxt "@info"
+msgid "This disk can’t store names with < > : \" \\ | ? *"
+msgstr "На этом диске в именах не может быть < > : \" \\ | ? *"
+
+msgctxt "@info"
+msgid "Two or more of these items would get the same name."
+msgstr "Несколько объектов получили бы одно и то же имя."
+
+msgctxt "@info"
+msgid "The folder has another item with this name."
+msgstr "В папке уже есть объект с таким именем."
+
+msgctxt "@info of a file, after renaming"
+msgid "will be hidden"
+msgstr "будет скрыт"
+
+msgctxt "@info %1 is a file name"
+msgid "%1 stays as it is"
+msgstr "%1 не изменится"
+
+msgctxt "@info %1 and %2 are file names"
+msgid "%1 → %2"
+msgstr "%1 → %2"
+
+msgctxt "@info"
+msgid "The name starts with a dot, so the item will be hidden."
+msgstr "Имя начинается с точки, поэтому объект будет скрытым."
+
+msgctxt "@title:window"
+msgid "Rename %1 item"
+msgid_plural "Rename %1 items"
+msgstr[0] "Переименовать %1 объект"
+msgstr[1] "Переименовать %1 объекта"
+msgstr[2] "Переименовать %1 объектов"
+msgstr[3] "Переименовать %1 объект"
+
+msgctxt "@option:radio a way to rename files"
+msgid "New name"
+msgstr "Новое имя"
+
+msgctxt "@option:radio a way to rename files"
+msgid "Replace text"
+msgstr "Заменить текст"
+
+msgctxt "@option:radio a way to rename files"
+msgid "Add text"
+msgstr "Добавить текст"
+
+msgctxt "@title:group"
+msgid "How to rename"
+msgstr "Как переименовать"
+
+msgctxt "@title"
+msgid "Old and new names"
+msgstr "Старые и новые имена"
+
+msgctxt "@action:button scrolls to the first name that is wrong"
+msgid "Show"
+msgstr "Показать"
+
+msgctxt "@info:placeholder an example of a name for photos"
+msgid "For example, Trip to the sea"
+msgstr "Например, Поездка на море"
+
+msgctxt "@item:inlistbox how numbers look, for example 01, 02, 03…"
+msgid "%1, %2, %3…"
+msgstr "%1, %2, %3…"
+
+msgctxt "@label:listbox"
+msgid "How the numbers look"
+msgstr "Вид номеров"
+
+msgctxt "@label:spinbox the first number in the names of files"
+msgid "Count from"
+msgstr "Начать с"
+
+msgctxt "@label:textbox"
+msgid "Find"
+msgstr "Найти"
+
+msgctxt "@info:placeholder"
+msgid "Text in the names"
+msgstr "Текст в именах"
+
+msgctxt "@label:textbox"
+msgid "Replace with"
+msgstr "Заменить на"
+
+msgctxt "@info:placeholder"
+msgid "Nothing, the text is taken away"
+msgstr "Ничего, текст будет убран"
+
+msgctxt "@label:textbox"
+msgid "Text"
+msgstr "Текст"
+
+msgctxt "@info:placeholder"
+msgid "Text to add to each name"
+msgstr "Текст, который добавится к каждому имени"
+
+msgctxt "@option:radio where to add text"
+msgid "Before the name"
+msgstr "Перед именем"
+
+msgctxt "@option:radio where to add text"
+msgid "After the name"
+msgstr "После имени"
+
+msgctxt "@label where to add text"
+msgid "Place"
+msgstr "Место"
+
+msgctxt "@option:radio the old name of a file is"
+msgid "Removed"
+msgstr "Убрать"
+
+msgctxt "@option:radio the old name of a file is"
+msgid "At the start"
+msgstr "В начале"
+
+msgctxt "@option:radio the old name of a file is"
+msgid "At the end"
+msgstr "В конце"
+
+msgctxt "@label"
+msgid "Old name"
+msgstr "Старое имя"
+
+msgctxt "@option:check"
+msgid "Add a number"
+msgstr "Добавить номер"
+
+msgctxt "@info"
+msgid "To put it inside the name, type # there: “Day # in Rome”."
+msgstr "Чтобы номер стоял внутри имени, поставьте там #: «День # в Риме»."
+
+msgctxt "@option:check"
+msgid "Tell capital letters from small ones"
+msgstr "Учитывать регистр"
+
+msgctxt "@info"
+msgid "The endings after the dot, such as .jpg, stay as they are."
+msgstr "Окончания после точки, например .jpg, останутся прежними."
+
+msgctxt "@info"
+msgid "%1 new name can’t be used."
+msgid_plural "%1 new names can’t be used."
+msgstr[0] "%1 новое имя не подходит."
+msgstr[1] "%1 новых имени не подходят."
+msgstr[2] "%1 новых имён не подходят."
+msgstr[3] "%1 новое имя не подходит."
+
+msgctxt "@info"
+msgid "No name has this text."
+msgstr "Такого текста нет ни в одном имени."
+
+msgctxt "@info"
+msgid "Nothing changes in the names."
+msgstr "Имена не изменятся."
+
+msgctxt "@info"
+msgid "%1 name will start with a dot, the item will be hidden."
+msgid_plural "%1 names will start with a dot, the items will be hidden."
+msgstr[0] "%1 имя будет начинаться с точки, объект станет скрытым."
+msgstr[1] "%1 имени будут начинаться с точки, объекты станут скрытыми."
+msgstr[2] "%1 имён будут начинаться с точки, объекты станут скрытыми."
+msgstr[3] "%1 имя будет начинаться с точки, объект станет скрытым."
+
+msgctxt "@info"
+msgid "%1 of %2 will be renamed."
+msgstr "Будет переименовано: %1 из %2."
+
+msgctxt "@action:incontextmenu"
+msgid "Copy Location"
+msgstr "Копировать путь"
+
+msgctxt "@action:incontextmenu"
+msgid "Copy Location…"
+msgstr "Копировать путь…"
+
+msgctxt "@action:button an app"
+msgid "Choose"
+msgstr "Выбрать"
+
+msgctxt "@info"
+msgid "Open a new Boring Files window"
+msgstr "Открыть новое окно Boring Files"
+
+msgctxt "@option:check Opening Folders"
+msgid "Keep a single Boring Files window, opening new folders in tabs"
+msgstr "Открывать новые папки во вкладках одного окна Boring Files"
+
+msgctxt "@title:group"
+msgid "Help the developers of Dolphin"
+msgstr "Помощь разработчикам Dolphin"
+
+msgid "Running Boring Files as root can be dangerous. Please be careful."
+msgstr "Запускать Boring Files от имени root опасно. Будьте осторожны."
+
+msgctxt "@info:status"
+msgid "Boring Files does not support web pages, the web browser has been launched"
+msgstr "Boring Files не открывает веб-страницы, запущен браузер"
+
+msgctxt "@info:status"
+msgid "Protocol not supported by Boring Files, default application has been launched"
+msgstr "Boring Files не поддерживает этот протокол, запущена программа по умолчанию"
+
+msgctxt "@info:credit"
+msgid "Based on Dolphin, the file manager of KDE. Boring Files is not made or supported by KDE."
+msgstr "Основано на Dolphin, диспетчере файлов KDE. KDE не выпускает и не поддерживает Boring Files."
+
+msgctxt "@info:credit"
+msgid "Boring Files: design and changes to Dolphin"
+msgstr "Boring Files: дизайн и изменения в Dolphin"
