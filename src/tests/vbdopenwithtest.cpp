@@ -154,6 +154,18 @@ private Q_SLOTS:
         QTRY_COMPARE(KApplicationTrader::preferredService(QStringLiteral("text/plain"))->desktopEntryName(), QStringLiteral("vbdtest-zebra"));
     }
 
+    /** The properties window asks for the app of a type, there is no file to open. */
+    void chooseForType()
+    {
+        VbdOpenWithDialog dialog({}, QStringLiteral("text/plain"));
+        QCOMPARE(dialog.m_open->text(), QStringLiteral("Choose"));
+        QVERIFY(dialog.m_remember->isChecked());
+        QVERIFY(dialog.m_remember->parentWidget()->isHidden());
+        dialog.m_search->setText(QStringLiteral("zebra console"));
+        dialog.accept();
+        QTRY_COMPARE(KApplicationTrader::preferredService(QStringLiteral("text/plain"))->desktopEntryName(), QStringLiteral("vbdtest-console"));
+    }
+
     void rememberForUnknownType()
     {
         const QUrl url = file(QStringLiteral("a.vbdtest"));

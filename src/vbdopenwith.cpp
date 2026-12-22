@@ -323,7 +323,12 @@ VbdOpenWithDialog::VbdOpenWithDialog(const QList<QUrl> &urls, const QString &mim
     rows->setSpacing(0);
     if (!m_mimeType.isEmpty() || !m_extension.isEmpty()) {
         m_remember = new Toggle(column);
-        rows->addWidget(new Row(rememberText(m_mimeType, m_extension), {}, m_remember));
+        auto *row = new Row(rememberText(m_mimeType, m_extension), {}, m_remember);
+        rows->addWidget(row);
+        if (urls.isEmpty()) { // nothing to open, the choice is all that is wanted
+            m_remember->setChecked(true);
+            row->hide();
+        }
     }
     m_options = createOptions();
     if (m_options) {
@@ -343,7 +348,7 @@ VbdOpenWithDialog::VbdOpenWithDialog(const QList<QUrl> &urls, const QString &mim
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Open | QDialogButtonBox::Cancel, column);
     m_open = buttons->button(QDialogButtonBox::Open);
-    m_open->setText(i18nc("@action:button", "Open"));
+    m_open->setText(urls.isEmpty() ? i18nc("@action:button an app", "Choose") : i18nc("@action:button", "Open"));
     m_open->setDefault(true);
     connect(buttons, &QDialogButtonBox::accepted, this, &VbdOpenWithDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);

@@ -5,6 +5,7 @@
 #include "dolphinplacesmodelsingleton.h"
 
 #include "settings/vbdsettingsrows.h"
+#include "vbdopenwith.h"
 
 #include <KApplicationTrader>
 #include <KBuildSycocaProgressDialog>
@@ -21,7 +22,6 @@
 #include <KMessageBox>
 #include <KMessageWidget>
 #include <KMountPoint>
-#include <KOpenWithDialog>
 #include <KPageWidget>
 #include <KPageWidgetModel>
 #include <KPropertiesDialog>
@@ -1100,15 +1100,9 @@ void VbdProperties::fillGeneral(QWidget *page)
                 if (id == QLatin1String("?type")) {
                     m_fileType->click();
                 } else if (id == QLatin1String("?other")) {
-                    auto *other = new KOpenWithDialog(mime, QString(), m_dialog);
+                    auto *other = new VbdOpenWithDialog({}, mime, m_dialog);
                     other->setAttribute(Qt::WA_DeleteOnClose);
-                    connect(other, &QDialog::accepted, this, [this, other, mime] {
-                        if (other->service() && !other->service()->storageId().isEmpty()) {
-                            KApplicationTrader::setPreferredService(mime, other->service());
-                            KBuildSycocaProgressDialog::rebuildKSycoca(m_dialog);
-                        }
-                        fillOpenWith();
-                    });
+                    connect(other, &QDialog::accepted, this, &VbdProperties::fillOpenWith);
                     other->open();
                 } else if ((service = KService::serviceByStorageId(id))) {
                     KApplicationTrader::setPreferredService(mime, service);
