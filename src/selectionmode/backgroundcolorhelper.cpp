@@ -8,6 +8,7 @@
 #include "backgroundcolorhelper.h"
 
 #include <KColorScheme>
+#include <KColorUtils>
 
 #include <QGuiApplication>
 #include <QPalette>
@@ -74,28 +75,9 @@ void BackgroundColorHelper::slotPaletteChanged()
 
 void BackgroundColorHelper::updateBackgroundColor()
 {
-    // We use colors from the color scheme for mixing so it fits the theme.
+    // VBD: a light touch of the accent; the mix of its hue with green gave turquoise
     const auto colorScheme = KColorScheme(QPalette::Normal, KColorScheme::Window);
-    const auto activeBackgroundColor = colorScheme.background(KColorScheme::BackgroundRole::ActiveBackground).color();
-    // We use the positive color for mixing so the end product doesn't look like a warning or error.
-    const auto positiveBackgroundColor = colorScheme.background(KColorScheme::BackgroundRole::PositiveBackground).color();
-
-    // Make sure the new background color has a meaningfully different hue than the activeBackgroundColor.
-    const int hueDifference = positiveBackgroundColor.hue() - activeBackgroundColor.hue();
-    int newHue;
-    if (std::abs(hueDifference) > 80) {
-        newHue = (activeBackgroundColor.hue() + positiveBackgroundColor.hue()) / 2;
-    } else {
-        newHue = hueDifference > 0 ? activeBackgroundColor.hue() + 40 : activeBackgroundColor.hue() - 40;
-        newHue %= 360; // hue needs to be between 0 and 359 per Qt documentation.
-    }
-
-    m_backgroundColor = QColor::fromHsv(newHue,
-                                        // Saturation should be closer to the saturation of the active color
-                                        // because otherwise the selection mode color might overpower it.
-                                        .7 * activeBackgroundColor.saturation() + .3 * positiveBackgroundColor.saturation(),
-                                        (activeBackgroundColor.value() + positiveBackgroundColor.value()) / 2,
-                                        (activeBackgroundColor.alpha() + positiveBackgroundColor.alpha()) / 2);
+    m_backgroundColor = KColorUtils::mix(colorScheme.background().color(), colorScheme.foreground(KColorScheme::ActiveText).color(), 0.14);
 }
 
 BackgroundColorHelper *BackgroundColorHelper::s_instance = nullptr;

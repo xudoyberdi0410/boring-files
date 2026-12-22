@@ -180,9 +180,8 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent, std::optional<Mode> i
                                              .arg(autoCompleteTextColor.name())
                                              .arg(item.name().toHtmlEscaped().mid(typedString.size())));
         } else {
-            const KColorScheme colorScheme = KColorScheme(QPalette::Normal, KColorScheme::Tooltip);
-            const QColor noMatchTextColor = colorScheme.foreground(KColorScheme::NegativeText).color();
-            Q_EMIT showTypeAheadFeedback(QStringLiteral("<font color=\"%1\">%2</font>").arg(noMatchTextColor.name()).arg(typedString.toHtmlEscaped()));
+            // VBD: words instead of the typed letters in red
+            Q_EMIT showTypeAheadFeedback(i18nc("@info:status %1 is what has been typed", "No name starts with “%1”", typedString.toHtmlEscaped()));
         }
     });
 
@@ -769,6 +768,9 @@ void DolphinView::requestStatusBarText()
     } else { // has no selection
         const KFileItem root = rootItem();
         if (!root.url().isValid()) {
+            if (m_loadingState == LoadingState::Canceled) { // VBD: or the text goes on telling about the previous folder
+                Q_EMIT statusBarTextChanged(QString());
+            }
             return;
         }
 

@@ -15,6 +15,7 @@
 #include "dolphinmainwindow.h"
 #include "global.h"
 #include "jobs/vbdquestions.h"
+#include "vbdopenwith.h"
 #include "vbdprefix.h"
 #include "vbdproperties.h"
 #if HAVE_KUSERFEEDBACK
@@ -260,6 +261,8 @@ int main(int argc, char **argv)
         // Split view does only make sense if we have at least 2 URLs
         urls.append(urls.last());
     }
+
+    VbdOpenWithHandler::install(); // VBD: after any other job delegate factory of ours
 
     DolphinMainWindow *mainWindow = new DolphinMainWindow();
 

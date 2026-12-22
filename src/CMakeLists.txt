@@ -343,6 +343,7 @@ target_sources(dolphinstatic PRIVATE
     settings/vbdactionnames.cpp
     settings/vbdicondialog.cpp
     settings/vbdshortcutsdialog.cpp
+    vbdopenwith.cpp
     settings/vbdtoolbardialog.cpp
     jobs/vbdquestions.cpp
     jobs/vbdtransfers.cpp
@@ -420,6 +421,7 @@ target_sources(dolphinstatic PRIVATE
     settings/vbdactionnames.h
     settings/vbdicondialog.h
     settings/vbdshortcutsdialog.h
+    vbdopenwith.h
     settings/vbdtoolbardialog.h
     jobs/vbdquestions.h
     jobs/vbdtransfers.h

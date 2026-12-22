@@ -15,12 +15,14 @@
 
 #include <KColorScheme>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
-#include <QComboBox>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPalette>
+#include <QRegularExpression>
 #include <QToolButton>
 
 FilterBar::FilterBar(QWidget *parent)
@@ -28,19 +30,11 @@ FilterBar::FilterBar(QWidget *parent)
 {
     QWidget *contentsContainer = prepareContentsContainer();
 
-    // Create button to lock text when changing folders
-    m_lockButton = new QToolButton(contentsContainer);
-    m_lockButton->setAutoRaise(true);
-    m_lockButton->setCheckable(true);
-    m_lockButton->setIcon(QIcon::fromTheme(QStringLiteral("object-unlocked")));
-    m_lockButton->setToolTip(i18nc("@info:tooltip", "Keep Filter When Changing Folders"));
-    connect(m_lockButton, &QToolButton::toggled, this, &FilterBar::slotToggleLockButton);
-
     // Create filter editor
     m_filterInput = new QLineEdit(contentsContainer);
     m_filterInput->setLayoutDirection(Qt::LeftToRight);
     m_filterInput->setClearButtonEnabled(true);
-    m_filterInput->setPlaceholderText(i18n("Filter…"));
+    m_filterInput->setAccessibleName(i18nc("@label:textbox", "Filter"));
     connect(m_filterInput, &QLineEdit::textChanged, this, &FilterBar::filterChanged);
     connect(m_filterInput, &QLineEdit::textChanged, this, &FilterBar::updateInvalidPatternView);
     setFocusProxy(m_filterInput);
@@ -48,28 +42,46 @@ FilterBar::FilterBar(QWidget *parent)
     m_invalidPatternAction = new QAction(m_filterInput);
     m_invalidPatternAction->setCheckable(false);
     m_invalidPatternAction->setIcon(QIcon::fromTheme(QStringLiteral("error-symbolic")));
-    m_invalidPatternAction->setToolTip(i18n("Invalid expression"));
+    m_invalidPatternAction->setToolTip(i18nc("@info:tooltip", "This expression is not finished or has a mistake"));
     m_filterInput->addAction(m_invalidPatternAction, QLineEdit::TrailingPosition);
     m_invalidPatternAction->setVisible(false);
 
-    // Create case sensitive button
-    m_caseSensitiveButton = new QToolButton(contentsContainer);
-    m_caseSensitiveButton->setAutoRaise(true);
-    m_caseSensitiveButton->setCheckable(true);
-    m_caseSensitiveButton->setIcon(QIcon::fromTheme(QStringLiteral("format-text-superscript"), QIcon::fromTheme(QStringLiteral("format-text-bold"))));
-    m_caseSensitiveButton->setToolTip(i18nc("@info:tooltip", "Match case"));
-    connect(m_caseSensitiveButton, &QToolButton::toggled, this, &FilterBar::caseSensitiveChanged);
-    connect(m_caseSensitiveButton, &QToolButton::toggled, this, &FilterBar::updateInvalidPatternView);
+    // Create the options
+    m_optionsButton = new QToolButton(contentsContainer);
+    m_optionsButton->setAutoRaise(true);
+    m_optionsButton->setPopupMode(QToolButton::InstantPopup);
+    m_optionsButton->setIcon(QIcon::fromTheme(QStringLiteral("view-choose")));
+    m_optionsButton->setToolTip(i18nc("@info:tooltip", "How to filter"));
+    m_optionsButton->setAccessibleName(m_optionsButton->toolTip());
+    auto *menu = new QMenu(m_optionsButton);
+    m_optionsButton->setMenu(menu);
 
-    // Create filter mode combobox
-    m_filterModeComboBox = new QComboBox(contentsContainer);
-    m_filterModeComboBox->addItem(i18nc("@item:inlistbox", "Plain Text"), KFileItemModelFilter::FilterMode::PlainText);
-    m_filterModeComboBox->addItem(i18nc("@item:inlistbox", "Glob Pattern"), KFileItemModelFilter::FilterMode::Glob);
-    m_filterModeComboBox->addItem(i18nc("@item:inlistbox", "Regular Expression"), KFileItemModelFilter::FilterMode::Regex);
-    connect(m_filterModeComboBox, &QComboBox::currentIndexChanged, this, [this](int index) {
-        Q_EMIT filterModeChanged(m_filterModeComboBox->itemData(index).value<KFileItemModelFilter::FilterMode>());
+    m_modes = new QActionGroup(this);
+    const auto addMode = [this](const QString &text, KFileItemModelFilter::FilterMode mode) {
+        auto *action = new QAction(text, m_modes);
+        action->setCheckable(true);
+        action->setData(static_cast<int>(mode));
+    };
+    // in the order of the enumeration, the state file keeps the number
+    addMode(i18nc("@item:inmenu how to filter by name", "Plain text"), KFileItemModelFilter::FilterMode::PlainText);
+    addMode(i18nc("@item:inmenu how to filter by name", "Text with * and ?"), KFileItemModelFilter::FilterMode::Glob);
+    addMode(i18nc("@item:inmenu how to filter by name", "Regular expression"), KFileItemModelFilter::FilterMode::Regex);
+    menu->addActions({m_modes->actions().at(1), m_modes->actions().at(0), m_modes->actions().at(2)});
+    connect(m_modes, &QActionGroup::triggered, this, [this] {
+        Q_EMIT filterModeChanged(filterMode());
+        updateOptions();
     });
-    connect(m_filterModeComboBox, &QComboBox::currentIndexChanged, this, &FilterBar::updateInvalidPatternView);
+    menu->addSeparator();
+
+    m_caseSensitiveAction = menu->addAction(i18nc("@option:check in a menu", "Match upper and lower case"));
+    m_caseSensitiveAction->setCheckable(true);
+    connect(m_caseSensitiveAction, &QAction::toggled, this, [this](bool on) {
+        Q_EMIT caseSensitiveChanged(on);
+        updateOptions();
+    });
+    m_lockAction = menu->addAction(i18nc("@option:check in a menu", "Keep when changing folders"));
+    m_lockAction->setCheckable(true);
+    connect(m_lockAction, &QAction::toggled, this, &FilterBar::slotToggleLock);
 
     // Create close button
     QToolButton *closeButton = new QToolButton(contentsContainer);
@@ -80,36 +92,33 @@ FilterBar::FilterBar(QWidget *parent)
 
     // Apply layout
     QHBoxLayout *hLayout = new QHBoxLayout(contentsContainer);
-    hLayout->setContentsMargins(0, 0, 0, 0);
-    hLayout->addWidget(m_lockButton);
-    hLayout->addWidget(m_filterInput);
-    hLayout->addWidget(m_caseSensitiveButton);
-    hLayout->addWidget(m_filterModeComboBox);
+    hLayout->setContentsMargins(0, 4, 5, 0); // the card with the files is 5 px narrower than the view
+    hLayout->setSpacing(4);
+    hLayout->addWidget(m_filterInput, 1);
+    hLayout->addWidget(m_optionsButton);
     hLayout->addWidget(closeButton);
 
-    setTabOrder({m_lockButton, m_caseSensitiveButton, m_filterModeComboBox, closeButton, m_filterInput});
+    setTabOrder({m_filterInput, m_optionsButton, closeButton});
 
     KConfigGroup filterBarConfig(KSharedConfig::openStateConfig(), QStringLiteral("FilterBar"));
-    bool caseSensitiveEnabled = filterBarConfig.readEntry("caseSensitive", false);
-    int filterModeComboBoxIndex = filterBarConfig.readEntry("filterMode", m_filterModeComboBox->findData(KFileItemModelFilter::FilterMode::Glob));
-    m_caseSensitiveButton->setChecked(caseSensitiveEnabled);
-    m_filterModeComboBox->setCurrentIndex(filterModeComboBoxIndex);
+    const int mode = filterBarConfig.readEntry("filterMode", 1);
+    m_modes->actions().at(qBound(0, mode, 2))->setChecked(true); // first, the other options look at it
+    m_caseSensitiveAction->setChecked(filterBarConfig.readEntry("caseSensitive", false));
+    updateOptions();
 }
 
 FilterBar::~FilterBar()
 {
     KConfigGroup filterBarConfig(KSharedConfig::openStateConfig(), QStringLiteral("FilterBar"));
-    filterBarConfig.writeEntry("caseSensitive", this->m_caseSensitiveButton->isChecked());
-    filterBarConfig.writeEntry("filterMode", this->m_filterModeComboBox->currentIndex());
+    filterBarConfig.writeEntry("caseSensitive", isCaseSensitive());
+    filterBarConfig.writeEntry("filterMode", m_modes->actions().indexOf(m_modes->checkedAction()));
 }
 
 void FilterBar::closeFilterBar()
 {
     setVisible(false, WithAnimation);
     clear();
-    if (m_lockButton) {
-        m_lockButton->setChecked(false);
-    }
+    m_lockAction->setChecked(false);
 }
 
 void FilterBar::selectAll()
@@ -119,12 +128,12 @@ void FilterBar::selectAll()
 
 KFileItemModelFilter::FilterMode FilterBar::filterMode() const
 {
-    return m_filterModeComboBox->itemData(m_filterModeComboBox->currentIndex()).value<KFileItemModelFilter::FilterMode>();
+    return static_cast<KFileItemModelFilter::FilterMode>(m_modes->checkedAction()->data().toInt());
 }
 
 bool FilterBar::isCaseSensitive() const
 {
-    return m_caseSensitiveButton->isChecked();
+    return m_caseSensitiveAction->isChecked();
 }
 
 void FilterBar::clear()
@@ -134,19 +143,45 @@ void FilterBar::clear()
 
 void FilterBar::clearIfUnlocked()
 {
-    if (!m_lockButton || !(m_lockButton->isChecked())) {
+    if (!m_lockAction->isChecked()) {
         clear();
     }
 }
 
-void FilterBar::slotToggleLockButton(bool checked)
+void FilterBar::slotToggleLock(bool checked)
 {
-    if (checked) {
-        m_lockButton->setIcon(QIcon::fromTheme(QStringLiteral("object-locked")));
-    } else {
-        m_lockButton->setIcon(QIcon::fromTheme(QStringLiteral("object-unlocked")));
+    if (!checked) {
         clear();
     }
+    updateOptions();
+}
+
+void FilterBar::updateOptions()
+{
+    QStringList names;
+    if (filterMode() != KFileItemModelFilter::FilterMode::Glob) {
+        names << m_modes->checkedAction()->text();
+    }
+    if (isCaseSensitive()) {
+        names << i18nc("@label an option of the filter that is on", "Match case");
+    }
+    if (m_lockAction->isChecked()) {
+        names << i18nc("@label an option of the filter that is on", "Kept");
+    }
+    m_optionsButton->setText(names.join(QStringLiteral(" · ")));
+    m_optionsButton->setToolButtonStyle(names.isEmpty() ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    switch (filterMode()) {
+    case KFileItemModelFilter::FilterMode::PlainText:
+        m_filterInput->setPlaceholderText(i18nc("@info:placeholder", "Part of a name"));
+        break;
+    case KFileItemModelFilter::FilterMode::Glob:
+        m_filterInput->setPlaceholderText(i18nc("@info:placeholder", "Part of a name or *.jpg"));
+        break;
+    case KFileItemModelFilter::FilterMode::Regex:
+        m_filterInput->setPlaceholderText(i18nc("@info:placeholder", "Regular expression"));
+        break;
+    }
+    updateInvalidPatternView();
 }
 
 void FilterBar::updateInvalidPatternView()
@@ -158,8 +193,7 @@ void FilterBar::updateInvalidPatternView()
         QRegularExpression regExp = QRegularExpression();
         QString pattern = m_filterInput->text();
 
-        QRegularExpression::PatternOptions options =
-            m_caseSensitiveButton->isChecked() ? QRegularExpression::NoPatternOption : QRegularExpression::CaseInsensitiveOption;
+        QRegularExpression::PatternOptions options = isCaseSensitive() ? QRegularExpression::NoPatternOption : QRegularExpression::CaseInsensitiveOption;
         if (current_filter_mode == KFileItemModelFilter::FilterMode::Regex) {
             regExp.setPattern(pattern);
             regExp.setPatternOptions(options);
@@ -226,10 +260,7 @@ void FilterBar::keyPressEvent(QKeyEvent *event)
 
 int FilterBar::preferredHeight() const
 {
-    return std::max({m_filterInput->sizeHint().height(),
-                     m_lockButton->sizeHint().height(),
-                     m_caseSensitiveButton->sizeHint().height(),
-                     m_filterModeComboBox->sizeHint().height()});
+    return std::max(m_filterInput->sizeHint().height(), m_optionsButton->sizeHint().height()) + 4;
 }
 
 #include "moc_filterbar.cpp"

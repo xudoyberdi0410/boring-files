@@ -33,6 +33,7 @@ BottomBarContentsContainer::BottomBarContentsContainer(KActionCollection *action
 {
     // We will mostly interact with m_layout when changing the contents and not care about the other internal hierarchy.
     m_layout = new QHBoxLayout(this);
+    m_layout->setContentsMargins(m_layout->contentsMargins() + QMargins(0, 0, 4, 0)); // VBD: the card with the files is narrower than the view
 }
 
 void BottomBarContentsContainer::resetContents(BottomBar::Contents contents)

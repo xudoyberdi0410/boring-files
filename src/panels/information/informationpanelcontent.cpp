@@ -26,6 +26,7 @@
 #include <QGesture>
 #include <QLabel>
 #include <QPainter>
+#include <QPlainTextEdit>
 #include <QScrollArea>
 #include <QScroller>
 #include <QTextLayout>
@@ -35,6 +36,17 @@
 #include "dolphin_informationpanelsettings.h"
 #include "mediawidget.h"
 #include "pixmapviewer.h"
+
+namespace
+{
+/** VBD: secondary text, the smallest font of the system is too small for a whole panel */
+QFont metaDataFont()
+{
+    QFont font = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
+    font.setPixelSize(12);
+    return font;
+}
+}
 
 InformationPanelContent::InformationPanelContent(QWidget *parent)
     : QWidget(parent)
@@ -96,7 +108,8 @@ InformationPanelContent::InformationPanelContent(QWidget *parent)
     m_metaDataWidget = new Baloo::FileMetaDataWidget(parent);
     m_metaDataWidget->setDateFormat(static_cast<Baloo::DateFormats>(InformationPanelSettings::dateFormat()));
     connect(m_metaDataWidget, &Baloo::FileMetaDataWidget::urlActivated, this, &InformationPanelContent::urlActivated);
-    m_metaDataWidget->setFont(QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont));
+    connect(m_metaDataWidget, &Baloo::FileMetaDataWidget::metaDataRequestFinished, this, &InformationPanelContent::tidyMetaData);
+    m_metaDataWidget->setFont(metaDataFont());
     m_metaDataWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
 
     // Configuration
@@ -346,7 +359,7 @@ bool InformationPanelContent::eventFilter(QObject *obj, QEvent *event)
         break;
 
     case QEvent::FontChange:
-        m_metaDataWidget->setFont(QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont));
+        m_metaDataWidget->setFont(metaDataFont());
         break;
 
     default:
@@ -472,6 +485,24 @@ void InformationPanelContent::setNameLabelText(const QString &text)
     m_nameLabel->setText(processedText);
     m_nameLabel->setFixedHeight(m_nameLabel->document()->size().height());
     m_nameLabel->setAlignment(Qt::AlignHCenter);
+}
+
+void InformationPanelContent::tidyMetaData()
+{
+    // VBD: quiet names on the left, and a field for the comment that says what it is
+    const auto children = m_metaDataWidget->findChildren<QWidget *>(Qt::FindDirectChildrenOnly);
+    for (QWidget *child : children) {
+        if (auto *label = qobject_cast<QLabel *>(child); label && label->objectName().startsWith(QLatin1String("L_"))) {
+            label->setForegroundRole(QPalette::PlaceholderText);
+            label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+            m_metaDataWidget->layout()->setAlignment(label, Qt::AlignLeading | Qt::AlignTop);
+            if (label->text().endsWith(QLatin1Char(':'))) {
+                label->setText(label->text().chopped(1));
+            }
+        } else if (auto *field = child->findChild<QPlainTextEdit *>()) {
+            field->setPlaceholderText(i18nc("@info:placeholder for a comment to a file, there is room for one short word", "Add…"));
+        }
+    }
 }
 
 void InformationPanelContent::adjustWidgetSizes(int width)

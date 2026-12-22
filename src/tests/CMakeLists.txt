@@ -220,3 +220,5 @@ ecm_add_test(vbdjobstest.cpp TEST_NAME vbdjobstest LINK_LIBRARIES dolphinprivate
 ecm_add_test(vbdpropertiestest.cpp TEST_NAME vbdpropertiestest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdshortcutstest.cpp TEST_NAME vbdshortcutstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdicontest.cpp TEST_NAME vbdicontest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdopenwithtest.cpp TEST_NAME vbdopenwithtest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdfiltertest.cpp TEST_NAME vbdfiltertest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)

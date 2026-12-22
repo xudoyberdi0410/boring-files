@@ -57,7 +57,7 @@ QAbstractButton *SelectionMode::newButtonForAction(QAction *action, QWidget *par
     }
 
     auto *toolButton = new QToolButton(parent);
-    toolButton->setToolButtonStyle(Qt::ToolButtonStyle::ToolButtonTextBesideIcon);
+    toolButton->setToolButtonStyle(Qt::ToolButtonStyle::ToolButtonTextOnly); // VBD: as the push buttons next to it
     toolButton->setDefaultAction(action);
     toolButton->setPopupMode(QToolButton::ToolButtonPopupMode::InstantPopup);
     toolButton->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
