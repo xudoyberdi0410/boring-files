@@ -4,7 +4,7 @@ A file manager for Linux: [KDE's Dolphin](https://apps.kde.org/dolphin/) with a 
 
 ![The main window in the dark theme](docs/main-dark.png)
 
-> Boring Files is a fork made by one person with a lot of help from Claude, an AI model. KDE does not make or support it. Please report problems [here](https://github.com/xudoyberdi0410/boring-files/issues), not to KDE.
+> Boring Files is an unofficial fork of Dolphin. KDE does not make or support it. Please report problems [here](https://github.com/xudoyberdi0410/boring-files/issues), not to KDE.
 
 ## What is different
 
@@ -35,7 +35,7 @@ cd boring-files
 ./install.sh
 ```
 
-I have only tried it on Arch. On other distributions, install the build dependencies of Dolphin, KDE's `frameworkintegration` and Pillow for Python.
+It has only been tested on Arch. On other distributions, install the build dependencies of Dolphin, KDE's `frameworkintegration` and Pillow for Python.
 
 The script installs into `~/.local/opt/boring-files` and needs no root. Boring Files has its own settings and sits next to Dolphin, which stays as it is.
 
