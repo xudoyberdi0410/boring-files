@@ -82,3 +82,37 @@ path = "doc/*.docbook"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "KDE Contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# Boring Files: icons drawn for it, theme values and translations.
+[[annotations]]
+path = ["boring/app/**", "boring/theme/icons/files/**", "boring/theme/tokens.json", "boring/po/**", "boring/dolphin-version", "boring/README.md", "docs/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Khudoberdi"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# Line icons: Fluent UI System Icons, https://github.com/microsoft/fluentui-system-icons
+[[annotations]]
+path = "boring/theme/icons/lines/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2020 Microsoft Corporation"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "boring/theme/icons/lines/vbd-*.svg"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Khudoberdi"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# Color themes of the preview, from KSyntaxHighlighting.
+[[annotations]]
+path = "boring/theme/editor/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2016 Volker Krause <vkrause@kde.org>", "2016 Dominik Haumann <dhaumann@kde.org>"]
+SPDX-License-Identifier = "MIT"
+
+# The widget style, a changed copy of https://github.com/Bali10050/Darkly
+[[annotations]]
+path = "boring/style/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "Darkly contributors, see boring/style/AUTHORS"
+SPDX-License-Identifier = "GPL-2.0-or-later"
