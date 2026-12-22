@@ -1530,7 +1530,7 @@ void DolphinMainWindowTest::testAutoSaveSession()
     QVERIFY(m_mainWindow->isVisible());
 
     // Create config file
-    KConfigGui::setSessionConfig(QStringLiteral("dolphin"), QStringLiteral("dolphin"));
+    KConfigGui::setSessionConfig(QStringLiteral("boringfiles"), QStringLiteral("boringfiles"));
     KConfig *config = KConfigGui::sessionConfig();
     m_mainWindow->saveGlobalProperties(config);
     m_mainWindow->savePropertiesInternal(config, 1);

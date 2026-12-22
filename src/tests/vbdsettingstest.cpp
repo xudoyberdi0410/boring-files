@@ -142,7 +142,7 @@ private Q_SLOTS:
     void dependentRowsComeAndGo()
     {
         Row *folder = row(QStringLiteral("Startup folder"));
-        auto *segments = row(QStringLiteral("Open Dolphin with"))->findChild<QButtonGroup *>();
+        auto *segments = row(QStringLiteral("Open Boring Files with"))->findChild<QButtonGroup *>();
         segments->button(0)->click();
         QVERIFY(folder->off);
         segments->button(1)->click();

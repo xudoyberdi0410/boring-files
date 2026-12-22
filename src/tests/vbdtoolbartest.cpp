@@ -102,7 +102,7 @@ private Q_SLOTS:
 
     void init()
     {
-        QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/kxmlgui5/dolphin")).removeRecursively();
+        QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/kxmlgui5/boringfiles")).removeRecursively();
         open();
     }
 
