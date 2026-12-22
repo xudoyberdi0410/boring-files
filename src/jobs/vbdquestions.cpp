@@ -613,7 +613,11 @@ void ConflictDialog::answer(KIO::RenameDialog_Result one, KIO::RenameDialog_Resu
 }
 
 SkipDialog::SkipDialog(QWidget *host, KJob *job, KIO::SkipDialog_Options options, const QString &error)
-    : Question(host, job, i18nc("@title:window", "Something Went Wrong"), 480)
+    : Question(host,
+               job,
+               i18nc("@title:window", "Something Went Wrong"),
+               // five buttons in a row, with the long words of some languages
+               options & KIO::SkipDialog_MultipleItems && options & KIO::SkipDialog_Replace_Invalid_Chars ? 600 : 480)
 {
     const bool many = options & KIO::SkipDialog_MultipleItems, characters = options & KIO::SkipDialog_Replace_Invalid_Chars;
     const bool retry = !characters && !(options & KIO::SkipDialog_Hide_Retry);
