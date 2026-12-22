@@ -13,6 +13,7 @@
 #include "disabledactionnotifier.h"
 #include "dolphintabwidget.h"
 #include "selectionmode/bottombar.h"
+#include "settings/vbdshortcutsdialog.h"
 #include "settings/vbdtoolbardialog.h"
 #include <KActionMenu>
 #include <KConfigWatcher>
@@ -798,6 +799,7 @@ private:
     /** VBD: reads the buttons of the toolbar from the file again, the same as KEditToolBar does */
     void rebuildToolBar();
     QPointer<VbdToolBarDialog> m_toolBarDialog;
+    QPointer<VbdShortcutsDialog> m_shortcutsDialog;
     QHash<QString, VbdToolBarDialog::Look> m_looks; // before the changes of the user
     MiddleClickActionEventFilter *m_toolBarMiddleClick = nullptr;
     /** VBD: the menu of a right click on the toolbar */

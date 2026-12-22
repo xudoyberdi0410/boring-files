@@ -1,5 +1,7 @@
 #include "vbdproperties.h"
 
+#include "settings/vbdicondialog.h"
+
 #include "dolphinplacesmodelsingleton.h"
 
 #include "settings/vbdsettingsrows.h"
@@ -15,7 +17,6 @@
 #include <KIO/PreviewJob>
 #include <KIO/StatJob>
 #include <KIconButton>
-#include <KIconDialog>
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KMessageWidget>
@@ -390,21 +391,6 @@ protected:
         return result;
     }
 };
-
-/** The only place that opens a window with icons. */
-void chooseIcon(QWidget *parent, KIconLoader::Context context, const QString &current, const std::function<void(const QString &)> &done)
-{
-    auto *dialog = new KIconDialog(parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setup(KIconLoader::Desktop, context);
-    dialog->setSelectedIcon(current);
-    QObject::connect(dialog, &KIconDialog::newIconName, parent, [done](const QString &icon) {
-        if (!icon.isEmpty()) {
-            done(icon);
-        }
-    });
-    dialog->open();
-}
 
 /** Everything that is set in a window of KIO, to see whether it has been changed. */
 QStringList contents(const QWidget *window)
@@ -1017,13 +1003,10 @@ void VbdProperties::fillGeneral(QWidget *page)
         static_cast<Picture *>(m_icon)->allow();
         const bool folder = first.isDir();
         connect(m_icon, &QAbstractButton::clicked, this, [this, folder] {
-            const auto choose = [this, folder] {
-                chooseIcon(m_dialog,
-                           folder ? KIconLoader::Place : KIconLoader::Application,
-                           static_cast<KIconButton *>(m_sourceIcon)->icon(),
-                           [this](const QString &icon) {
-                               changeIcon(icon);
-                           });
+            const auto choose = [this] {
+                VbdIconDialog::choose(m_dialog, static_cast<KIconButton *>(m_sourceIcon)->icon(), [this](const QString &icon) {
+                    changeIcon(icon);
+                });
             };
             const QString file = m_items.first().isMostLocalUrl().url.toLocalFile() + QLatin1String("/.directory");
             if (!folder || !QFile::exists(file) || KDesktopFile(file).readIcon().isEmpty()) {

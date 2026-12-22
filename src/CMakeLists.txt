@@ -340,6 +340,9 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/panelsettingspage.cpp
     settings/interface/previewssettingspage.cpp
     settings/dolphinsettingsdialog.cpp
+    settings/vbdactionnames.cpp
+    settings/vbdicondialog.cpp
+    settings/vbdshortcutsdialog.cpp
     settings/vbdtoolbardialog.cpp
     jobs/vbdquestions.cpp
     jobs/vbdtransfers.cpp
@@ -414,6 +417,9 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/panelsettingspage.h
     settings/interface/previewssettingspage.h
     settings/dolphinsettingsdialog.h
+    settings/vbdactionnames.h
+    settings/vbdicondialog.h
+    settings/vbdshortcutsdialog.h
     settings/vbdtoolbardialog.h
     jobs/vbdquestions.h
     jobs/vbdtransfers.h
@@ -501,8 +507,10 @@ target_link_libraries(dolphinstatic
     dolphinprivate
     KF6::CoreAddons
     KF6::GuiAddons
+    KF6::GlobalAccel
     KF6::KCMUtils
     KF6::DBusAddons
+    Qt6::PrintSupport
     KF6::Notifications
     KF6::BookmarksWidgets
 )

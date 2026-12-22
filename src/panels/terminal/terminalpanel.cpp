@@ -6,6 +6,8 @@
 
 #include "terminalpanel.h"
 
+#include "settings/vbdshortcutsdialog.h"
+
 #include <KActionCollection>
 #include <KIO/DesktopExecParser>
 #include <KIO/StatJob>
@@ -192,6 +194,8 @@ void TerminalPanel::showEvent(QShowEvent *event)
                     factory->removeClient(m_konsolePart);
                 });
             }
+
+            VbdShortcutsDialog::completeSet(actionCollection());
 
             const QList<QAction *> additional = {m_switchTerminalUrlSyncAction};
 
