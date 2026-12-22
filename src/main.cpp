@@ -14,6 +14,10 @@
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
 #include "global.h"
+#if __has_include("settings/vbdicondialog.h")
+#include "settings/vbdicondialog.h"
+#endif
+#include "vbdnamedialog.h"
 #include "vbdopenwith.h"
 #if HAVE_KUSERFEEDBACK
 #include "userfeedback/dolphinfeedbackprovider.h"
@@ -256,6 +260,11 @@ int main(int argc, char **argv)
     }
 
     VbdOpenWithHandler::install(); // VBD: after any other job delegate factory of ours
+#if __has_include("settings/vbdicondialog.h")
+    VbdNameDialog::setIconChooser([](QWidget *parent, const QString &current, const std::function<void(const QString &)> &done) {
+        VbdIconDialog::choose(parent, current, done);
+    });
+#endif
 
     DolphinMainWindow *mainWindow = new DolphinMainWindow();
 

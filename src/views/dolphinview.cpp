@@ -24,6 +24,7 @@
 #include "kitemviews/private/kitemlistroleeditor.h"
 #include "selectionmode/singleclickselectionproxystyle.h"
 #include "settings/viewmodes/viewmodesettings.h"
+#include "vbdrename.h"
 #include "versioncontrol/versioncontrolobserver.h"
 #include "viewproperties.h"
 #include "views/tooltips/tooltipmanager.h"
@@ -43,7 +44,6 @@
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/Paste>
 #include <KIO/PasteJob>
-#include <KIO/RenameFileDialog>
 #if KIO_VERSION >= QT_VERSION_CHECK(6, 31, 0)
 #include <KIO/RenameFileWarningDialog>
 #endif
@@ -915,11 +915,18 @@ void DolphinView::renameSelectedItems()
         view->scrollToItem(index);
 
     } else {
-        KIO::RenameFileDialog *dialog = new KIO::RenameFileDialog(items, this);
-        connect(dialog, &KIO::RenameFileDialog::renamingFinished, this, [this, items](const QList<QUrl> &urls) {
+        auto *dialog = new VbdRename(items, this);
+        connect(dialog, &VbdRename::renamingFinished, this, [this, items](const QList<QUrl> &urls) {
             // The model may have already been updated, so it's possible that we don't find the old items.
             KFileItemModel *model = activeModel();
-            for (int i = 0; i < items.count(); ++i) {
+            // VBD: when an item has taken the old name of another one, the url does not tell which of them the model means
+            const QList<QUrl> itemUrls = items.urlList();
+            const QSet<QUrl> oldUrls(itemUrls.cbegin(), itemUrls.cend());
+            bool shifted = false;
+            for (int i = 0; i < items.count() && !shifted; ++i) {
+                shifted = urls[i] != itemUrls[i] && oldUrls.contains(urls[i]);
+            }
+            for (int i = 0; i < items.count() && !shifted; ++i) {
                 const int index = model->index(items[i]);
                 if (index >= 0) {
                     SmallHash data;
@@ -934,7 +941,7 @@ void DolphinView::renameSelectedItems()
             // The renamed items are re-sorted but stay selected, so scroll to keep the first in view.
             scrollToItemOnceResorted(urls.first());
         });
-        connect(dialog, &KIO::RenameFileDialog::error, this, [this](KJob *job) {
+        connect(dialog, &VbdRename::error, this, [this](KJob *job) {
             KMessageBox::error(this, job->errorString());
         });
 

@@ -42,6 +42,7 @@ public:
     bool autoScrolling() const;
 
     void rename(const KFileItem &item);
+    void createFolder(const KFileItem &parentFolder);
 
 Q_SIGNALS:
     void folderActivated(const QUrl &url);
