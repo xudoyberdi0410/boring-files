@@ -15,6 +15,7 @@
 #include "dolphin_generalsettings.h"
 #include "dolphin_placespanelsettings.h"
 #include "dolphinplacesmodelsingleton.h"
+#include "trash/dolphintrash.h"
 #include "views/draganddrophelper.h"
 
 #include <KFilePlacesModel>
@@ -195,6 +196,23 @@ void PlacesPanel::slotContextMenuAboutToShow(const QModelIndex &index, QMenu *me
         hideActions.last()->setIcon(QIcon::fromTheme(QStringLiteral("vbd-hide-section")));
     }
     const Solid::Device device = placesModel->deviceForIndex(index);
+
+    // VBD: KIO would ask with a window of its own
+    if (url.scheme() == QLatin1String("trash")) {
+        const auto actions = menu->actions();
+        for (QAction *action : actions) {
+            if (action->icon().name() == QLatin1String("edit-delete")) {
+                auto *emptyTrash = new QAction(action->icon(), action->text(), menu);
+                emptyTrash->setEnabled(action->isEnabled());
+                connect(emptyTrash, &QAction::triggered, this, [this] {
+                    Trash::empty(window());
+                });
+                menu->insertAction(action, emptyTrash);
+                action->setVisible(false);
+                break;
+            }
+        }
+    }
 
     m_configureTrashAction->setVisible(url.scheme() == QLatin1String("trash"));
     m_openInSplitView->setVisible(url.isValid());

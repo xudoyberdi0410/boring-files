@@ -341,6 +341,8 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/previewssettingspage.cpp
     settings/dolphinsettingsdialog.cpp
     settings/vbdtoolbardialog.cpp
+    jobs/vbdquestions.cpp
+    jobs/vbdtransfers.cpp
     settings/contextmenu/contextmenusettingspage.cpp
     settings/settingspagebase.cpp
     settings/servicemodel.cpp
@@ -412,6 +414,9 @@ target_sources(dolphinstatic PRIVATE
     settings/interface/previewssettingspage.h
     settings/dolphinsettingsdialog.h
     settings/vbdtoolbardialog.h
+    jobs/vbdquestions.h
+    jobs/vbdtransfers.h
+    jobs/vbdjobparts.h
     settings/contextmenu/contextmenusettingspage.h
     settings/settingspagebase.h
     settings/servicemodel.h
