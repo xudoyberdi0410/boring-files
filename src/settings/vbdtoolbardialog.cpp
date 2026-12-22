@@ -1,11 +1,11 @@
 #include "vbdtoolbardialog.h"
 
+#include "vbdactionnames.h"
+#include "vbdicondialog.h"
 #include "vbdsettingsrows.h"
 
 #include <KActionCollection>
 #include <KActionMenu>
-#include <KIconDialog>
-#include <KLazyLocalizedString>
 #include <KLocalizedString>
 #include <KToolBar>
 #include <KWindowConfig>
@@ -24,6 +24,7 @@
 #include <QToolTip>
 
 using namespace VbdSettings;
+using VbdActions::plain;
 
 namespace
 {
@@ -31,167 +32,10 @@ constexpr int BarWidth = 232;
 constexpr int NameRole = Qt::UserRole, ElementRole = Qt::UserRole + 1;
 const QString Separator = QStringLiteral("Separator"), Spacer = QStringLiteral("Spacer");
 
-struct Known {
-    const char *name;
-    KLazyLocalizedString title; // empty: the text of the action
-};
-
-struct KnownSection {
-    KLazyLocalizedString title;
-    QList<Known> actions;
-    bool rare = false;
-};
-
-/** The names say what a button does without the menu it comes from. */
-const QList<KnownSection> &knownSections()
-{
-    static const QList<KnownSection> sections{
-        {kli18nc("@title:group of toolbar buttons", "Getting around"),
-         {{"go_back", {}},
-          {"go_forward", {}},
-          {"go_up", {}},
-          {"go_home", {}},
-          {"url_navigators", kli18nc("@action toolbar button", "Address bar")},
-          {"toggle_search", kli18nc("@action toolbar button", "Search")},
-          {"view_redisplay", {}},
-          {"stop", kli18nc("@action toolbar button", "Stop loading")},
-          {"add_to_places", kli18nc("@action toolbar button", "Add to places")},
-          {"bookmarks", {}}}},
-        {kli18nc("@title:group of toolbar buttons", "View"),
-         {{"view_settings", kli18nc("@action toolbar button", "View menu")},
-          {"view_mode", kli18nc("@action toolbar button", "Choose view")},
-          {"icons", kli18nc("@action toolbar button", "Icons view")},
-          {"compact", kli18nc("@action toolbar button", "Compact view")},
-          {"details", kli18nc("@action toolbar button", "Details view")},
-          {"columns", kli18nc("@action toolbar button", "Columns view")},
-          {"view_zoom_in", kli18nc("@action toolbar button", "Larger icons")},
-          {"view_zoom_out", kli18nc("@action toolbar button", "Smaller icons")},
-          {"zoom", kli18nc("@action toolbar button", "Icon size")},
-          {"sort", kli18nc("@action toolbar button", "Sort by")},
-          {"group_by", kli18nc("@action toolbar button", "Group by")},
-          {"additional_info", kli18nc("@action toolbar button", "File info")},
-          {"show_preview", kli18nc("@action toolbar button", "Previews")},
-          {"show_hidden_files", kli18nc("@action toolbar button", "Hidden files")},
-          {"toggle_filter", kli18nc("@action toolbar button", "Filter")}}},
-        {kli18nc("@title:group of toolbar buttons", "Files"),
-         {{"new_menu", kli18nc("@action toolbar button", "Create new")},
-          {"create_dir", kli18nc("@action toolbar button", "New folder")},
-          {"create_file", kli18nc("@action toolbar button", "New file")},
-          {"edit_cut", {}},
-          {"edit_copy", {}},
-          {"edit_paste", {}},
-          {"renamefile", {}},
-          {"duplicate", kli18nc("@action toolbar button", "Duplicate")},
-          {"movetotrash", kli18nc("@action toolbar button", "Move to trash")},
-          {"deletefile", kli18nc("@action toolbar button", "Delete forever")},
-          {"edit_undo", {}},
-          {"edit_redo", {}},
-          {"toggle_selection_mode", kli18nc("@action toolbar button", "Select files")},
-          {"edit_select_all", kli18nc("@action toolbar button", "Select all")},
-          {"copy_location", kli18nc("@action toolbar button", "Copy path")},
-          {"properties", {}}}},
-        {kli18nc("@title:group of toolbar buttons", "Windows and tabs"),
-         {{"new_tab", kli18nc("@action toolbar button", "New tab")},
-          {"file_new", kli18nc("@action toolbar button", "New window")},
-          {"split_view", kli18nc("@action toolbar button", "Two panes")},
-          {"undo_close_tab", kli18nc("@action toolbar button", "Reopen closed tab")},
-          {"closed_tabs", kli18nc("@action toolbar button", "Closed tabs")},
-          {"file_close", kli18nc("@action toolbar button", "Close tab")}}},
-        {kli18nc("@title:group of toolbar buttons", "Panels"),
-         {{"show_places_panel", kli18nc("@action toolbar button", "Places panel")},
-          {"show_folders_panel", kli18nc("@action toolbar button", "Folders panel")},
-          {"show_information_panel", kli18nc("@action toolbar button", "Information panel")},
-          {"show_terminal_panel", kli18nc("@action toolbar button", "Terminal panel")},
-          {"panels", kli18nc("@action toolbar button", "All panels")}}},
-        {kli18nc("@title:group of toolbar buttons", "Dolphin"),
-         {{"hamburger_menu", kli18nc("@action toolbar button", "Main menu")},
-          {"options_configure", kli18nc("@action toolbar button", "Settings")},
-          {"open_terminal", kli18nc("@action toolbar button", "Open terminal")},
-          {"manage_disk_space", kli18nc("@action toolbar button", "Disk usage")}}},
-        {kli18nc("@title:group of toolbar buttons", "Between the buttons"),
-         {{"Separator", kli18nc("@item between toolbar buttons", "Line")}, {"Spacer", kli18nc("@item between toolbar buttons", "Flexible space")}}},
-
-        {kli18nc("@title:group of toolbar buttons", "More for files"),
-         {{"create_subdir", kli18nc("@action toolbar button", "New folder inside")},
-          {"invert_selection", kli18nc("@action toolbar button", "Invert selection")},
-          {"toggle_selection_mode_tool_bar", kli18nc("@action toolbar button", "Select, with a menu")},
-          {"open_in_new_tab", kli18nc("@action toolbar button", "Open in new tab")},
-          {"open_in_new_tabs", kli18nc("@action toolbar button", "Open all in new tabs")},
-          {"open_in_new_window", kli18nc("@action toolbar button", "Open in new window")},
-          {"open_in_split_view", kli18nc("@action toolbar button", "Open in second pane")},
-          {"open_terminal_here", kli18nc("@action toolbar button", "Terminal in this folder")},
-          {"show_target", kli18nc("@action toolbar button", "Show target of link")},
-          {"compare_files", kli18nc("@action toolbar button", "Compare files")},
-          {"basic_actions", kli18nc("@action toolbar button", "Actions for the view")},
-          {"delete_shortcut", kli18nc("@action toolbar button", "Delete by the trash key")}},
-         true},
-        {kli18nc("@title:group of toolbar buttons", "More for the view"),
-         {{"view_zoom_reset", kli18nc("@action toolbar button", "Usual icon size")},
-          {"folders_first", kli18nc("@action toolbar button", "Folders first")},
-          {"hidden_last", kli18nc("@action toolbar button", "Hidden files last")},
-          {"view_properties", kli18nc("@action toolbar button", "View of this folder")},
-          {"restore_view_settings_default", kli18nc("@action toolbar button", "Reset view")},
-          {"change_remote_encoding", kli18nc("@action toolbar button", "Text encoding")}},
-         true},
-        {kli18nc("@title:group of toolbar buttons", "More for tabs and panes"),
-         {{"activate_next_tab", kli18nc("@action toolbar button", "Next tab")},
-          {"activate_prev_tab", kli18nc("@action toolbar button", "Previous tab")},
-          {"activate_last_tab", kli18nc("@action toolbar button", "Last tab")},
-          {"split_view_menu", kli18nc("@action toolbar button", "Two panes, with a menu")},
-          {"focus_inactive_split_view", kli18nc("@action toolbar button", "Go to other pane")},
-          {"copy_to_inactive_split_view", kli18nc("@action toolbar button", "Copy to other pane")},
-          {"move_to_inactive_split_view", kli18nc("@action toolbar button", "Move to other pane")},
-          {"popout_split_view", kli18nc("@action toolbar button", "Pane to new window")},
-          {"move_to_tabs_split_view", kli18nc("@action toolbar button", "Panes to tabs")},
-          {"split_stash", {}}},
-         true},
-        {kli18nc("@title:group of toolbar buttons", "More for search and address"),
-         {{"edit_find", kli18nc("@action toolbar button", "Open search")},
-          {"show_filter_bar", kli18nc("@action toolbar button", "Open filter")},
-          {"open_preferred_search_tool", {}},
-          {"open_kcommand_bar", kli18nc("@action toolbar button", "Find a command")},
-          {"editable_location", kli18nc("@action toolbar button", "Address as text")},
-          {"replace_location", kli18nc("@action toolbar button", "Type an address")},
-          {"add_bookmark", kli18nc("@action toolbar button", "Add bookmark")},
-          {"add_bookmarks_list", kli18nc("@action toolbar button", "Bookmark all tabs")}},
-         true},
-        {kli18nc("@title:group of toolbar buttons", "More for panels"),
-         {{"lock_panels", {}},
-          {"focus_places_panel", kli18nc("@action toolbar button", "Go to places panel")},
-          {"focus_terminal_panel", kli18nc("@action toolbar button", "Go to terminal panel")},
-          {"switch_terminal_url_sync", kli18nc("@action toolbar button", "Terminal follows folder")}},
-         true},
-        {kli18nc("@title:group of toolbar buttons", "More of Dolphin"),
-         {{"options_show_menubar", kli18nc("@action toolbar button", "Menu bar")},
-          {"options_configure_toolbars", kli18nc("@action toolbar button", "Toolbar buttons")},
-          {"options_configure_keybinding", kli18nc("@action toolbar button", "Keyboard shortcuts")},
-          {"window_color_sheme", kli18nc("@action toolbar button", "Color scheme")},
-          {"switch_application_language", kli18nc("@action toolbar button", "Language")},
-          {"help_contents", kli18nc("@action toolbar button", "Handbook")},
-          {"help_whats_this", kli18nc("@action toolbar button", "What is this?")},
-          {"help_about_app", kli18nc("@action toolbar button", "About Dolphin")},
-          {"help_about_kde", {}},
-          {"help_report_bug", kli18nc("@action toolbar button", "Report a problem")},
-          {"help_donate", kli18nc("@action toolbar button", "Donate")},
-          {"file_quit", {}}},
-         true},
-    };
-    return sections;
-}
-
 /** The entry of an action in "ActionProperties", may be null. */
 QDomElement entryOf(QDomElement properties, const QString &action)
 {
     return KXMLGUIFactory::findActionByName(properties, action, false);
-}
-
-QString plain(const QString &text)
-{
-    QString result = KLocalizedString::removeAcceleratorMarker(text).trimmed();
-    while (result.endsWith(QChar(0x2026)) || result.endsWith(QLatin1Char('.'))) {
-        result.chop(1);
-    }
-    return result;
 }
 
 QIcon rowIcon(const QString &name, const QAction *action)
@@ -910,69 +754,15 @@ void VbdToolBarDialog::addSections()
 {
     auto *content = static_cast<QVBoxLayout *>(m_nothing->parentWidget()->layout());
     auto *rare = static_cast<QVBoxLayout *>(m_rare->layout());
-    QSet<QString> placed;
-    bool rareStarted = false;
-    const auto put = [&](const QString &title, const QStringList &names, bool isRare) {
-        if (isRare && !std::exchange(rareStarted, true)) {
-            m_rareSections = m_sections.size();
-        }
-        section(title, names, isRare ? rare : content);
-        placed.unite(QSet<QString>(names.cbegin(), names.cend()));
-    };
-    for (const KnownSection &known : knownSections()) {
+    const auto groups = VbdActions::groups(m_window->actionCollection());
+    for (const VbdActions::Group &group : groups) {
         QStringList names;
-        for (const Known &entry : known.actions) {
-            const QString name = QLatin1String(entry.name);
-            const QAction *own = action(name);
-            if (own || name == Separator || name == Spacer) {
-                names << name;
-                m_titles.insert(name, entry.title.isEmpty() ? QString() : entry.title.toString());
-            }
+        for (const VbdActions::Entry &entry : group.actions) {
+            names << entry.name;
+            m_titles.insert(entry.name, entry.title);
         }
-        put(known.title.toString(), names, known.rare);
+        section(group.title, names, group.rare ? rare : content);
     }
-
-    // The fields of the files. Three menus have the same names in them.
-    const struct {
-        const char *menu;
-        QString title;
-        KLazyLocalizedString text;
-    } fields[]{
-        {"sort", i18nc("@title:group of toolbar buttons", "Sorting"), kli18nc("@action toolbar button, %1 is a field of files", "Sort by: %1")},
-        {"group_by", i18nc("@title:group of toolbar buttons", "Grouping"), kli18nc("@action toolbar button, %1 is a field of files", "Group by: %1")},
-        {"additional_info", i18nc("@title:group of toolbar buttons", "File info"), kli18nc("@action toolbar button, %1 is a field of files", "Show: %1")}};
-    for (const auto &field : fields) {
-        QStringList names;
-        const std::function<void(const QMenu *)> collect = [&](const QMenu *menu) {
-            const auto actions = menu->actions();
-            for (const QAction *entry : actions) {
-                const QString name = entry->objectName();
-                if (!name.isEmpty() && action(name) == entry && !placed.contains(name) && !names.contains(name)) {
-                    names << name;
-                    m_titles.insert(name, KLocalizedString(field.text).subs(plain(entry->text())).toString());
-                }
-                if (entry->menu()) {
-                    collect(entry->menu());
-                }
-            }
-        };
-        const QAction *owner = action(QLatin1String(field.menu));
-        if (owner && owner->menu()) {
-            collect(owner->menu());
-            put(field.title, names, true);
-        }
-    }
-
-    QStringList tabs, other;
-    const auto actions = m_window->actionCollection()->actions();
-    for (const QAction *entry : actions) {
-        const QString name = entry->objectName();
-        if (!placed.contains(name) && !name.isEmpty()) {
-            (name.startsWith(QLatin1String("activate_tab_")) ? tabs : other) << name;
-        }
-    }
-    put(i18nc("@title:group of toolbar buttons", "Tabs by number"), tabs, true);
-    put(i18nc("@title:group of toolbar buttons", "Other"), other, true);
 }
 
 void VbdToolBarDialog::section(const QString &title, const QStringList &names, QVBoxLayout *layout)
@@ -1028,16 +818,7 @@ void VbdToolBarDialog::search(const QString &text)
         int count = 0;
         for (QAbstractButton *button : section.buttons) {
             const QString all = button->text() + QLatin1Char('\n') + static_cast<AddButton *>(button)->words;
-            const bool fits = std::all_of(words.cbegin(), words.cend(), [&all](const QString &word) {
-                // only the beginnings of words: "tab" is not "editable"
-                qsizetype at = -1;
-                while ((at = all.indexOf(word, at + 1, Qt::CaseInsensitive)) >= 0) {
-                    if (at == 0 || !all.at(at - 1).isLetterOrNumber()) {
-                        return true;
-                    }
-                }
-                return false;
-            });
+            const bool fits = VbdActions::fits(all, words);
             section.grid->removeWidget(button);
             button->setVisible(fits);
             if (fits) {
@@ -1308,17 +1089,20 @@ void VbdToolBarDialog::rename(QListWidgetItem *item)
 
 void VbdToolBarDialog::chooseIcon(const QString &name)
 {
-    auto *dialog = new KIconDialog(this);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(i18nc("@title:window", "Icon of “%1”", title(name)));
-    dialog->setup(KIconLoader::Toolbar, KIconLoader::Action);
-    connect(dialog, &KIconDialog::newIconName, this, [this, name](const QString &icon) {
-        if (!icon.isEmpty()) {
-            setProperty(name, QStringLiteral("icon"), icon);
-            load();
-        }
-    });
-    dialog->open();
+    const auto set = [this, name](const QString &icon) {
+        setProperty(name, QStringLiteral("icon"), icon);
+        load();
+    };
+    QDomDocument document = read();
+    const bool changed = entryOf(KXMLGUIFactory::actionPropertiesElement(document), name).hasAttribute(QStringLiteral("icon"));
+    const QAction *own = action(name);
+    VbdIconDialog::choose(this,
+                          own ? own->icon().name() : QString(),
+                          set,
+                          changed ? std::function<void()>([set] {
+                              set({});
+                          })
+                                  : nullptr);
 }
 
 void VbdToolBarDialog::showMenu(int row, const QPoint &globalPos)

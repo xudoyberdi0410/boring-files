@@ -212,3 +212,5 @@ ecm_add_test(vbdaddresstest.cpp TEST_NAME vbdaddresstest LINK_LIBRARIES dolphinp
 ecm_add_test(vbdsettingstest.cpp TEST_NAME vbdsettingstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdmenustest.cpp TEST_NAME vbdmenustest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
 ecm_add_test(vbdtoolbartest.cpp TEST_NAME vbdtoolbartest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdshortcutstest.cpp TEST_NAME vbdshortcutstest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)
+ecm_add_test(vbdicontest.cpp TEST_NAME vbdicontest LINK_LIBRARIES dolphinprivate dolphinstatic Qt6::Test)

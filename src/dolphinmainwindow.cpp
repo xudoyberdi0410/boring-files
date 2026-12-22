@@ -63,7 +63,6 @@
 #include <KRuntimePlatform>
 #include <KService>
 #include <KShell>
-#include <KShortcutsDialog>
 #include <KStandardAction>
 #include <KSycoca>
 #include <KTerminalLauncherJob>
@@ -1837,15 +1836,17 @@ void DolphinMainWindow::slotKeyBindings()
     m_serviceMenuShortcutManager->cleanupStaleShortcuts(this);
 #endif
 
-    KShortcutsDialog dialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
-    dialog.addCollection(actionCollection());
-    if (m_terminalPanel) {
-        KActionCollection *konsolePartActionCollection = m_terminalPanel->actionCollection();
-        if (konsolePartActionCollection) {
-            dialog.addCollection(konsolePartActionCollection, QStringLiteral("KonsolePart"));
-        }
+    if (m_toolBarDialog) {
+        m_toolBarDialog->close(); // both write one file, "Undo" there would take the shortcuts back
     }
-    dialog.configure();
+    if (!m_shortcutsDialog) {
+        m_shortcutsDialog = new VbdShortcutsDialog(this);
+        m_shortcutsDialog->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    m_shortcutsDialog->setTerminal(m_terminalPanel ? m_terminalPanel->actionCollection() : nullptr);
+    m_shortcutsDialog->show();
+    m_shortcutsDialog->raise();
+    m_shortcutsDialog->activateWindow();
 }
 
 void DolphinMainWindow::setViewsToHomeIfMountPathOpen(const QString &mountPath)
@@ -3356,6 +3357,9 @@ void DolphinMainWindow::showToolBarMenu(const QPoint &globalPos)
 
 void DolphinMainWindow::configureToolbars()
 {
+    if (m_shortcutsDialog) {
+        m_shortcutsDialog->close();
+    }
     if (!m_toolBarDialog) {
         m_toolBarDialog = new VbdToolBarDialog(this, m_looks);
         m_toolBarDialog->setAttribute(Qt::WA_DeleteOnClose);

@@ -60,6 +60,7 @@ find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS
     Widgets
     Gui
     DBus
+    PrintSupport
 )
 
 if (Qt6Gui_VERSION VERSION_GREATER_EQUAL "6.10.0")
@@ -91,6 +92,7 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
     Codecs
     GuiAddons
     ColorScheme
+    GlobalAccel
 )
 
 find_package(KF6UserFeedback ${KF6_MIN_VERSION})
