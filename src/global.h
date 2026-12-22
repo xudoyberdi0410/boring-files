@@ -23,6 +23,11 @@ QList<QUrl> validateUris(const QStringList &uriList);
  */
 QUrl homeUrl();
 
+/**
+ * Returns what to run to get another window of this very Dolphin
+ */
+QString program();
+
 enum class OpenNewWindowFlag {
     None = 0,
     Select = 1 << 1

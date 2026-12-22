@@ -9,6 +9,7 @@
 #include "dolphin_generalsettings.h"
 #include "dolphintabbar.h"
 #include "dolphinviewcontainer.h"
+#include "global.h"
 #include "views/draganddrophelper.h"
 
 #include <KAcceleratorManager>
@@ -501,7 +502,7 @@ void DolphinTabWidget::detachTab(int index)
     }
     args << QStringLiteral("--new-window");
 
-    KIO::CommandLauncherJob *job = new KIO::CommandLauncherJob("dolphin", args, this);
+    KIO::CommandLauncherJob *job = new KIO::CommandLauncherJob(Dolphin::program(), args, this);
     job->setDesktopName(QStringLiteral("org.kde.dolphin"));
     job->start();
 

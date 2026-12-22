@@ -520,12 +520,19 @@ add_executable(dolphin)
 target_sources(dolphin PRIVATE
     dbusinterface.cpp
     dbusinterface.h
+    vbdprefix.cpp
+    vbdprefix.h
     main.cpp
 )
 
 if(FLATPAK)
     target_compile_definitions(dolphin PRIVATE FLATPAK)
 endif()
+
+# vbdprefix.cpp has its own getenv(), the libraries have to see it
+target_compile_definitions(dolphin PRIVATE VBD_PLUGIN_DIR="${KDE_INSTALL_QTPLUGINDIR}")
+target_link_options(dolphin PRIVATE "LINKER:--export-dynamic-symbol=getenv")
+target_link_libraries(dolphin PRIVATE ${CMAKE_DL_LIBS})
 
 # Install the icons on macOS and Windows
 ecm_add_app_icon(dolphin

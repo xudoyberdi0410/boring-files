@@ -15,6 +15,7 @@
 #include <KDialogJobUiDelegate>
 #include <KIO/ApplicationLauncherJob>
 #include <KService>
+#include <KShell>
 #include <KWindowSystem>
 
 #include <QApplication>
@@ -39,9 +40,16 @@ QUrl Dolphin::homeUrl()
     return QUrl::fromUserInput(GeneralSettings::homeUrl(), QString(), QUrl::AssumeLocalFile);
 }
 
+QString Dolphin::program()
+{
+    // Not found through PATH: that one may be another Dolphin, with another look
+    const QString path = QCoreApplication::applicationFilePath();
+    return path.endsWith(QLatin1String("/dolphin")) ? path : QStringLiteral("dolphin");
+}
+
 void Dolphin::openNewWindow(const QList<QUrl> &urls, QWidget *window, const OpenNewWindowFlags &flags)
 {
-    QString command = QStringLiteral("dolphin");
+    QString command = KShell::quoteArg(program());
     if (window || !dolphinGuiInstances().isEmpty()) {
         command.append(QLatin1String(" --new-window"));
     }
