@@ -960,7 +960,7 @@ void DolphinViewContainer::slotDirectoryLoadingCompleted()
 void DolphinViewContainer::slotDirectoryLoadingCanceled()
 {
     m_statusBar->showProgress(QString(), 100);
-    updateStatusBar(); // VBD: or it goes on telling about the previous folder
+    updateStatusBar(); // VBD: there may be nothing to tell about, see DolphinView::requestStatusBarText()
 }
 
 void DolphinViewContainer::slotUrlIsFileError(const QUrl &url)

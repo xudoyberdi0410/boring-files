@@ -768,6 +768,9 @@ void DolphinView::requestStatusBarText()
     } else { // has no selection
         const KFileItem root = rootItem();
         if (!root.url().isValid()) {
+            if (m_loadingState == LoadingState::Canceled) { // VBD: or the text goes on telling about the previous folder
+                Q_EMIT statusBarTextChanged(QString());
+            }
             return;
         }
 

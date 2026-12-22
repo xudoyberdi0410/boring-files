@@ -122,6 +122,9 @@ private Q_SLOTS:
         QVERIFY(label->fullText().startsWith(QLatin1Char('s')));
         QTest::keyClick(list, Qt::Key_Z);
         QCOMPARE(label->fullText(), QStringLiteral("No name starts with “sz”"));
+
+        window.activeViewContainer()->setUrl(QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("nope"))));
+        QTRY_COMPARE(label->fullText(), QString()); // and not the text of the previous folder
     }
 };
 
