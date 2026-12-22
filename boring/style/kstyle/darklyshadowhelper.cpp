@@ -19,6 +19,7 @@
  *************************************************************************/
 
 #include "darklyshadowhelper.h"
+#include "vbdcontrols.h"
 
 #include "darkly.h"
 #include "darklyboxshadowrenderer.h"
@@ -244,7 +245,7 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
     const QSize boxSize =
         BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
 
-    const qreal frameRadius = _helper.frameRadius();
+    const qreal frameRadius = Vbd::popoverRadius(); // VBD: menus, tooltips and lists of combo boxes
 
     BoxShadowRenderer shadowRenderer;
     shadowRenderer.setBorderRadius(frameRadius);

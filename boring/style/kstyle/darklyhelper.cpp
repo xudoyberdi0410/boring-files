@@ -18,6 +18,7 @@
  *************************************************************************/
 
 #include "darklyhelper.h"
+#include "vbdcontrols.h"
 
 #include "darkly.h"
 #include "darklypropertynames.h"
@@ -284,37 +285,15 @@ QColor Helper::buttonBackgroundColor(const QPalette &palette, bool mouseOver, bo
 //____________________________________________________________________
 QColor Helper::toolButtonColor(const QPalette &palette, bool mouseOver, bool hasFocus, bool sunken, qreal opacity, AnimationMode mode) const
 {
-    QColor outline;
-    const QColor hoverColor = alphaColor(palette.color(QPalette::WindowText), 0.1);
-    const QColor focusColor(this->focusColor(palette));
-    const QColor sunkenColor = alphaColor(palette.color(QPalette::WindowText), 0.2);
-
-    // hover takes precedence over focus
-    if (mode == AnimationHover) {
-        if (hasFocus)
-            outline = KColorUtils::mix(focusColor, hoverColor, opacity);
-        else if (sunken)
-            outline = sunkenColor;
-        else
-            outline = alphaColor(hoverColor, opacity);
-
-    } else if (mouseOver) {
-        outline = hoverColor;
-
-    } else if (mode == AnimationFocus) {
-        if (sunken)
-            outline = KColorUtils::mix(sunkenColor, focusColor, opacity);
-        else
-            outline = alphaColor(focusColor, opacity);
-
-    } else if (hasFocus) {
-        outline = focusColor;
-
-    } else if (sunken) {
-        outline = sunkenColor;
-    }
-
-    return outline;
+    // VBD: hover and press are neutral, a keyboard focus is a tinted plate
+    const QColor text(palette.color(QPalette::WindowText));
+    if (sunken)
+        return alphaColor(text, mouseOver ? 0.18 : 0.14);
+    if (mode == AnimationHover)
+        return alphaColor(text, 0.1 * opacity);
+    if (mouseOver)
+        return alphaColor(text, 0.1);
+    return hasFocus ? alphaColor(focusColor(palette), 0.3) : QColor();
 }
 
 //____________________________________________________________________
@@ -352,29 +331,12 @@ QColor Helper::sliderOutlineColor(const QPalette &palette, bool mouseOver, bool 
 //____________________________________________________________________
 QColor Helper::scrollBarHandleColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
 {
-    QColor color(alphaColor(palette.color(QPalette::WindowText), 0.5));
-
-    // hover takes precedence over focus
-    if (mode == AnimationHover) {
-        const QColor hover(hoverColor(palette));
-        const QColor focus(focusColor(palette));
-        if (hasFocus)
-            color = KColorUtils::mix(focus, hover, opacity);
-        else
-            color = KColorUtils::mix(color, hover, opacity);
-
-    } else if (mouseOver) {
-        color = hoverColor(palette);
-
-    } else if (mode == AnimationFocus) {
-        const QColor focus(focusColor(palette));
-        color = KColorUtils::mix(color, focus, opacity);
-
-    } else if (hasFocus) {
-        color = focusColor(palette);
-    }
-
-    return color;
+    // VBD: neutral handle, no accent color on hover or focus
+    Q_UNUSED(hasFocus)
+    const QColor text(palette.color(QPalette::WindowText));
+    if (mode == AnimationHover)
+        return alphaColor(text, 0.25 + 0.2 * opacity);
+    return alphaColor(text, mouseOver ? 0.45 : 0.25);
 }
 
 //______________________________________________________________________________
@@ -463,7 +425,7 @@ void Helper::renderFrame(QPainter *painter, const QRect &rect, const QColor &col
     // QRectF frameRect( rect.adjusted( 1, 1, -1, -1 ) );
     QRectF frameRect(rect.adjusted(Metrics::Frame_FrameWidth, Metrics::Frame_FrameWidth, StyleConfigData::fancyMargins() ? -6 : -Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth));
     // QRectF frameRect(rect);
-    qreal radius(frameRadius(PenWidth::NoPen, -1));
+    qreal radius(Vbd::cardRadius());
     painter->setPen(Qt::NoPen);
 
     if (enabled) {
@@ -540,7 +502,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRect &rect, const QColor 
     if (roundCorners) {
         painter->setRenderHint(QPainter::Antialiasing);
         QRectF frameRect(rect);
-        qreal radius(frameRadius(PenWidth::NoPen));
+        qreal radius(Vbd::popoverRadius());
 
         painter->setPen(Qt::NoPen);
 
@@ -552,7 +514,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRect &rect, const QColor 
             painter->setPen(outline);
             painter->setBrush(Qt::NoBrush);
             frameRect = strokedRect(frameRect);
-            radius += 0.5; // enhance pixel aligment
+            radius -= 0.5; // VBD: the outer edge of the line follows the fill
             painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
 
             painter->drawRoundedRect(frameRect, radius, radius);
@@ -905,7 +867,7 @@ void Helper::renderToolButtonFrame(QPainter *painter, const QRect &rect, const Q
         painter->drawRoundedRect(baseRect, radius, radius);
 
     } else {
-        const qreal radius(frameRadius(PenWidth::Frame));
+        const qreal radius(frameRadius(PenWidth::NoPen));
 
         painter->setPen(Qt::NoPen);
         painter->setBrush(color);
@@ -959,7 +921,7 @@ void Helper::renderTabWidgetFrame(QPainter *painter, const QRect &rect, const QC
 
     // QRectF frameRect( rect.adjusted( 1, 1, -1, -1 ) );
     QRectF frameRect(rect.adjusted(Metrics::Frame_FrameWidth, Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth));
-    qreal radius(frameRadius(PenWidth::NoPen, -1));
+    qreal radius(Vbd::cardRadius());
 
     // shadow
     renderBoxShadow(painter, frameRect, 0, 1, 5, radius);
@@ -1226,7 +1188,7 @@ void Helper::renderGroupBox(QPainter *painter, const QRect &rect, const QColor &
     painter->setPen(Qt::NoPen);
 
     QRectF frameRect(rect.adjusted(Metrics::Frame_FrameWidth, Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth));
-    qreal radius(frameRadius(PenWidth::NoPen, -1));
+    qreal radius(Vbd::cardRadius());
 
     // draw shadow
     /*if( mouseOver ) {
@@ -1265,188 +1227,9 @@ void Helper::renderCheckBox(QPainter *painter,
                             CheckBoxState state,
                             qreal animation) const
 {
-    // setup painter
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(Qt::NoPen);
-
-    // copy rect and radius
-    QRectF frameRect(rect);
-    frameRect.adjust(Metrics::Frame_FrameWidth - 1, Metrics::Frame_FrameWidth - 1, -Metrics::Frame_FrameWidth + 1, -Metrics::Frame_FrameWidth + 1);
-    qreal radius(qRound(frameRadius(PenWidth::NoPen) / 2));
-
-    // setup colors
-    const bool darkTheme(isDarkTheme(palette));
-    const QColor color(palette.color(QPalette::HighlightedText));
-    QColor background(state == CheckOn ? palette.color(QPalette::Highlight) : palette.color(QPalette::Button));
-    if (isInMenu)
-        background = background.lighter(115);
-
-    // float and sunken effect
-    if (StyleConfigData::sunkenEffect())
-    {
-    if (sunken) {
-        frameRect.translate(1, 1);
-        background = background.darker(115);
-    } else if (state == CheckOn || (state == CheckOff && mouseOver))
-        frameRect.translate(-1, -1);
-    }
-
-    if (state == CheckOff) {
-        // shadow
-        renderBoxShadow(painter, frameRect, 0, 1, 2, radius);
-        if (!(mouseOver && !sunken))
-            renderOutline(painter, frameRect, radius, 4);
-        painter->setBrush(mouseOver ? background.lighter(110) : background);
-        painter->drawRoundedRect(frameRect, radius, radius);
-
-    } else if (state == CheckOn) { // mark
-
-        renderBoxShadow(painter, frameRect, 0, 1, 4, radius);
-        if (!darkTheme)
-            renderOutline(painter, frameRect, radius, 4);
-        painter->setBrush(mouseOver ? background.lighter(110) : background);
-        painter->drawRoundedRect(frameRect, radius, radius);
-
-        // draw check mark
-        const int x = frameRect.x();
-        const int y = frameRect.y();
-
-        QPen pen = QPen();
-        pen.setWidth(2);
-        pen.setCapStyle(Qt::RoundCap);
-        pen.setJoinStyle(Qt::RoundJoin);
-        pen.setColor(QColor(0, 0, 0, 100));
-
-        painter->setPen(pen);
-        painter->setBrush(Qt::NoBrush);
-
-        if (StyleConfigData::useNewCheckBox())
-        {
-        QPainterPath checkShadow;
-        checkShadow.moveTo(5 + x, 9.5 + y);
-        checkShadow.lineTo(7 + x, 12 + y);
-        checkShadow.lineTo(12 + x, 6 + y);
-        painter->drawPath(checkShadow);
-
-        QPainterPath check;
-        pen.setColor(color);
-        painter->setPen(pen);
-        check.moveTo(5 + x, 8.5 + y);
-        check.lineTo(7 + x, 11 + y);
-        check.lineTo(12 + x, 5 + y);
-        painter->drawPath(check);
-        }
-        else
-        {
-        QPainterPath checkShadow;
-        checkShadow.moveTo(5 + x, 8 + y);
-        checkShadow.lineTo(6 + x, 12 + y);
-        checkShadow.lineTo(12 + x, 6 + y);
-        painter->drawPath(checkShadow);
-
-        QPainterPath check;
-        pen.setColor(color);
-        painter->setPen(pen);
-        check.moveTo(5 + x, 7 + y);
-        check.lineTo(6 + x, 11 + y);
-        check.lineTo(12 + x, 5 + y);
-        painter->drawPath(check);
-        }
-
-    } else if (state == CheckPartial) {
-        renderBoxShadow(painter, frameRect, 0, 1, 4, radius);
-        if (!darkTheme)
-            renderOutline(painter, frameRect, radius, 4);
-        painter->setBrush(mouseOver ? background.lighter(110) : background);
-        painter->drawRoundedRect(frameRect, radius, radius);
-
-        const int x = frameRect.x();
-        const int y = frameRect.y();
-
-        painter->setBrush(color);
-        painter->drawEllipse(3 + x, 7 + y, 2, 2);
-        painter->drawEllipse(7 + x, 7 + y, 2, 2);
-        painter->drawEllipse(11 + x, 7 + y, 2, 2);
-
-    } else if (state == CheckAnimated) {
-        if (animation == 0) {
-            // small shadow
-            if (StyleConfigData::sunkenEffect()){
-                renderBoxShadow(painter, frameRect, 0, 1, 2, radius);
-                if (!(mouseOver && !sunken))
-                    renderOutline(painter, frameRect, radius, 4);
-            }
-            painter->setBrush(mouseOver ? background.lighter(115) : background);
-            painter->drawRoundedRect(frameRect, radius, radius);
-
-        } else if ((animation > 0 && animation < 1) || animation == -1) {
-            if (animation == -1)
-                animation = 1.0;
-            if (StyleConfigData::sunkenEffect()){
-            frameRect.translate(-1, -1);}
-            if (darkTheme)
-                renderBoxShadow(painter, frameRect, 0, 1, 4, radius);
-            else {
-                renderBoxShadow(painter, frameRect, 0, 1, 2, radius);
-            }
-            painter->setBrush(mouseOver ? background.lighter(110) : background);
-            // painter->setBrush(background);
-            painter->drawRoundedRect(frameRect, radius, radius);
-
-            background = mouseOver ? palette.color(QPalette::Highlight).lighter(110) : palette.color(QPalette::Highlight);
-            painter->setBrush(alphaColor(background, animation));
-            painter->drawRoundedRect(frameRect, radius, radius);
-
-            // draw check mark
-            const int x = frameRect.x();
-            const int y = frameRect.y();
-
-            QPen pen = QPen();
-            pen.setWidth(2);
-            pen.setCapStyle(Qt::RoundCap);
-            pen.setColor(QColor(0, 0, 0, 100 * animation));
-
-            painter->setPen(pen);
-            painter->setBrush(Qt::NoBrush);
-
-            if (StyleConfigData::useNewCheckBox())
-            {
-            QPainterPath checkShadow;
-            checkShadow.moveTo(5 + x, 9.5 + y);
-            checkShadow.lineTo(5 + 2 * animation + x, 9.5 + 2.5 * animation + y);
-            checkShadow.lineTo(7 + 5 * animation + x, 12 - 4 * animation * 1.5 + y);
-            painter->drawPath(checkShadow);
-
-            QPainterPath check;
-            pen.setColor(alphaColor(color, 1.0 * animation));
-            painter->setPen(pen);
-            check.moveTo(5 + x, 8.5 + y);
-            check.lineTo(5 + 2 * animation + x, 8.5 + 2.5 * animation + y);
-            check.lineTo(7 + 5 * animation + x, 11 - 4 * animation * 1.5 + y);
-            painter->drawPath(check);
-            }
-            else
-            {
-            QPainterPath checkShadow;
-            checkShadow.moveTo(animation * 5 + x, 8 + y);
-            checkShadow.lineTo(animation * 6 + x, 12 + y);
-            checkShadow.lineTo(animation * 12 + x, 6 + y);
-            painter->drawPath(checkShadow);
-
-            QPainterPath check;
-            pen.setColor(alphaColor(color, 1.0 * animation));
-            painter->setPen(pen);
-            check.moveTo(animation * 5 + x, 7 + y);
-            check.lineTo(animation * 6 + x, 11 + y);
-            check.lineTo(animation * 12 + x, 5 + y);
-            painter->drawPath(check);
-            }
-
-        }
-    }
-
-    if (darkTheme)
-        topHighlight(painter, frameRect, radius);
+    // VBD: see vbdcontrols.h
+    Q_UNUSED(sunken)
+    Vbd::checkBox(painter, rect, palette, mouseOver, state == CheckOff ? 0 : state == CheckAnimated && animation >= 0 ? qMin(animation, 1.0) : 1, state == CheckPartial, isInMenu);
 }
 
 //______________________________________________________________________________
@@ -1459,119 +1242,9 @@ void Helper::renderRadioButton(QPainter *painter,
                                const bool isInMenu,
                                qreal animation) const
 {
-    // setup painter
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(Qt::NoPen);
-
-    // setup colors
-    const bool darkTheme(isDarkTheme(palette));
-    const QColor color(palette.color(QPalette::HighlightedText));
-    QColor background(state == RadioOn ? palette.color(QPalette::Highlight) : palette.color(QPalette::Button));
-    if (isInMenu)
-        background = background.lighter(115);
-
-    // copy rect
-    QRectF frameRect(rect);
-    frameRect.adjust(Metrics::Frame_FrameWidth - 1, Metrics::Frame_FrameWidth - 1, -Metrics::Frame_FrameWidth + 1, -Metrics::Frame_FrameWidth + 1);
-
-    // float and sunken effect
-    if (StyleConfigData::sunkenEffect())
-    {
-    if (sunken)
-        frameRect.translate(1, 1);
-    else if (state == RadioOn || (state == RadioOff && mouseOver))
-        frameRect.translate(-1, -1);
-    }
-
-    // mark
-    if (state == RadioOn) {
-        // strong shadows don't look good with light themes
-        if (darkTheme)
-            renderEllipseShadow(painter, frameRect, mouseOver ? background.darker(110) : background.darker(200), 4, 8, 5, 0, 1, true, 15);
-        else
-            renderEllipseShadow(painter, frameRect, mouseOver ? background.darker(110) : background.darker(200), 4, 4, 6, 0, 1, true, 8);
-
-        painter->setBrush(mouseOver ? background.lighter(110) : background);
-        painter->drawEllipse(frameRect);
-
-        // inner ellipse
-        const QRectF markerRect(frameRect.adjusted(4, 4, -4, -4));
-
-        renderOutline(painter, markerRect, markerRect.width() / 2, 35);
-
-        painter->setBrush(color);
-        painter->drawEllipse(markerRect);
-
-    } else if (state == RadioOff) {
-        if (mouseOver)
-            renderEllipseShadow(painter, frameRect, QColor(0, 0, 0), 5, 1, 4, 0, 1, true, 15);
-        else
-            renderEllipseShadow(painter, frameRect, QColor(0, 0, 0), 2, 12, 3, 0, 1, true, 15);
-        painter->setBrush(mouseOver ? background.lighter(115) : background);
-        painter->drawEllipse(frameRect);
-
-    } else if (state == RadioAnimated) {
-        if (animation > 0 /*&& animation < 1*/) {
-            // make it more elastic
-            if (animation > 1)
-                animation *= 1.1;
-
-            if (StyleConfigData::sunkenEffect()){
-            frameRect.translate(-1 * animation, -1 * animation);
-            }
-            // radioOff shadow fade
-            if (mouseOver)
-                renderEllipseShadow(painter,
-                                    frameRect.adjusted(1, 1, 1, 1),
-                                    alphaColor(QColor(0, 0, 0), 1 - animation),
-                                    5,
-                                    1,
-                                    4,
-                                    0,
-                                    1,
-                                    true,
-                                    15 * (1 - animation));
-            else
-                renderEllipseShadow(painter,
-                                    frameRect.adjusted(1, 1, 1, 1),
-                                    alphaColor(QColor(0, 0, 0), 1 - animation),
-                                    2,
-                                    12,
-                                    3,
-                                    0,
-                                    1,
-                                    true,
-                                    15 * (1 - animation));
-
-            // strong shadows don't look good with light themes
-            QColor shadowColor(mouseOver ? alphaColor(background.darker(110), qMin(animation, 1.0)) : alphaColor(background.darker(200), qMin(animation, 1.0)));
-            if (darkTheme)
-                renderEllipseShadow(painter, frameRect, shadowColor, 4, 8, 5, 0, 1, true, 15 * animation);
-            else
-                renderEllipseShadow(painter, frameRect, shadowColor, 4, 4, 6, 0, 1, true, 8 * animation);
-
-            painter->setBrush(palette.color(QPalette::Button));
-            painter->drawEllipse(frameRect);
-
-            painter->setBrush(
-                alphaColor((mouseOver ? palette.color(QPalette::Highlight).lighter(110) : palette.color(QPalette::Highlight)), qMin(animation, 1.0)));
-            painter->drawEllipse(frameRect);
-
-            painter->setPen(Qt::NoPen);
-
-            // inner ellipse
-            QRectF markerRect(frameRect.adjusted(4, 4, -4, -4));
-            markerRect.adjust((markerRect.width() / 2) * (1 - animation),
-                              (markerRect.height() / 2) * (1 - animation),
-                              -(markerRect.width() / 2) * (1 - animation),
-                              -(markerRect.height() / 2) * (1 - animation));
-
-            painter->setBrush(color);
-            painter->drawEllipse(markerRect);
-        }
-    }
-    if (darkTheme)
-        topHighlight(painter, frameRect, frameRect.width() / 2);
+    // VBD: see vbdcontrols.h
+    Q_UNUSED(sunken)
+    Vbd::radio(painter, rect, palette, mouseOver, state == RadioOff ? 0 : state == RadioAnimated ? qBound(0.0, animation, 1.0) : 1, isInMenu);
 }
 
 //______________________________________________________________________________

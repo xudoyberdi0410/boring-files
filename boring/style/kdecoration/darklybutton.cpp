@@ -153,6 +153,41 @@ void Button::paint(QPainter *painter, const QRectF &repaintRegion)
 }
 
 //__________________________________________________________________
+// VBD: same shapes as config/labwc/buttons-*, a 36x24 plate with a 9px glyph
+void Button::drawVbdIcon(QPainter *painter, const QRectF &rect, const Decoration *d) const
+{
+    const bool close = type() == DecorationButtonType::Close;
+    const qreal strength = m_animation->state() == QAbstractAnimation::Running ? m_opacity : (isHovered() || isPressed() ? 1.0 : 0.0);
+    const QColor text = d->fontColor();
+    if (strength > 0) {
+        const bool dark = d->titleBarColor().lightnessF() < 0.5;
+        QColor plate = close ? (dark ? QColor(0xc4, 0x38, 0x38) : QColor(0xc4, 0x2b, 0x1c)) : text;
+        plate.setAlphaF((close ? (isPressed() ? 0.8 : 1.0) : (isPressed() ? 0.22 : 0.14)) * strength);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(plate);
+        painter->drawRoundedRect(rect, 6, 6);
+    }
+    painter->setPen(QPen(close && strength > 0.5 ? QColor(Qt::white) : text, 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->setBrush(Qt::NoBrush);
+    painter->translate(rect.x() + (rect.width() - 36) / 2, rect.y() + (rect.height() - 24) / 2);
+    if (close) {
+        painter->drawLine(QPointF(13.5, 7.5), QPointF(22.5, 16.5));
+        painter->drawLine(QPointF(22.5, 7.5), QPointF(13.5, 16.5));
+    } else if (type() == DecorationButtonType::Minimize) {
+        painter->drawLine(QPointF(13.5, 12.5), QPointF(22.5, 12.5));
+    } else if (isChecked()) {
+        painter->drawRoundedRect(QRectF(13.5, 9.5, 7, 7), 1.5, 1.5);
+        QPainterPath back(QPointF(16, 7.5));
+        back.lineTo(20.5, 7.5);
+        back.quadTo(22.5, 7.5, 22.5, 9.5);
+        back.lineTo(22.5, 14);
+        painter->drawPath(back);
+    } else {
+        painter->drawRoundedRect(QRectF(13.5, 7.5, 9, 9), 2, 2);
+    }
+}
+
+//__________________________________________________________________
 void Button::drawIcon(QPainter *painter) const
 {
     auto d = qobject_cast<Decoration *>(decoration());
@@ -164,6 +199,11 @@ void Button::drawIcon(QPainter *painter) const
     all further rendering is performed inside QRect( 0, 0, 18, 18 )
     */
     const QRectF rect = geometry().marginsRemoved(m_padding);
+    if (d && !d->internalSettings()->trafficLights()
+        && (type() == DecorationButtonType::Close || type() == DecorationButtonType::Maximize || type() == DecorationButtonType::Minimize)) {
+        drawVbdIcon(painter, rect, d);
+        return;
+    }
     painter->translate(rect.topLeft());
 
     const qreal width(rect.width());
@@ -508,6 +548,15 @@ void Button::reconfigure()
     switch (type()) {
     case KDecoration3::DecorationButtonType::Spacer:
         setPreferredSize(QSizeF(d->buttonSize() * 0.5, d->buttonSize()));
+        break;
+    // VBD: window buttons are 36x24, the app icon sits on the same row
+    case KDecoration3::DecorationButtonType::Close:
+    case KDecoration3::DecorationButtonType::Maximize:
+    case KDecoration3::DecorationButtonType::Minimize:
+        setPreferredSize(QSizeF(36, 24));
+        break;
+    case KDecoration3::DecorationButtonType::Menu:
+        setPreferredSize(QSizeF(20, 24));
         break;
     default:
         setPreferredSize(QSizeF(d->buttonSize(), d->buttonSize()));

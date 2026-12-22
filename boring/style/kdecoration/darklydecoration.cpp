@@ -559,6 +559,11 @@ bool Decoration::init()
     // it does not tell if the content keeps its size. So once more when it is done.
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateBlur, Qt::QueuedConnection);
     connect(c, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::recalculateBorders);
+    // VBD: the mark in the title may arrive after the decoration is created
+    connect(c, &KDecoration3::DecoratedWindow::captionChanged, this, [this]() {
+        if (window()->caption().contains(QChar(0x2800)) && !hideTitleBar())
+            reconfigure();
+    });
     connect(c, &KDecoration3::DecoratedWindow::captionChanged, this, [this]() {
         // update the caption area
         update(titleBar());
@@ -1004,7 +1009,7 @@ if (m_internalSettings->floatingTitlebar()){
         extSides = extSize;
     }
 
-    setResizeOnlyBorders(QMarginsF(extSides, 0, extSides, extBottom));
+    setResizeOnlyBorders(QMarginsF(extSides, hideTitleBar() && !isMaximizedVertically() ? extSize : 0, extSides, extBottom));
 #if KDECORATION_VERSION >= KDECORATION_VERSION_CHECK(6, 6, 0)
     qreal bottomLeftRadius = 0;
     qreal bottomRightRadius = 0;
@@ -1021,7 +1026,9 @@ if (m_internalSettings->floatingTitlebar()){
     }
 #endif
 #if KDECORATION_VERSION >= KDECORATION_VERSION_CHECK(6, 6, 0)
-    setBorderRadius(KDecoration3::BorderRadius(0, 0, bottomRightRadius, bottomLeftRadius));
+    // VBD: without a title bar the content itself needs the top corners
+    const qreal topRadius = hideTitleBar() && !window()->isMaximized() && !isTopEdge() ? m_scaledCornerRadius : 0;
+    setBorderRadius(KDecoration3::BorderRadius(isLeftEdge() ? 0 : topRadius, isRightEdge() ? 0 : topRadius, bottomRightRadius, bottomLeftRadius));
 #endif
     if (isMaximized() || !outlinesEnabled()) {
 #if KDECORATION_VERSION >= KDECORATION_VERSION_CHECK(6, 6, 0)
@@ -1615,7 +1622,7 @@ QMarginsF Decoration::bordersFor(qreal scale) const
         top = bottom;
     } else {
         QFontMetrics fm(settings()->font());
-        top += KDecoration3::snapToPixelGrid(std::max(fm.height(), buttonSize()), scale);
+        top += KDecoration3::snapToPixelGrid(std::max({fm.height(), buttonSize(), 24}), scale);
 
         // padding below
         const int baseSize = settings()->smallSpacing();

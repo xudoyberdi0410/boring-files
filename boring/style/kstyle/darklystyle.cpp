@@ -37,6 +37,8 @@
 #include <KIconLoader>
 
 #include <QApplication>
+#include "vbdcontrols.h"
+#include "vbdheader.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
@@ -516,6 +518,33 @@ void Style::polish(QWidget *widget)
     if (!widget)
         return;
 
+    if (VbdWindowButtons::wanted(widget))
+        VbdWindowButtons::install(static_cast<QToolBar *>(widget));
+
+    // VBD: small icons and side padding in the path bar
+    if (_isDolphin && widget->inherits("KUrlNavigator"))
+    {
+        widget->setContentsMargins(6, 0, 6, 0);
+        Vbd::PathField::install(widget);
+    }
+    // VBD: the arrow before the first folder repeats the "up" button
+    if (_isDolphin && widget->inherits("KDEPrivate::KUrlNavigatorDropDownButton"))
+        widget->setMaximumWidth(0);
+    if (_isDolphin && widget->inherits("KUrlComboBox"))
+        static_cast<QComboBox *>(widget)->setIconSize(QSize(0, 0)); // the typed path starts where the folder name was
+
+    // VBD: suggestions under a typed path: a quiet border, and the end of the path stays in view
+    if (widget->inherits("KCompletionBox")) {
+        QPalette pal(widget->palette());
+        pal.setColor(QPalette::WindowText, KColorUtils::mix(pal.color(QPalette::Window), pal.color(QPalette::Text), 0.2));
+        widget->setPalette(pal);
+        static_cast<QAbstractItemView *>(widget)->setTextElideMode(Qt::ElideLeft);
+    }
+
+    // VBD: Dolphin's places panel opens wide enough for disk names
+    if (_isDolphin && widget->inherits("PlacesPanel"))
+        widget->setMinimumWidth(216);
+
     // register widget to animations
     _animations->registerWidget(widget);
     _windowManager->registerWidget(widget);
@@ -565,13 +594,7 @@ void Style::polish(QWidget *widget)
                     }
                 }
 
-                if (!parent->property("_darklyRoundedOverlay").isValid())
-                {
-                    auto overlay = new RoundedOuterOutlineOverlay(parent, _isDolphin, StyleConfigData::cornerRadius(), StyleConfigData::cornerRadius() * 2);
-                    overlay->lower();
-                    parent->installEventFilter(new ParentResizeFilter(overlay));
-                    parent->setProperty("_darklyRoundedOverlay", QVariant::fromValue(static_cast<QObject*>(overlay)));
-                }
+                Vbd::MessageBar::install(parent);
                 break;
             }
             parent = parent->parentWidget();
@@ -579,7 +602,7 @@ void Style::polish(QWidget *widget)
     }
 
     if ((widget->inherits("SelectionMode::TopBar") || widget->inherits("SelectionMode::BottomBar")) && !widget->property("_darklyRoundedOverlay").isValid()) {
-        auto overlay = new RoundedOuterOutlineOverlay(widget, false, StyleConfigData::cornerRadius(), StyleConfigData::cornerRadius() * 2);
+        auto overlay = new RoundedOuterOutlineOverlay(widget, true, Vbd::cardRadius());
         widget->installEventFilter(new ParentResizeFilter(overlay));
         widget->setProperty("_darklyRoundedOverlay", QVariant::fromValue(static_cast<QObject*>(overlay)));
     }
@@ -989,6 +1012,8 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
         if (qobject_cast<const QMenu *>(widget))
             return StyleConfigData::cornerRadius() > 1 ? 4 : 0;
+        if (widget && widget->inherits("QComboBoxPrivateContainer")) // VBD: the list of a combo box is a menu
+            return Metrics::Menu_FrameWidth;
         if (qobject_cast<const QLineEdit *>(widget))
             return Metrics::LineEdit_FrameWidth;
         else if (isControl) {
@@ -1200,6 +1225,14 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
     setSurfaceFormat(widget); /* FIXME Why here and nowhere else?
                                  Perhaps because of its use in qapplication.cpp. */
     switch (hint) {
+    case SH_DialogButtonLayout:
+        // VBD: "Cancel" on the left, the main button at the right edge
+        return QDialogButtonBox::GnomeLayout;
+
+    // VBD: letters are underlined only while Alt is down, in labels too
+    case SH_UnderlineShortcut:
+        return !(_mnemonics->textFlags() & Qt::TextHideMnemonic);
+
     case SH_RubberBand_Mask: {
         if (auto mask = qstyleoption_cast<QStyleHintReturnMask *>(returnData)) {
             mask->region = option->rect;
@@ -1456,6 +1489,20 @@ QStyle::SubControl Style::hitTestComplexControl(ComplexControl control, const QS
 //______________________________________________________________
 void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
+    // VBD: Dolphin's path bar is a field like the search box (KUrlNavigator asks for PE_PanelLineEdit)
+    if (element == PE_PanelLineEdit && _isDolphin && widget && widget->inherits("KUrlNavigator")
+        && !StyleConfigData::disableDolphinUrlNavigatorBackground()) {
+        Vbd::field(painter, Vbd::PathField::fieldRect(option->rect), widget->palette(), true, false, false);
+        return;
+    }
+
+    if (element == PE_PanelButtonCommand && _isDolphin && widget && widget->inherits("KDEPrivate::KUrlNavigatorButton")) {
+        Vbd::crumb(painter, widget);
+        return;
+    }
+    if (element == PE_PanelLineEdit && widget && Vbd::isAddressField(widget->parentWidget()))
+        return;
+
     StylePrimitive fcn;
     switch (element) {
     case PE_PanelButtonCommand:
@@ -3266,7 +3313,7 @@ QRect Style::toolButtonSubControlRect(const QStyleOptionComplex *option, SubCont
         return ParentStyleClass::subControlRect(CC_ToolButton, option, subControl, widget);
 
     const bool hasPopupMenu(toolButtonOption->features & QStyleOptionToolButton::MenuButtonPopup);
-    const bool hasInlineIndicator(toolButtonOption->features & QStyleOptionToolButton::HasMenu
+    const bool hasInlineIndicator(!_isDolphin && toolButtonOption->features & QStyleOptionToolButton::HasMenu
                                   && toolButtonOption->features & QStyleOptionToolButton::PopupDelay && !hasPopupMenu);
 
     // store rect
@@ -3316,6 +3363,10 @@ QRect Style::comboBoxSubControlRect(const QStyleOptionComplex *option, SubContro
 
     // copy rect
     auto rect(option->rect);
+
+    // VBD: the address field has no arrow, its list opens by itself
+    if (Vbd::isAddressField(widget))
+        return subControl == SC_ComboBoxArrow ? QRect() : rect;
 
     switch (subControl) {
     case SC_ComboBoxFrame:
@@ -3846,6 +3897,8 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
 
     // expand with buttons margin
     size = expandSize(size, Metrics::Button_MarginWidth);
+    if (hasText)
+        size.rwidth() += 12; // VBD: long words do not touch the edges
 
     // make sure buttons have a minimum width
     if (hasText) {
@@ -3925,11 +3978,12 @@ QSize Style::menuItemSizeFromContents(const QStyleOption *option, const QSize &c
 
         // add icon width
         if (iconWidth > 0) {
-            leftColumnWidth += iconWidth + Metrics::MenuItem_ItemSpacing;
+            // VBD: the same left margin and gap as in drawMenuItemControl, or the shortcut sticks to the longest text
+            leftColumnWidth += iconWidth + 5 * Metrics::MenuItem_ItemSpacing - Metrics::MenuItem_MarginWidth;
         }
 
         // add checkbox indicator width
-        if (menuItemOption->menuHasCheckableItems) {
+        if (menuItemOption->menuHasCheckableItems && iconWidth <= 0) { // VBD: next to icons the mark goes to the right
             leftColumnWidth += Metrics::CheckBox_Size + Metrics::MenuItem_ItemSpacing;
         }
 
@@ -4262,6 +4316,11 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
         }*/
 
         const auto background(isTitleWidget ? palette.color(widget->backgroundRole()) : palette.color(QPalette::Base));
+        if (Vbd::isTextField(widget)) {
+            const bool focus = enabled && (state & State_HasFocus);
+            Vbd::box(painter, rect, 6, background, focus ? Vbd::focusBorder() : Vbd::tint(palette, enabled ? 0.16 : 0.05), focus ? 1.5 : 1);
+            return true;
+        }
         _helper->renderFrame(painter, rect, background, enabled);
     }
 
@@ -4274,6 +4333,16 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     // copy palette and rect
     const auto &palette(option->palette);
     const auto &rect(option->rect);
+
+    // VBD: one look for every field; the path bar draws its own around the combo box
+    if (Vbd::isAddressField(widget))
+        return true;
+    if (!(_isDolphin && widget && widget->inherits("DolphinUrlNavigator")) && rect.height() >= 2 * Metrics::LineEdit_FrameWidth + option->fontMetrics.height()) {
+        const State fieldState(option->state);
+        const bool on(fieldState & State_Enabled);
+        Vbd::field(painter, QRectF(rect).adjusted(1, 1, -1, -1), palette, on, on && (fieldState & State_MouseOver), on && (fieldState & State_HasFocus));
+        return true;
+    }
 
     auto background = palette.color(QPalette::Base);
     auto outline(palette.color(QPalette::Highlight));
@@ -4556,7 +4625,7 @@ bool Style::drawIndicatorArrowPrimitive(ArrowOrientation orientation, const QSty
 
     } else if (mouseOver && !inToolButton) {
         // fixes dolphin arrow bug, use focusColor(dark color) instead of hoverColor(light color)
-        color = _helper->focusColor(palette);
+        color = palette.color(QPalette::WindowText); // VBD: neutral
 
     } else if (inToolButton) {
         const bool flat(state & State_AutoRaise);
@@ -4571,6 +4640,9 @@ bool Style::drawIndicatorArrowPrimitive(ArrowOrientation orientation, const QSty
             if (sunken && !mouseOver)
                 color = palette.color(QPalette::HighlightedText);
             else {
+                color = _helper->arrowColor(palette, QPalette::WindowText); // VBD: neutral
+            }
+            if (false) {
                 // for menu arrows in flat toolbutton one uses animations to get the arrow color
                 // handle arrow over animation
                 const bool arrowHover(mouseOver && (toolButtonOption->activeSubControls & SC_ToolButtonMenu));
@@ -4601,8 +4673,13 @@ bool Style::drawIndicatorArrowPrimitive(ArrowOrientation orientation, const QSty
     } else
         color = _helper->arrowColor(palette, QPalette::WindowText);
 
+    // VBD: quiet separators between folders in the path bar
+    const bool crumb(_isDolphin && widget && widget->inherits("KDEPrivate::KUrlNavigatorButton"));
+    if (crumb && !mouseOver)
+        color.setAlphaF(0.4);
+
     // render
-    auto arrowRect(rect.adjusted(-3, 0, -3, 0));
+    auto arrowRect(crumb ? rect.adjusted(1, 0, 1, 0) : rect.adjusted(-3, 0, -3, 0));
     _helper->renderArrow(painter, arrowRect, color, orientation);
 
     return true;
@@ -4674,18 +4751,7 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
         _helper->renderToolButtonFrame(painter, rect, color, sunken);
 
     } else {
-        // update button color from palette in case button is default
-        QPalette palette(option->palette);
-        if (enabled && buttonOption->features & QStyleOptionButton::DefaultButton) {
-            const auto button(palette.color(QPalette::Button));
-            const auto base(palette.color(QPalette::Base));
-            palette.setColor(QPalette::Button, KColorUtils::mix(button, base, 0.7));
-        }
-
-        const auto background(_helper->buttonBackgroundColor(palette, mouseOver, hasFocus, sunken, opacity, mode));
-
-        // render
-        _helper->renderButtonFrame(painter, rect, background, palette, hasFocus, sunken, mouseOver, enabled, mode, opacity);
+        Vbd::button(painter, rect, option->palette, state, Vbd::isPrimary(buttonOption, widget));
     }
 
     return true;
@@ -4721,8 +4787,6 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
         // render as push button
         // const auto shadow( _helper->shadowColor( palette ) );
         // const auto outline( _helper->buttonOutlineColor( palette, mouseOver, hasFocus, opacity, mode ) );
-        const auto background(_helper->buttonBackgroundColor(palette, mouseOver, hasFocus, sunken, opacity, mode));
-
         // adjust frame in case of menu
         if (hasPopupMenu) {
             painter->setClipRect(rect);
@@ -4731,7 +4795,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
         }
 
         // render
-        _helper->renderButtonFrame(painter, rect, background, palette, hasFocus, sunken, mouseOver, enabled);
+        Vbd::button(painter, rect, palette, state, false);
 
     } else {
         const auto color(_helper->toolButtonColor(palette, mouseOver, hasFocus, sunken, opacity, mode));
@@ -4947,8 +5011,8 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     if (mouseOver && !hasCustomBackground) {
         if (!selected)
             color.setAlphaF(0.2);
-        else
-            color = color.lighter(110);
+        else // VBD: lighter() made a selected row look unselected in the light theme
+            color = KColorUtils::mix(color, palette.color(colorGroup, QPalette::Text), 0.05);
     }
 
     if (widget) {
@@ -5087,15 +5151,13 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     // render as push button
     // const auto shadow( _helper->shadowColor( palette ) );
     const auto outline(_helper->buttonOutlineColor(palette, mouseOver, hasFocus, opacity, mode));
-    const auto background(_helper->buttonBackgroundColor(palette, mouseOver, hasFocus, false, opacity, mode));
-
     auto frameRect(rect);
     painter->setClipRect(rect);
     frameRect.adjust(-StyleConfigData::cornerRadius() - 1, 0, 0, 0);
     frameRect = visualRect(option, frameRect);
 
     // render
-    _helper->renderButtonFrame(painter, frameRect, background, palette, hasFocus, sunken, mouseOver, enabled); // TODO: use sides?
+    Vbd::button(painter, frameRect, palette, state, false);
 
     // also render separator
     auto separatorRect(rect.adjusted(0, 9, -2, -9));
@@ -5252,6 +5314,15 @@ bool Style::drawIndicatorToolBarHandlePrimitive(const QStyleOption *option, QPai
 //___________________________________________________________________________________
 bool Style::drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
+    // a line that the user has put between the buttons, the same as the one before the window buttons
+    if (const QWidget *bar = qobject_cast<const QToolBar *>(widget) ? widget : widget ? widget->parentWidget() : nullptr; VbdWindowButtons::wanted(bar)) {
+        QColor line = option->palette.color(QPalette::WindowText);
+        line.setAlphaF(0.14);
+        const QPoint center = option->rect.center();
+        painter->fillRect(option->state & State_Horizontal ? QRect(center.x(), center.y() - 8, 1, 18) : QRect(center.x() - 8, center.y(), 18, 1), line);
+        return true;
+    }
+
     /*
      * do nothing if disabled from options
      * also need to check if widget is a combobox, because of Qt hack using 'toolbar' separator primitive
@@ -5357,7 +5428,6 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
 
     // copy rect and palette
     const auto &rect(option->rect);
-    const auto &palette(option->palette);
 
     // state
     const State &state(option->state);
@@ -5385,14 +5455,13 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         else
             textRole = QPalette::WindowText;
 
-    } else if (hasFocus || (hasFocus && mouseOver))
-        textRole = QPalette::HighlightedText;
-    // Fixes kinfocentor energy tab "Charge Percentage" button color error
-    // when the button is checked, the text label should be a light color (HighlightedText)
-    else if (state & State_On)
-        textRole = QPalette::HighlightedText;
-    else
+    } else
         textRole = QPalette::ButtonText;
+
+    // VBD: the main button is filled with the accent, its text is white in both themes
+    QPalette palette(option->palette);
+    if (!flat && enabled && Vbd::isPrimary(buttonOption, widget))
+        palette.setColor(QPalette::ButtonText, Qt::white);
 
     // menu arrow
     if (buttonOption->features & QStyleOptionButton::HasMenu) {
@@ -5459,15 +5528,13 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         QIcon::Mode iconMode;
         if (!enabled)
             iconMode = QIcon::Disabled;
-        else if (!flat && hasFocus)
-            iconMode = QIcon::Selected;
         else if (mouseOver && flat)
             iconMode = QIcon::Active;
         else
             iconMode = QIcon::Normal;
 
         const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
-        const auto pixmap = _helper->coloredIcon(buttonOption->icon, buttonOption->palette, iconSize, dpr, iconMode, iconState);
+        const auto pixmap = _helper->coloredIcon(buttonOption->icon, palette, iconSize, dpr, iconMode, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
     }
 
@@ -5690,7 +5757,7 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
     if (!comboBoxOption)
         return false;
     if (comboBoxOption->editable)
-        return false;
+        return Vbd::isAddressField(widget); // VBD: no strip under an icon that is not there
 
     // need to alter palette for focused buttons
     const State &state(option->state);
@@ -6069,7 +6136,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
     const bool selected(enabled && (state & State_Selected));
     const bool sunken(enabled && (state & (State_On | State_Sunken)));
     const bool reverseLayout(option->direction == Qt::RightToLeft);
-    const bool useStrongFocus(StyleConfigData::menuItemDrawStrongFocus());
+    const bool useStrongFocus(true); // VBD: keeps the text free of a focus line
 
     _animations->inputWidgetEngine().updateState(widget, AnimationHover, selected);
     _animations->inputWidgetEngine().buttonAnimationMode(widget);
@@ -6077,15 +6144,13 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
 
     // render hover and focus
     if (selected || sunken) {
-        const auto color = useStrongFocus ? _helper->focusColor(palette).darker(sunken ? 120 : 0) : _helper->separatorColor(palette);
+        const auto color = Vbd::tint(palette, sunken ? 0.14 : 0.09);
         painter->setRenderHints(QPainter::Antialiasing);
         painter->setBrush(color);
         painter->setPen(Qt::NoPen);
-        const qreal radius = _helper->frameRadius(0, -1);
-        if (StyleConfigData::cornerRadius() > 1)
-            painter->drawRoundedRect(sunken ? rect.adjusted(2, 2, -2, -2) : rect.adjusted(1, 1, -1, -1), radius, radius);
-        else
-            painter->drawRoundedRect(sunken ? rect.adjusted(1, 1, -1, -1) : rect, radius, radius);
+        // VBD: concentric with the corner of the menu
+        const qreal radius = Vbd::popoverRadius() - Metrics::Menu_FrameWidth;
+        painter->drawRoundedRect(rect, radius, radius);
     }
 
     // get rect available for contents
@@ -6094,7 +6159,17 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
     // define relevant rectangles
     // checkbox
     QRect checkBoxRect;
-    if (menuItemOption->menuHasCheckableItems) {
+    // VBD: one checkable item must not indent a whole menu that already has a column of icons, so the mark goes to the right
+    const bool markAtRight(menuItemOption->menuHasCheckableItems && showIconsInMenuItems()
+                           && (menuItemOption->maxIconWidth > 0 || isQtQuickControl(option, widget)));
+    if (markAtRight) {
+        const int arrow(menuItemOption->menuItemType == QStyleOptionMenuItem::SubMenu ? Metrics::MenuButton_IndicatorWidth : 0);
+        checkBoxRect = QRect(contentsRect.right() - arrow - (Metrics::MenuButton_IndicatorWidth + Metrics::CheckBox_Size) / 2 + 1,
+                             contentsRect.top() + (contentsRect.height() - Metrics::CheckBox_Size) / 2,
+                             Metrics::CheckBox_Size,
+                             Metrics::CheckBox_Size);
+        contentsRect.setLeft(rect.left() + 3 * Metrics::MenuItem_ItemSpacing);
+    } else if (menuItemOption->menuHasCheckableItems) {
         checkBoxRect = QRect(contentsRect.left(),
                              contentsRect.top() + (contentsRect.height() - Metrics::CheckBox_Size) / 2,
                              Metrics::CheckBox_Size,
@@ -6149,7 +6224,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         QIcon::Mode mode;
 
         if (enabled) {
-            mode = sunken ? QIcon::Selected : QIcon::Normal;
+            mode = QIcon::Normal;
         } else {
             mode = QIcon::Disabled;
         }
@@ -6209,7 +6284,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         if (tabPosition >= 0) {
             // add a bit of transparency
             QColor c(palette.color(role));
-            c.setAlpha(100);
+            c.setAlpha(130);
             QPalette p;
             p.setColor(role, c);
 
@@ -6493,8 +6568,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
     if (busy) {
         const qreal progress(_animations->busyIndicatorEngine().value());
 
-        const auto &first = palette.color(QPalette::Highlight);
-        const auto second(KColorUtils::mix(palette.color(QPalette::Highlight), palette.color(QPalette::Window), 0.7));
+        const auto first = _helper->focusColor(palette);
+        const auto second(KColorUtils::mix(first, palette.color(QPalette::Window), 0.7));
         _helper->renderProgressBarBusyContents(painter, rect, first, second, horizontal, reverse, progress);
 
     } else {
@@ -6518,7 +6593,7 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             }
         }
 
-        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(QPalette::Highlight));
+        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : _helper->focusColor(palette));
 
         _helper->renderProgressBarContents(painter, rect, contentsColor);
         painter->setClipRegion(oldClipRegion);
@@ -7015,7 +7090,7 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
                 || tabOption->shape == QTabBar::TriangularEast || tabOption->shape == QTabBar::TriangularWest;
 
             int alignment = Qt::AlignCenter | Qt::TextShowMnemonic;
-            if (styleHint(SH_UnderlineShortcut, option, widget))
+            if (!styleHint(SH_UnderlineShortcut, option, widget))
                 alignment |= Qt::TextHideMnemonic;
 
             if (verticalTabs) {
@@ -7459,6 +7534,12 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         painter->fillRect(backgroundRect, QBrush(_helper->titleBarColor(windowActive)));
     }
 
+    // VBD: see vbdcontrols.h, other shapes keep the original look
+    if (!unifiedTabAndHeader && !_isLibreoffice && !_isKonsole) {
+        Vbd::tab(painter, option->rect, palette, state);
+        return true;
+    }
+
     // render
     if (StyleConfigData::tabBarAltStyle()) {
         const int hightlightHeight = selected ? 4 : 2;
@@ -7871,7 +7952,7 @@ bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPai
     QStyleOptionToolButton copy(*toolButtonOption);
 
     const bool hasPopupMenu(toolButtonOption->features & QStyleOptionToolButton::MenuButtonPopup);
-    const bool hasInlineIndicator(toolButtonOption->features & QStyleOptionToolButton::HasMenu
+    const bool hasInlineIndicator(!_isDolphin && toolButtonOption->features & QStyleOptionToolButton::HasMenu
                                   && toolButtonOption->features & QStyleOptionToolButton::PopupDelay && !hasPopupMenu);
 
     const auto buttonRect(subControlRect(CC_ToolButton, option, SC_ToolButton, widget));
@@ -7943,7 +8024,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 {
     // cast option and check
     const auto comboBoxOption(qstyleoption_cast<const QStyleOptionComboBox *>(option));
-    if (!comboBoxOption)
+    if (!comboBoxOption || Vbd::isAddressField(widget)) // VBD: the navigator paints the address field
         return true;
 
     // rect and palette
@@ -7988,13 +8069,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                 _helper->renderToolButtonFrame(painter, rect, color, sunken);
 
             } else {
-                // define colors
-                // const auto shadow( _helper->shadowColor( palette ) );
-                // const auto outline( _helper->buttonOutlineColor( palette, mouseOver, hasFocus, opacity, mode ) );
-                const auto background(_helper->buttonBackgroundColor(palette, mouseOver, hasFocus, false, opacity, mode));
-
-                // render
-                _helper->renderButtonFrame(painter, rect, background, palette, hasFocus, sunken, mouseOver, enabled);
+                Vbd::button(painter, rect, palette, state, false);
             }
         }
     }
@@ -8021,7 +8096,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                 // color
                 const auto normal(_helper->arrowColor(palette, QPalette::WindowText));
                 // combo box arrow should use focusColor (dark) when hovered
-                const auto hover(_helper->focusColor(palette));
+                const auto hover(palette.color(QPalette::WindowText)); // VBD: neutral
 
                 if (animated) {
                     arrowColor = KColorUtils::mix(normal, hover, opacity);
@@ -8043,12 +8118,6 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
         } else if (empty || !enabled)
             arrowColor = _helper->arrowColor(palette, QPalette::Disabled, QPalette::ButtonText);
-        // arrow in dropdown menu shoud use light color (highlightedtext) upon mouseover
-        else if (hasFocus)
-            arrowColor = palette.color(QPalette::HighlightedText);
-        // arrow in combo menu click should use light color in the On state (checked)
-        else if (state & State_On)
-            arrowColor = palette.color(QPalette::HighlightedText);
         else
             arrowColor = _helper->arrowColor(palette, QPalette::ButtonText);
 
@@ -8165,7 +8234,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
 
             // colors
             const auto base(_helper->separatorColor(palette));
-            const auto &highlight = palette.color(QPalette::Highlight);
+            const auto highlight = _helper->focusColor(palette);
 
             while (current <= sliderOption->maximum) {
                 // adjust color
@@ -8204,7 +8273,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             auto handleRect(subControlRect(CC_Slider, sliderOption, SC_SliderHandle, widget));
 
             // highlight color
-            const auto &highlight = palette.color(QPalette::Highlight);
+            const auto highlight = _helper->focusColor(palette);
 
             if (sliderOption->orientation == Qt::Horizontal) {
                 auto leftRect(grooveRect);
@@ -8234,19 +8303,11 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
 
         // handle state
         const bool handleActive(sliderOption->activeSubControls & SC_SliderHandle);
-        const bool sunken(state & (State_On | State_Sunken));
-
         // animation state
         _animations->widgetStateEngine().updateState(widget, AnimationHover, handleActive && mouseOver);
         _animations->widgetStateEngine().updateState(widget, AnimationFocus, hasFocus);
-        // const AnimationMode mode( _animations->widgetStateEngine().buttonAnimationMode( widget ) );
-        // const qreal opacity( _animations->widgetStateEngine().buttonOpacity( widget ) );
 
-        // define colors
-        const auto &background = (hasFocus || mouseOver) ? palette.color(QPalette::Highlight).lighter(105) : palette.color(QPalette::Button).lighter(110);
-
-        // render
-        _helper->renderSliderHandle(painter, handleRect, background, (hasFocus || mouseOver), sunken);
+        Vbd::sliderHandle(painter, handleRect, palette, state, mouseOver);
     }
 
     return true;
@@ -8286,7 +8347,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
 
         if (enabled) {
             // highlight
-            const auto &highlight = palette.color(QPalette::Highlight);
+            const auto highlight = _helper->focusColor(palette);
 
             // angles
             const qreal second(dialAngle(sliderOption, sliderOption->sliderPosition));
@@ -8346,8 +8407,8 @@ bool Style::drawScrollBarComplexControl(const QStyleOptionComplex *option, QPain
         _helper->renderScrollBarBorder(painter, separatorRect, _helper->alphaColor(option->palette.color(QPalette::Text), 0.1));
     }
 
-    // render full groove directly, rather than using the addPage and subPage control element methods
-    if ((!StyleConfigData::animationsEnabled() || mouseOver || animated) && option->subControls & SC_ScrollBarGroove) {
+    // VBD: no groove, only the handle
+    if (false && (!StyleConfigData::animationsEnabled() || mouseOver || animated) && option->subControls & SC_ScrollBarGroove) {
         // retrieve groove rectangle
         auto grooveRect(subControlRect(CC_ScrollBar, option, SC_ScrollBarGroove, widget));
 

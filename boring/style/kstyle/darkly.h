@@ -94,8 +94,8 @@ enum Metrics {
     MenuBarItem_MarginHeight = 6,
 
     // scrollbars
-    ScrollBar_Extend = 21,
-    ScrollBar_SliderWidth = 8,
+    ScrollBar_Extend = 14,
+    ScrollBar_SliderWidth = 6,
     ScrollBar_MinSliderHeight = 20,
     ScrollBar_NoButtonHeight = (ScrollBar_Extend - ScrollBar_SliderWidth) / 2,
     ScrollBar_SingleButtonHeight = ScrollBar_Extend,
@@ -127,7 +127,7 @@ enum Metrics {
     // tabbar
     TabBar_TabMarginHeight = 8,
     TabBar_TabMarginWidth = 12,
-    TabBar_TabMinWidth = 85,
+    TabBar_TabMinWidth = 60,
     TabBar_TabMinHeight = 36,
     TabBar_TabItemSpacing = 8,
     TabBar_TabOverlap = 0,

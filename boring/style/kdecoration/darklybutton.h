@@ -153,6 +153,7 @@ private:
 
     //* draw button icon
     void drawIcon(QPainter *) const;
+    void drawVbdIcon(QPainter *, const QRectF &, const Decoration *) const;
     void drawTrafficLight(QPainter *) const;
 
     //*@name colors
