@@ -48,6 +48,8 @@ The script installs into `~/.local/opt/boring-files` and needs no root. Boring F
 | `./install.sh --default` | also open folders from other programs with it |
 | `./install.sh --uninstall` | remove it and undo `--default` |
 
+Without `--default`, folders keep opening in the program you use now. Boring Files is then in the list of all programs in "Open With", not among the suggested ones.
+
 To update, run `git pull` and `./install.sh` again. After a big update of Qt or KDE the build may stop working. In that case Dolphin opens instead, and a notification tells you to run the script again.
 
 ### Outside of Plasma
