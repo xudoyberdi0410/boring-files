@@ -43,7 +43,7 @@ qreal KFileItemListWidgetInformant::fixedTextWidth(const QByteArray &role, const
         return 0;
     }
 
-    // "Today" and "Yesterday" follow the calendar, but their width does not: the date is not part of the key
+    // The date of today is not part of the key, because the width of "Today" and "Yesterday" is the same on every day
     const QString key = QString::fromLatin1(isDate ? QByteArrayLiteral("date") : role) + QLatin1Char('|') + font.key()
         + (ContentDisplaySettings::useShortRelativeDates() ? QLatin1String("|short") : QLatin1String("|full"));
     if (const auto it = m_fixedTextWidths.constFind(key); it != m_fixedTextWidths.constEnd()) {
@@ -58,11 +58,12 @@ qreal KFileItemListWidgetInformant::fixedTextWidth(const QByteArray &role, const
     };
 
     if (role == "type") {
-        width = std::ceil(metrics.averageCharWidth() * 31); // the view narrows it when there is less room
+        width = std::ceil(metrics.averageCharWidth() * 31); // the view makes it smaller when there is not enough space
     } else if (role == "size") {
         fit(i18ncp("@item:intable", "%1 item", "%1 items", 88888));
         fit(KFormat(QLocale()).formatByteSize(1022.8 * 1024 * 1024));
     } else {
+        // All months, in the morning and in the evening, because their names and "AM" or "PM" have different widths
         SmallHash values;
         const auto fitDate = [&](const QDate &date) {
             for (const int hour : {10, 22}) {
@@ -112,7 +113,7 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
 
     auto formatDate = [formatter, local, forUsageAs](const QDateTime &time) {
         if (forUsageAs == KStandardItemListWidgetInformant::ForUsageAs::DisplayedText && ContentDisplaySettings::useShortRelativeDates()) {
-            // VBD: one short shape for every date: "Today, 14:07", "Nov 22, 15:36", "Nov 22, 2025"
+            // VBD: a short form for all dates, for example "Today, 14:07", "Nov 22, 15:36" or "Nov 22, 2025"
             const QDate date = time.date();
             const QDate today = QDate::currentDate();
             const QString clock = local.toString(time.time(), QLocale::ShortFormat);

@@ -302,7 +302,7 @@ private:
 
     void updateGroupByActions();
 
-    /** VBD: builds the panel of the view button each time it opens. */
+    /** VBD: Fills the menu of the button "View" each time it opens. */
     void fillViewMenu();
 
     /**
@@ -317,7 +317,7 @@ private:
      */
     KToggleAction *columnsModeAction();
 
-    std::function<void()> m_viewMenuUpdater; // VBD: rows of the open view panel
+    std::function<void()> m_viewMenuUpdater; // VBD: updates the rows of that menu while it is open
     KActionCollection *m_actionCollection;
     DolphinView *m_currentView;
 

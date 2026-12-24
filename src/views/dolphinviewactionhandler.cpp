@@ -420,7 +420,7 @@ void DolphinViewActionHandler::createActions(SelectionMode::ActionTextHelper *ac
     viewSettings->setText(i18nc("@action:intoolbar", "View Settings"));
     viewSettings->setWhatsThis(
         xi18nc("@info:whatsthis View Settings Toolbutton", "This opens a panel with the view modes, the icon size, sorting and other view options."));
-    // VBD: one panel instead of a long menu, a click on the button always opens it
+    // VBD: a click on the button always opens the menu, and does not go to the next view mode any more
     viewSettings->setPopupMode(QToolButton::InstantPopup);
     connect(viewSettings->menu(), &QMenu::aboutToShow, this, &DolphinViewActionHandler::fillViewMenu);
     // HACK KActionMenu doesn't set a parent for its menu() causing accessibility traversal issues
@@ -441,7 +441,7 @@ void DolphinViewActionHandler::fillViewMenu()
     menu->clear();
     const auto oldMenus = menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly);
     qDeleteAll(oldMenus);
-    menu->setMinimumWidth(VbdMenu::Width); // the values on the right change while it is open
+    menu->setMinimumWidth(VbdMenu::Width); // the texts on the right change while it is open, but the width should not
 
     menu->addAction(new VbdMenu::Tiles({{action("icons"), i18nc("@action:inmenu View Mode", "Icons")},
                                         {action("compact"), i18nc("@action:inmenu View Mode", "Compact")},
@@ -488,7 +488,7 @@ void DolphinViewActionHandler::fillViewMenu()
     }
     connect(menu->addAction(i18nc("@action:inmenu", "All view options…")), &QAction::triggered, action("view_properties"), &QAction::trigger);
 
-    // The panel stays open while the view changes: the rows show what is set now
+    // The menu stays open while the user changes the view, so the rows have to be updated
     m_viewMenuUpdater = [this, size, sort, group, fields] {
         const auto title = [](const QString &name, const QString &value) {
             return name + QLatin1Char('\t') + value;
@@ -499,7 +499,7 @@ void DolphinViewActionHandler::fillViewMenu()
             : m_currentView->rawGroupRole().isEmpty()                ? QByteArray("same_as_sort")
                                                                      : m_currentView->rawGroupRole();
         group->setTitle(title(i18nc("@title:menu", "Group by"), VbdMenu::plainText(m_groupByActions.value(groupKey))));
-        const auto count = m_currentView->visibleRoles().size() - 1; // the name is always there
+        const auto count = m_currentView->visibleRoles().size() - 1; // without the name, which is always shown
         fields->setTitle(title(m_currentView->viewMode() == DolphinView::DetailsView ? i18nc("@title:menu columns of the table", "Columns")
                                                                                      : i18nc("@title:menu what to show next to the name", "File info"),
                                count > 0 ? i18ncp("@item:inmenu number of columns", "%1 shown", "%1 shown", count) : i18nc("@item:inmenu no columns", "None")));
@@ -805,7 +805,7 @@ void DolphinViewActionHandler::slotVisibleRolesChanged(const QList<QByteArray> &
         action->setChecked(checkedRoles.contains(role));
     }
 
-    if (m_viewMenuUpdater) { // after a change of the view mode its fields come last
+    if (m_viewMenuUpdater) { // when the view mode changes, the fields change after everything else
         m_viewMenuUpdater();
     }
 }

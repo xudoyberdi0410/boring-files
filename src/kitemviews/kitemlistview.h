@@ -174,7 +174,7 @@ public:
 
     const KItemListStyleOption &styleOption() const;
 
-    /** VBD: room the container gave to the vertical scroll bar. @return Whether it has changed. */
+    /** VBD: Tells the view how much space the container needs for the vertical scroll bar. @return Whether it has changed. */
     bool setScrollBarWidth(qreal width);
     void setGeometry(const QRectF &rect) override;
 
@@ -683,18 +683,22 @@ private:
     void applyAutomaticColumnWidths();
 
     /**
-     * VBD: widths set by hand are kept, but the name takes the space that is left
-     * and columns other than the type are never narrower than their content.
+     * VBD: Fits the columns into the view when the user has set their widths.
+     *
+     * The widths stay, but the first column gets the space that is left. All columns except the type are at least as wide as
+     * their preferred width.
      */
     void fitCustomColumnWidths();
 
-    /** VBD: leaves out the columns that do not fit, so a narrow view needs no horizontal scrolling. */
+    /** VBD: Hides the columns that do not fit, so that nobody has to scroll horizontally in a narrow view. */
     void collapseColumns();
+    /** VBD: The width that collapseColumns() and applyAutomaticColumnWidths() leave at least for the type. */
     qreal minimumTypeColumnWidth() const;
 
     /**
-     * VBD: the scroll bar takes its room from the right padding, so the columns
-     * stay in place when it shows up.
+     * VBD: The right padding without the scroll bar.
+     *
+     * The scroll bar uses the space of the padding, so the columns do not move when it appears.
      */
     qreal rightPaddingBesideScrollBar() const;
 
@@ -831,7 +835,7 @@ private:
     std::optional<ScrollAnchor> m_scrollAnchor;
 
     QSizeF m_itemSize;
-    qreal m_scrollBarWidth = 0;
+    qreal m_scrollBarWidth = 0; // VBD: see setScrollBarWidth()
     KItemListController *m_controller;
     KItemModelBase *m_model;
     QList<QByteArray> m_visibleRoles;

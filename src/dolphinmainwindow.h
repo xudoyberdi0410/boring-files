@@ -45,6 +45,7 @@ class DolphinRemoteEncoding;
 class DolphinTabWidget;
 class KFileItem;
 class KFileItemList;
+class KHamburgerMenu;
 class KJob;
 class KNewFileMenu;
 class KRecentFilesAction;
@@ -274,7 +275,7 @@ protected:
     /** @see QObject::event() */
     bool event(QEvent *event) override;
 
-    /** VBD: replaces the context menu of the toolbar */
+    /** VBD: opens our own context menu for the toolbar. */
     bool eventFilter(QObject *watched, QEvent *event) override;
 
     /** @see QWidget::showEvent() */
@@ -300,7 +301,7 @@ protected Q_SLOTS:
      */
     void saveNewToolbarConfig() override;
 
-    /** VBD: opens a window of our own instead of KEditToolBar */
+    /** VBD: opens our own window instead of KEditToolBar. */
     void configureToolbars() override;
 
 private Q_SLOTS:
@@ -512,7 +513,7 @@ private Q_SLOTS:
     void editSettings();
 
 public:
-    /** VBD: the same window, open at the page of the trash. */
+    /** VBD: opens the settings at the page "Trash". */
     void editTrashSettings();
 
 private Q_SLOTS:
@@ -796,16 +797,25 @@ private:
     };
 
     KNewFileMenu *m_newFileMenu;
-    /** VBD: reads the buttons of the toolbar from the file again, the same as KEditToolBar does */
+    /** VBD: loads the buttons of the toolbar from the file again, in the same way as KEditToolBar. */
     void rebuildToolBar();
     QPointer<VbdToolBarDialog> m_toolBarDialog;
     QPointer<VbdShortcutsDialog> m_shortcutsDialog;
-    QHash<QString, VbdToolBarDialog::Look> m_looks; // before the changes of the user
+    QHash<QString, VbdToolBarDialog::Look> m_looks; // VBD: the names and icons of the actions without the changes of the user
     MiddleClickActionEventFilter *m_toolBarMiddleClick = nullptr;
-    /** VBD: the menu of a right click on the toolbar */
+    /** VBD: opens the menu after a right click on the toolbar. The functions below add its parts. */
     void showToolBarMenu(const QPoint &globalPos);
+    /** Adds the style of the buttons and the size of the icons. */
+    void addToolBarLook(QMenu *menu);
+    /** Adds a switch that shows or hides the text of \a button. */
+    void addToolBarTextSwitch(QMenu *menu, QAction *button);
+    /** Adds the submenu "Position". */
+    void addToolBarPosition(QMenu *menu);
 
-    // VBD: rows of the "..." menu, made when it first opens
+    /** VBD: creates the rows of the "..." menu that are not simply actions. */
+    void createHamburgerMenuRows(KHamburgerMenu *hamburgerMenu);
+
+    // VBD: rows of the "..." menu, see createHamburgerMenuRows()
     QAction *m_menuTiles = nullptr;
     QMenu *m_menuNewFile = nullptr;
     QMenu *m_menuPanels = nullptr;

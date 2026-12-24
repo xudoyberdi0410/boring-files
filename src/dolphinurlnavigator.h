@@ -110,14 +110,18 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    // VBD: a plain field with one list under it, see vbdaddresslist.h
+    /** VBD: Replaces the buttons of the address field by one list below it, see VbdAddressList. */
     void setupAddressField();
+
+    /** VBD: Opens the list as soon as all current events are done, if the field has the focus then. */
     void offerList();
+
+    /** VBD: Shows the folders as buttons again when the field has lost the focus. */
     void leaveFieldWithoutFocus();
 
     VbdAddressList *m_list = nullptr;
-    bool m_offerList = false;
-    bool m_opening = false; // Enter was pressed, the next address goes to the recent ones
+    bool m_offerList = false; // offerList() was called and has not opened the list yet
+    bool m_opening = false; // the user has pressed Enter, so the next address is saved as a recent one
 };
 
 #endif // DOLPHINURLNAVIGATOR_H

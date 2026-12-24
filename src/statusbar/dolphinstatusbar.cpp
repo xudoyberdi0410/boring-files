@@ -64,7 +64,7 @@ DolphinStatusBar::DolphinStatusBar(QWidget *parent)
     // Initialize text label
     m_label = new KSqueezedTextLabel{contentsContainer};
     m_label->setTextFormat(Qt::PlainText);
-    m_label->setForegroundRole(QPalette::PlaceholderText); // VBD: secondary information
+    m_label->setForegroundRole(QPalette::PlaceholderText); // VBD: a lighter color, because this information is less important
     m_label->setTextInteractionFlags(Qt::TextBrowserInteraction | Qt::TextSelectableByKeyboard); // for accessibility but also to allow copy-pasting this text.
 
     // Initialize zoom slider's explanatory label
@@ -313,7 +313,7 @@ void DolphinStatusBar::updateMode()
         break;
     case GeneralSettings::EnumShowStatusBar::FullWidth:
         setEnabled(true);
-        m_spaceInfo->setShown(false); // VBD: the sidebar shows disk usage
+        m_spaceInfo->setShown(false); // VBD: the places panel shows the space
         setVisible(true, WithAnimation);
         break;
     case GeneralSettings::EnumShowStatusBar::Disabled:

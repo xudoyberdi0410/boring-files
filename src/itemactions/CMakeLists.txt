@@ -5,7 +5,7 @@
 
 # movetonewfolderitemaction plugin
 
-# Other apps load the plugin too, so it has the window for the name inside and does not need dolphinprivate.
+# VBD: other programs load this plugin too, so our window for the name is compiled into it instead of linking dolphinprivate.
 kcoreaddons_add_plugin(movetonewfolderitemaction
     SOURCES movetonewfolderitemaction.cpp movetonewfolderitemaction.h
         ../vbdnewfilemenu.cpp ../vbdnewfilemenu.h ../vbdnamedialog.cpp ../vbdnamedialog.h ../vbdnames.cpp ../vbdnames.h

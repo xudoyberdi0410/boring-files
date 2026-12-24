@@ -26,7 +26,7 @@ QList<QUrl> validateUris(const QStringList &uriList);
 QUrl homeUrl();
 
 /**
- * Returns what to run to get another window of this very Dolphin
+ * VBD: Returns the program to run for a new window. It is this program with its full path, if possible.
  */
 QString program();
 

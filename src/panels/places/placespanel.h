@@ -49,6 +49,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void errorMessage(const QString &error);
+    /** VBD: Is emitted when the user wants to see the settings of the trash. */
     void trashSettingsRequested();
     void storageTearDownRequested(const QString &mountPath);
     void storageTearDownExternallyRequested(const QString &mountPath);
@@ -73,7 +74,7 @@ private:
 
     QList<QAction *> m_customContextMenuActions;
 
-    VbdPlacesDelegate *m_vbdDelegate;
+    VbdPlacesDelegate *m_vbdDelegate; // VBD: paints the places
     QPersistentModelIndex m_indexToTearDown;
 
     std::unique_ptr<QAction> m_configureTrashAction;

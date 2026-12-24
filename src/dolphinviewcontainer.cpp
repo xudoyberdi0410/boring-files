@@ -22,6 +22,7 @@
 #include "search/bar.h"
 #include "selectionmode/topbar.h"
 #include "statusbar/dolphinstatusbar.h"
+#include "vbdmenus.h"
 #include "views/dolphincolumnsview.h"
 #include "views/viewproperties.h"
 
@@ -47,7 +48,6 @@
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
-#include <QPainter>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QStatusBar>
@@ -63,7 +63,7 @@ bool isSearchUrl(const QUrl &url)
     return url.scheme().contains(QLatin1String("search"));
 }
 
-/** VBD: the kind of a message is told not only by its colour */
+/** VBD: Returns an icon for each type of message, so that the types do not differ only in their color. */
 static QIcon vbdMessageIcon(KMessageWidget::MessageType type)
 {
     const KColorScheme scheme(QPalette::Active, KColorScheme::Window);
@@ -86,14 +86,7 @@ static QIcon vbdMessageIcon(KMessageWidget::MessageType type)
         role = KColorScheme::NegativeText;
         break;
     }
-    QPixmap pixmap = QIcon::fromTheme(name).pixmap(QSize(16, 16), qApp->devicePixelRatio());
-    if (pixmap.isNull()) {
-        return {};
-    }
-    QPainter painter(&pixmap);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(pixmap.rect(), scheme.foreground(role).color());
-    return pixmap;
+    return VbdMenu::tintedIcon(QIcon::fromTheme(name), QSize(16, 16), qApp->devicePixelRatio(), scheme.foreground(role).color());
 }
 
 // An overview of the widgets contained by this ViewContainer
@@ -141,7 +134,8 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_messageWidget = new KMessageWidget(this);
     m_messageWidget->setCloseButtonVisible(true);
     m_messageWidget->setPosition(KMessageWidget::Header);
-    // VBD: the style leaves the gap empty, so that the message is as wide as the card with the files, see MessageBar in kstyle/vbdcontrols.h
+    // VBD: our style paints nothing in this gap, so the message is as wide as the area with the files. See MessageBar in
+    // kstyle/vbdcontrols.h
     m_messageWidget->setProperty("_vbd_gap", QVariant::fromValue(QMargins(0, 0, 5, 6)));
     m_messageWidget->setContentsMargins(8, 0, 5, 6);
     m_messageWidget->hide();
@@ -246,14 +240,13 @@ DolphinViewContainer::~DolphinViewContainer()
 {
     if (m_statusBarPage) {
         m_statusBarPage->hide();
-        m_statusBarPage->deleteLater(); // the view may still talk to the status bar while it goes away
+        m_statusBarPage->deleteLater(); // VBD: later, because the view can still use the status bar while it is deleted
     }
 }
 
 bool DolphinViewContainer::placeStatusBarInWindow()
 {
-    // VBD: a full width status bar runs along the whole window, below the sidebar too,
-    // and shows the active view. Without a main window it stays below the view.
+    // The status bar of the main window. There is none when the view is used without a DolphinMainWindow
     auto *host = window()->findChild<QStatusBar *>(QStringLiteral("vbdStatusBar"), Qt::FindDirectChildrenOnly);
     if (!host) {
         return false;
@@ -273,7 +266,7 @@ bool DolphinViewContainer::placeStatusBarInWindow()
     if (!m_statusBarPage) {
         m_statusBarPage = new QWidget(host);
         auto *layout = new QHBoxLayout(m_statusBarPage);
-        layout->setContentsMargins(15, 0, 0, 0); // in line with the headings of the sidebar
+        layout->setContentsMargins(15, 0, 0, 0); // the text begins below the titles in the places panel
         host->addWidget(m_statusBarPage, 1);
     }
     if (m_statusBar->parentWidget() != m_statusBarPage) {
@@ -733,7 +726,7 @@ void DolphinViewContainer::showMessage(const QString &message, KMessageWidget::M
     m_messageWidget->setWordWrap(unwrappedWidth > size().width());
 
     const auto buttons = m_messageWidget->findChildren<QToolButton *>();
-    for (QToolButton *button : buttons) { // VBD: only the cross is flat, next to other buttons too. The message has just made them anew
+    for (QToolButton *button : buttons) { // VBD: the message has just created new buttons. Only the cross should be flat
         button->setAutoRaise(std::find(buttonActions.begin(), buttonActions.end(), button->defaultAction()) == buttonActions.end());
     }
 
@@ -965,7 +958,7 @@ void DolphinViewContainer::slotDirectoryLoadingCompleted()
 void DolphinViewContainer::slotDirectoryLoadingCanceled()
 {
     m_statusBar->showProgress(QString(), 100);
-    updateStatusBar(); // VBD: there may be nothing to tell about, see DolphinView::requestStatusBarText()
+    updateStatusBar(); // VBD: removes the old text, see DolphinView::requestStatusBarText()
 }
 
 void DolphinViewContainer::slotUrlIsFileError(const QUrl &url)

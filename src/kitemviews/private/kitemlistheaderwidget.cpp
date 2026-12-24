@@ -215,14 +215,15 @@ void KItemListHeaderWidget::paint(QPainter *painter, const QStyleOptionGraphicsI
         return;
     }
 
-    // VBD: cover the rows scrolled under the header, keep the rounded card drawn by the style
+    // VBD: cover the rows that are scrolled below the header. The style has painted a rounded background for the files, and the
+    // header has to paint its upper part again
     painter->save();
     painter->fillRect(rect(), palette().color(QPalette::Window));
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
     painter->setBrush(palette().color(QPalette::Base));
     painter->setClipRect(rect());
-    // with a vertical scroll bar the card goes on to the right of the header
+    // With a vertical scroll bar the background is wider than the header
     const QWidget *container = widget;
     while (container && !container->inherits("KItemListContainer")) {
         container = container->parentWidget();
@@ -471,8 +472,8 @@ void KItemListHeaderWidget::slotSortOrderChanged(Qt::SortOrder current, Qt::Sort
 
 void KItemListHeaderWidget::paintRole(QPainter *painter, const QByteArray &role, const QRectF &rect, int orderIndex, QWidget *widget) const
 {
-    // VBD: quiet captions on the list background. The sort arrow follows the word,
-    // column borders show only while the pointer is over the header.
+    // VBD: only a text on the background of the files. The arrow for the sort order is right after the text, and the borders of
+    // the columns are only visible while the pointer is over the header
     Q_UNUSED(widget)
     const bool rtl = layoutDirection() == Qt::RightToLeft;
     const bool sorted = m_model->sortRole() == role;

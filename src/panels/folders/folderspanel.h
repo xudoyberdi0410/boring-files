@@ -42,6 +42,7 @@ public:
     bool autoScrolling() const;
 
     void rename(const KFileItem &item);
+    /** VBD: Asks for a name and creates a folder inside \a parentFolder. */
     void createFolder(const KFileItem &parentFolder);
 
 Q_SIGNALS:

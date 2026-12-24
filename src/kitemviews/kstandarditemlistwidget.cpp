@@ -539,7 +539,7 @@ QRectF KStandardItemListWidget::selectionRectFull() const
                 rect.setLeft(size().width() - m_columnWidthSum - rightPadding());
             }
         }
-        return rect.adjusted(-padding, 1, padding, -1); // VBD: neighbours do not merge
+        return rect.adjusted(-padding, 1, padding, -1); // VBD: a gap between the backgrounds of two selected rows
     } else {
         if (m_layout == CompactLayout) {
             return rect().adjusted(-padding, 0, padding, 0);
@@ -999,7 +999,7 @@ void KStandardItemListWidget::updateRoleEditorGeometry()
 
     auto *parent = scene()->views().constFirst();
     QRectF rect = roleEditingRect(editedRole());
-    // VBD: the field is wider than the name, the name itself stays where it was
+    // VBD: the field is larger than the name, so that the name does not move when the field opens
     rect.adjust(-KItemListRoleEditor::HorizontalMargin,
                 -KItemListRoleEditor::VerticalMargin,
                 m_layout == DetailsLayout ? 0 : KItemListRoleEditor::HorizontalMargin,
@@ -1553,7 +1553,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
             }
             requiredWidth = m_customizedFontMetrics.horizontalAdvance(text);
         }
-        if (roleWidth <= 0) { // VBD: a collapsed column
+        if (roleWidth <= 0) { // VBD: the column is hidden, see KItemListView::collapseColumns()
             text.clear();
             requiredWidth = 0;
         }

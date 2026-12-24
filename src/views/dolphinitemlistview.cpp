@@ -197,7 +197,7 @@ void DolphinItemListView::updateFont()
         option.font = settings.viewFont();
     }
 
-    option.font.setFeature(QFont::Tag("tnum"), 1); // VBD: digits line up in columns
+    option.font.setFeature(QFont::Tag("tnum"), 1); // VBD: all digits have the same width, so numbers line up in columns
     option.fontMetrics = QFontMetrics(option.font);
     setStyleOption(option);
 }
@@ -217,7 +217,7 @@ void DolphinItemListView::updateGridSize()
     m_zoomLevel = ZoomLevelInfo::zoomLevelForIconSize(QSize(iconSize, iconSize));
     KItemListStyleOption option = styleOption();
 
-    // VBD: airier rows and a wider gap between the icon and the name
+    // VBD: higher rows and more space between the icon and the name
     const int padding = itemLayout() == KFileItemListView::IconsLayout ? 2 : 4;
     int horizontalMargin = 0;
     int verticalMargin = 0;

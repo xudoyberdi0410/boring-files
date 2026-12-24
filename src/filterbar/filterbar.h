@@ -85,14 +85,14 @@ protected:
 
 private:
     QLineEdit *m_filterInput;
-    // VBD: one button with a menu instead of a lock, "Ab" and a list of modes in a row
+    // VBD: one button with a menu replaces the buttons and the combo box for these options
     QToolButton *m_optionsButton;
     QActionGroup *m_modes;
     QAction *m_lockAction;
     QAction *m_caseSensitiveAction;
     QAction *m_invalidPatternAction;
 
-    /** The button names the options that differ from the usual ones. */
+    /** VBD: Shows the options that the user has changed as the text of the button. */
     void updateOptions();
 
     /** Enable or disable the alternative view for when a pattern is invalid */

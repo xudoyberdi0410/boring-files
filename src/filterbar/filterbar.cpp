@@ -47,7 +47,7 @@ FilterBar::FilterBar(QWidget *parent)
     m_filterInput->addAction(m_invalidPatternAction, QLineEdit::TrailingPosition);
     m_invalidPatternAction->setVisible(false);
 
-    // Create the options
+    // VBD: create one button with a menu for all options
     m_optionsButton = new QToolButton(contentsContainer);
     m_optionsButton->setAutoRaise(true);
     m_optionsButton->setPopupMode(QToolButton::InstantPopup);
@@ -63,7 +63,7 @@ FilterBar::FilterBar(QWidget *parent)
         action->setCheckable(true);
         action->setData(static_cast<int>(mode));
     };
-    // in the order of the enumeration, the state file keeps the number
+    // They have to be in the order of FilterMode, because the number is saved in the state file
     addMode(i18nc("@item:inmenu how to filter by name", "Plain text"), KFileItemModelFilter::FilterMode::PlainText);
     addMode(i18nc("@item:inmenu how to filter by name", "Text with * and ?"), KFileItemModelFilter::FilterMode::Glob);
     addMode(i18nc("@item:inmenu how to filter by name", "Regular expression"), KFileItemModelFilter::FilterMode::Regex);
@@ -94,7 +94,7 @@ FilterBar::FilterBar(QWidget *parent)
 
     // Apply layout
     QHBoxLayout *hLayout = new QHBoxLayout(contentsContainer);
-    hLayout->setContentsMargins(0, 4, 5, 0); // the card with the files is 5 px narrower than the view
+    hLayout->setContentsMargins(0, 4, 5, 0); // VBD: the area with the files is 5 px narrower than the view
     hLayout->setSpacing(4);
     hLayout->addWidget(m_filterInput, 1);
     hLayout->addWidget(m_optionsButton);
@@ -104,7 +104,7 @@ FilterBar::FilterBar(QWidget *parent)
 
     KConfigGroup filterBarConfig(KSharedConfig::openStateConfig(), QStringLiteral("FilterBar"));
     const int mode = filterBarConfig.readEntry("filterMode", 1);
-    m_modes->actions().at(qBound(0, mode, 2))->setChecked(true); // first, the other options look at it
+    m_modes->actions().at(qBound(0, mode, 2))->setChecked(true); // before the other options, because they use filterMode()
     m_caseSensitiveAction->setChecked(filterBarConfig.readEntry("caseSensitive", false));
     updateOptions();
 }

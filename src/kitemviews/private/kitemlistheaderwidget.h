@@ -40,11 +40,12 @@ public:
     QList<QByteArray> columns() const;
 
     void setColumnWidth(const QByteArray &role, qreal width);
-    /** Width on the screen, 0 while the column is collapsed. */
+    /** @return The width on the screen. VBD: It is 0 while the column is hidden, see setCollapsedColumns(). */
     qreal columnWidth(const QByteArray &role) const;
 
-    /** VBD: columns that do not fit a narrow view are left out, their widths are kept. */
+    /** VBD: @return The width that the column has or will have when it is not hidden. */
     qreal storedColumnWidth(const QByteArray &role) const;
+    /** VBD: Hides the columns for \a roles because the view is too narrow. Their widths are not lost. */
     void setCollapsedColumns(const QSet<QByteArray> &roles);
 
     /**
@@ -167,7 +168,7 @@ private:
     qreal m_rightPadding;
     QList<QByteArray> m_columns;
     QHash<QByteArray, qreal> m_columnWidths;
-    QSet<QByteArray> m_collapsedColumns;
+    QSet<QByteArray> m_collapsedColumns; // VBD
     QHash<QByteArray, qreal> m_preferredColumnWidths;
 
     int m_hoveredIndex;

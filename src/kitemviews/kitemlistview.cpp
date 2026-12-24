@@ -2807,7 +2807,7 @@ bool KItemListView::setScrollBarWidth(qreal width)
 
 qreal KItemListView::minimumTypeColumnWidth() const
 {
-    // enough for "Folder" and "Markdown document" cut in the second word
+    // Enough for "Folder". Of longer types, for example "Markdown document", the first word is visible
     return m_styleOption.padding * 6 + QFontMetricsF(m_styleOption.font).averageCharWidth() * 13;
 }
 
@@ -2826,7 +2826,7 @@ void KItemListView::collapseColumns()
         };
 
         qreal free = size().width() - m_headerWidget->leftPadding() - rightPaddingBesideScrollBar() - (m_styleOption.iconSize + 126);
-        QList<QByteArray> candidates; // the type goes first, then from the last column to the second
+        QList<QByteArray> candidates; // the columns in the order in which they are hidden: the type, then the others from the last to the second
         for (const QByteArray &role : std::as_const(m_visibleRoles)) {
             if (role != firstRole) {
                 free -= needed(role);
@@ -2895,7 +2895,7 @@ void KItemListView::applyAutomaticColumnWidths()
     }
 
     const QByteArray firstRole = m_visibleRoles.first();
-    // VBD: in a narrow view the type gives way first. Nothing here depends on the items, so the columns do not jump
+    // VBD: in a narrow view the type becomes smaller first. Nothing here depends on the items, so the columns do not jump
     constexpr qreal comfortableFirstColumnWidth = 200;
     constexpr qreal minFirstColumnWidth = 150;
     if (firstRole != "type" && m_visibleRoles.contains("type") && m_headerWidget->columnWidth("type") > 0) {

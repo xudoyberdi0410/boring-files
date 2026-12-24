@@ -227,7 +227,7 @@ void KItemListGroupHeader::updateSize()
     const QFontMetrics fontMetrics(m_styleOption.font);
     const qreal roleHeight = fontMetrics.height();
 
-    // VBD: the title sits close to its own items and lines up with their icons
+    // VBD: the title is just above its items and begins where their icons begin
     const int y = (m_scrollOrientation == Qt::Vertical) ? qMax(qreal(padding), size().height() - roleHeight - 6) : horizontalMargin;
     const int left = horizontalMargin + padding + (m_styleOption.horizontalMargin == 0 ? 10 : 0);
 

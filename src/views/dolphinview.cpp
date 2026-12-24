@@ -181,7 +181,7 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent, std::optional<Mode> i
                                              .arg(autoCompleteTextColor.name())
                                              .arg(item.name().toHtmlEscaped().mid(typedString.size())));
         } else {
-            // VBD: words instead of the typed letters in red
+            // VBD: explain it instead of showing the typed text in red
             Q_EMIT showTypeAheadFeedback(i18nc("@info:status %1 is what has been typed", "No name starts with “%1”", typedString.toHtmlEscaped()));
         }
     });
@@ -769,7 +769,7 @@ void DolphinView::requestStatusBarText()
     } else { // has no selection
         const KFileItem root = rootItem();
         if (!root.url().isValid()) {
-            if (m_loadingState == LoadingState::Canceled) { // VBD: or the text goes on telling about the previous folder
+            if (m_loadingState == LoadingState::Canceled) { // VBD: otherwise the text about the previous folder stays
                 Q_EMIT statusBarTextChanged(QString());
             }
             return;
@@ -920,7 +920,7 @@ void DolphinView::renameSelectedItems()
         connect(dialog, &VbdRename::renamingFinished, this, [this, items](const QList<QUrl> &urls) {
             // The model may have already been updated, so it's possible that we don't find the old items.
             KFileItemModel *model = activeModel();
-            // VBD: when an item has taken the old name of another one, the url does not tell which of them the model means
+            // VBD: if an item got the old name of another one, the url does not tell which of the two is in the model
             const bool ambiguous = VbdRename::reusesOldNames(items.urlList(), urls);
             for (int i = 0; i < items.count() && !ambiguous; ++i) {
                 const int index = model->index(items[i]);

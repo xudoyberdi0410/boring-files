@@ -45,7 +45,7 @@ QUrl Dolphin::homeUrl()
 
 QString Dolphin::program()
 {
-    // Not found through PATH: that one may be another build, with another look
+    // VBD: the program that is found through PATH could be another build of Boring Files
     const QString path = QCoreApplication::applicationFilePath();
     return path.endsWith(QLatin1String("/" BORING_BINARY)) ? path : QStringLiteral(BORING_BINARY);
 }

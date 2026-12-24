@@ -48,7 +48,7 @@ TerminalPanel::TerminalPanel(QWidget *parent)
     , m_switchTerminalUrlSyncAction(nullptr)
 {
     m_layout = new QVBoxLayout(this);
-    m_layout->setContentsMargins(8, 12, 4, 8); // VBD: the terminal lies on a card, see paintEvent()
+    m_layout->setContentsMargins(8, 12, 4, 8); // VBD: space for the background, see paintEvent()
 }
 
 TerminalPanel::~TerminalPanel()
@@ -244,7 +244,7 @@ void TerminalPanel::paintEvent(QPaintEvent *)
     if (!m_terminal) {
         return;
     }
-    // the profile from kde/generate.py has the same background
+    // VBD: a rounded background around the terminal. The profile from kde/generate.py gives the terminal the same color
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     VbdMenu::plate(&painter, rect().adjusted(0, 4, 0, 0), 8, palette().color(QPalette::Base));

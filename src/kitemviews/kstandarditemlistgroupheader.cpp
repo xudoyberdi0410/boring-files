@@ -74,7 +74,7 @@ void KStandardItemListGroupHeader::paintRole(QPainter *painter, const QRectF &ro
 
 void KStandardItemListGroupHeader::paintSeparator(QPainter *painter, const QColor &color)
 {
-    // VBD: groups are told apart by space, not lines
+    // VBD: there is enough space between the groups, so they need no lines
     if (scrollOrientation() == Qt::Vertical || itemIndex() == 0) {
         // No top- or left-line should be drawn for the first group-header
         return;

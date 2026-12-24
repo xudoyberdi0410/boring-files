@@ -513,10 +513,15 @@ private:
      */
     void updateStatusBarGeometry();
 
-    /** Moves a full width status bar to the bottom of the main window. @return false if it stays here. */
+    /**
+     * VBD: Moves the status bar to the bottom of the main window if the user wants it to have the full width. It is below the
+     * panels then too, and it shows the information about the active view.
+     *
+     * @return false if the status bar stays below the view.
+     */
     bool placeStatusBarInWindow();
 
-    /** Only the active visible container shows its status bar in the main window. */
+    /** VBD: Shows the status bar in the main window only while this container is visible and active. */
     void updateStatusBarPage();
 
     /**
@@ -579,7 +584,7 @@ private:
     SelectionMode::BottomBar *m_selectionModeBottomBar;
 
     DolphinStatusBar *m_statusBar;
-    QPointer<QWidget> m_statusBarPage; // holds m_statusBar in the main window
+    QPointer<QWidget> m_statusBarPage; // VBD: contains m_statusBar when it is in the main window
     QTimer *m_statusBarTimer; // Triggers a delayed update
     QElapsedTimer m_statusBarTimestamp; // Time in ms since last update
 

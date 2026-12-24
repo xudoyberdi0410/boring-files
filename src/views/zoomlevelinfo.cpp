@@ -28,7 +28,7 @@ int ZoomLevelInfo::iconSizeForZoomLevel(int level)
         size = KIconLoader::SizeSmall;
         break;
     case 1:
-        size = 24; // VBD: the row icon size; with 22 any view change shrank the rows
+        size = 24; // VBD: our default size. With 22 the rows became smaller after any change of the view
         break;
     case 2:
         size = KIconLoader::SizeMedium;

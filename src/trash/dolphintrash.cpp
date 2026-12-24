@@ -93,7 +93,7 @@ KIO::DeleteOrTrashJob *Trash::empty(QWidget *window)
 {
     using Iface = KIO::AskUserActionInterface;
     auto *emptyJob = new KIO::DeleteOrTrashJob(QList<QUrl>{}, Iface::EmptyTrash, Iface::DefaultConfirmation, window);
-    emptyJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window)); // VBD: own question
+    emptyJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, window)); // VBD: so that our window asks the question
     QObject::connect(emptyJob, &KJob::result, emptyJob, [emptyJob] {
         if (!emptyJob->error()) {
             notifyEmptied();

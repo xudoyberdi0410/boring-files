@@ -35,7 +35,8 @@ PlacesPanel::PlacesPanel(QWidget *parent)
     : KFilePlacesView(parent)
 {
     m_vbdDelegate = new VbdPlacesDelegate(this);
-    // VBD: only draws. KFilePlacesView needs its own class in itemDelegate() and crashes on a click without it
+    // VBD: a delegate for the column paints instead of itemDelegate(). KFilePlacesView needs its own class there, or it crashes
+    // on a click
     setItemDelegateForColumn(0, m_vbdDelegate);
     setDropOnPlaceEnabled(true);
     connect(this, &PlacesPanel::urlsDropped, this, &PlacesPanel::slotUrlsDropped);
@@ -165,7 +166,7 @@ void PlacesPanel::dragMoveEvent(QDragMoveEvent *event)
 
 void PlacesPanel::slotConfigureTrash()
 {
-    Q_EMIT trashSettingsRequested(); // VBD: one window of settings for all
+    Q_EMIT trashSettingsRequested(); // VBD: the main window opens its settings, so that there is only one such window
 }
 
 void PlacesPanel::slotUrlsDropped(const QUrl &dest, QDropEvent *event, QWidget *parent)
@@ -185,7 +186,7 @@ void PlacesPanel::slotContextMenuAboutToShow(const QModelIndex &index, QMenu *me
     auto *placesModel = static_cast<KFilePlacesModel *>(model());
     const QUrl url = placesModel->url(index);
 
-    // VBD: KIO gives "Hide" and "Hide Section" the same icon, the section one comes last
+    // VBD: "Hide" and "Hide Section" have the same icon in KIO. Give another one to "Hide Section", which is the last of them
     QList<QAction *> hideActions;
     for (QAction *action : menu->actions()) {
         if (action->icon().name() == QLatin1String("hint")) {
@@ -197,7 +198,7 @@ void PlacesPanel::slotContextMenuAboutToShow(const QModelIndex &index, QMenu *me
     }
     const Solid::Device device = placesModel->deviceForIndex(index);
 
-    // VBD: KIO would ask with a window of its own
+    // VBD: replace "Empty Trash", because KIO would ask the question in its own window
     if (url.scheme() == QLatin1String("trash")) {
         const auto actions = menu->actions();
         for (QAction *action : actions) {

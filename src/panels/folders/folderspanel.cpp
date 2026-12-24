@@ -36,7 +36,7 @@
 
 namespace
 {
-// VBD: rows close in height to the places panel
+/** VBD: a tree with rows that are almost as high as in the places panel. */
 class FolderTreeView : public KFileItemListView
 {
 public:

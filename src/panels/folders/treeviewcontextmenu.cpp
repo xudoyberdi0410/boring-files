@@ -195,7 +195,7 @@ void TreeViewContextMenu::moveToTrash()
 {
     using Iface = KIO::AskUserActionInterface;
     auto *deleteJob = new KIO::DeleteOrTrashJob(QList{m_fileItem.url()}, Iface::Trash, Iface::DefaultConfirmation, m_parent);
-    deleteJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, m_parent)); // VBD: own question
+    deleteJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, m_parent)); // VBD: so that our window asks the question
     deleteJob->start();
 }
 
@@ -203,7 +203,7 @@ void TreeViewContextMenu::deleteItem()
 {
     using Iface = KIO::AskUserActionInterface;
     auto *deleteJob = new KIO::DeleteOrTrashJob(QList{m_fileItem.url()}, Iface::Delete, Iface::DefaultConfirmation, m_parent);
-    deleteJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, m_parent)); // VBD: own question
+    deleteJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, m_parent)); // VBD: so that our window asks the question
     deleteJob->start();
 }
 

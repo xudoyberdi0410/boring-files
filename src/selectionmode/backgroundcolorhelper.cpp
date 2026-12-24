@@ -75,7 +75,8 @@ void BackgroundColorHelper::slotPaletteChanged()
 
 void BackgroundColorHelper::updateBackgroundColor()
 {
-    // VBD: a light touch of the accent; the mix of its hue with green gave turquoise
+    // VBD: the color of the window with a little of the accent color. Dolphin mixes the accent color with green, and that gave
+    // turquoise in our theme
     const auto colorScheme = KColorScheme(QPalette::Normal, KColorScheme::Window);
     m_backgroundColor = KColorUtils::mix(colorScheme.background().color(), colorScheme.foreground(KColorScheme::ActiveText).color(), 0.14);
 }

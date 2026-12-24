@@ -120,6 +120,7 @@ private Q_SLOTS:
     void slotHasVideoChanged(bool hasVideo);
 
 private:
+    /** VBD: Shows the names of the properties in a lighter color, and a hint in the empty field for the comment. */
     void tidyMetaData();
 
     /**

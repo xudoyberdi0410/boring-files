@@ -58,7 +58,7 @@ TopBar::TopBar(QWidget *parent)
     auto contentsMargins = layout->contentsMargins();
     m_preferredHeight = contentsMargins.top() + m_label->sizeHint().height() + contentsMargins.bottom();
     m_closeButton->setFixedHeight(m_preferredHeight);
-    layout->setContentsMargins(0, 0, 9, 0); // VBD: the card with the files is 5 px narrower than the view
+    layout->setContentsMargins(0, 0, 9, 0); // VBD: the area with the files is 5 px narrower than the view
 
     layout->addStretch();
     layout->addWidget(m_label);

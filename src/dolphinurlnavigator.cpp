@@ -104,7 +104,7 @@ void DolphinUrlNavigator::setVisualState(const VisualState &visualState)
     if (!visualState.isUrlEditable) {
         return;
     }
-    m_offerList = false; // the text may be half typed, it comes back as it was
+    m_offerList = false; // VBD: do not open the list, the user may have typed only a part of the address
     editor()->lineEdit()->setText(visualState.text);
     if (visualState.hasFocus) {
         editor()->lineEdit()->setFocus();
@@ -155,7 +155,7 @@ void DolphinUrlNavigator::setupAddressField()
     field->setClearButtonEnabled(false);
     field->installEventFilter(this);
     setPlaceholderText(QString());
-    setSupportedSchemes({QStringLiteral("file")}); // with a single scheme its button never shows up, the list has them all
+    setSupportedSchemes({QStringLiteral("file")}); // KUrlNavigator hides its button for the schemes when there is only one. Our list has all of them
 
     m_list = new VbdAddressList(this);
     static_cast<KLineEdit *>(field)->setCompletionBox(m_list);
@@ -166,11 +166,11 @@ void DolphinUrlNavigator::setupAddressField()
             m_list->clearRows();
         }
         if (text.isEmpty()) {
-            offerList(); // later: KLineEdit hides the list after this signal
+            offerList(); // it opens the list later, because KLineEdit hides it after this signal
         }
     });
     connect(m_list, &KCompletionBox::textActivated, this, [this](const QString &text) {
-        if (!text.endsWith(QLatin1String("://"))) { // a server still needs its name
+        if (!text.endsWith(QLatin1String("://"))) { // the user still has to type the name of the server
             Q_EMIT editor()->returnPressed(text);
         }
     });
@@ -186,7 +186,7 @@ void DolphinUrlNavigator::setupAddressField()
     });
 
     connect(this, &KUrlNavigator::editableStateChanged, this, [this](bool editable) {
-        // the button is the empty space behind the folders, in the field it was a check mark that repeated Enter
+        // This button is the empty space after the folders. In the field it would be a check mark that does the same as Enter
         const auto buttons = findChildren<QAbstractButton *>(Qt::FindDirectChildrenOnly);
         for (QAbstractButton *button : buttons) {
             if (button->inherits("KDEPrivate::KUrlNavigatorToggleButton")) {
@@ -195,7 +195,7 @@ void DolphinUrlNavigator::setupAddressField()
         }
         if (editable) {
             m_opening = false;
-            m_offerList = locationUrl().scheme() != QLatin1String("remote"); // "Network" opens the field by itself
+            m_offerList = locationUrl().scheme() != QLatin1String("remote"); // for "Network" KUrlNavigator opens the field without being asked
             if (m_offerList) {
                 editor()->lineEdit()->selectAll();
                 offerList();
@@ -225,7 +225,7 @@ void DolphinUrlNavigator::leaveFieldWithoutFocus()
     if (!isUrlEditable() || GeneralSettings::editableUrl() || editor()->lineEdit()->hasFocus() || locationUrl().scheme() == QLatin1String("remote")) {
         return;
     }
-    // switching the mode moves the focus, give it back to what was clicked
+    // Without the field the focus would move, but it should stay where the user has clicked
     const QPointer<QWidget> target = QApplication::focusWidget();
     setUrlEditable(false);
     if (target) {
@@ -238,7 +238,8 @@ bool DolphinUrlNavigator::eventFilter(QObject *watched, QEvent *event)
     if (!m_list) {
         return KUrlNavigator::eventFilter(watched, event);
     }
-    // no pencil over the empty space: the text cursor there already says that a click edits the address
+    // Do not paint a pencil in the empty space after the folders. The shape of the pointer already tells that a click there
+    // edits the address
     if (event->type() == QEvent::Paint && watched->inherits("KDEPrivate::KUrlNavigatorToggleButton")) {
         return true;
     }
@@ -250,7 +251,7 @@ bool DolphinUrlNavigator::eventFilter(QObject *watched, QEvent *event)
         }
         return false;
     }
-    if (watched != editor()) { // the combo box has the focus and hands the keys over to the field
+    if (watched != editor()) { // the editor is a combo box. It has the focus and gives the keys to the field
         return KUrlNavigator::eventFilter(watched, event);
     }
     switch (event->type()) {
@@ -269,7 +270,7 @@ bool DolphinUrlNavigator::eventFilter(QObject *watched, QEvent *event)
         break;
     case QEvent::KeyPress: {
         const int key = static_cast<QKeyEvent *>(event)->key();
-        // one Escape is enough, whatever is open or half typed
+        // Leave the field at once, even if the list is open or something is typed
         if (key == Qt::Key_Escape) {
             m_list->hide();
             if (GeneralSettings::editableUrl()) {
@@ -280,7 +281,7 @@ bool DolphinUrlNavigator::eventFilter(QObject *watched, QEvent *event)
             }
             return true;
         }
-        // the combo box would switch to another address without showing the choice
+        // The combo box would go to the next address in its history without showing a list
         if ((key == Qt::Key_Down || key == Qt::Key_Up) && !m_list->isVisible()) {
             m_list->showStart();
             return true;
@@ -288,7 +289,7 @@ bool DolphinUrlNavigator::eventFilter(QObject *watched, QEvent *event)
         break;
     }
     case QEvent::Wheel:
-        return true; // same here, and it would open that address at once
+        return true; // the combo box would even open the next address at once
     default:
         break;
     }

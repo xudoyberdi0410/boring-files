@@ -40,7 +40,7 @@
 
 namespace
 {
-/** VBD: secondary text, the smallest font of the system is too small for a whole panel */
+/** VBD: the font for the information about the file. The smallest font of the system is too small for so much text. */
 QFont metaDataFont()
 {
     QFont font = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
@@ -505,7 +505,6 @@ void InformationPanelContent::setNameLabelText(const QString &text)
 
 void InformationPanelContent::tidyMetaData()
 {
-    // VBD: quiet names on the left, and a field for the comment that says what it is
     const auto children = m_metaDataWidget->findChildren<QWidget *>(Qt::FindDirectChildrenOnly);
     for (QWidget *child : children) {
         if (auto *label = qobject_cast<QLabel *>(child); label && label->objectName().startsWith(QLatin1String("L_"))) {

@@ -26,8 +26,9 @@ public:
     ~KFileItemListWidgetInformant() override;
 
     /**
-     * VBD: dates, sizes and types get a width that depends on the font only. Folder sizes and types
-     * are loaded after the folder is shown, columns that follow them would jump.
+     * VBD: For dates, sizes and types the width depends only on the font and not on the items.
+     *
+     * The sizes and types of folders are loaded after the folder is shown, so the columns would jump otherwise.
      */
     qreal preferredRoleColumnWidth(const QByteArray &role, int index, const KItemListView *view) const override;
 
@@ -41,9 +42,10 @@ protected:
     friend class KItemListDelegateAccessible;
 
 private:
+    /** VBD: The width of the longest usual text of \a role, or 0 if the width depends on the items. */
     qreal fixedTextWidth(const QByteArray &role, const QFont &font) const;
 
-    mutable QHash<QString, qreal> m_fixedTextWidths;
+    mutable QHash<QString, qreal> m_fixedTextWidths; // VBD: results of fixedTextWidth()
 };
 
 /**

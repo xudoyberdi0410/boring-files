@@ -18,7 +18,7 @@ KItemListRoleEditor::KItemListRoleEditor(QWidget *parent)
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setAcceptRichText(false);
-    // VBD: a field with a border, see event()
+    // VBD: event() paints the background and the border
     setFrameShape(QFrame::NoFrame);
     setViewportMargins(HorizontalMargin, VerticalMargin, HorizontalMargin, VerticalMargin);
     viewport()->setAutoFillBackground(false);
