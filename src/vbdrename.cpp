@@ -44,25 +44,53 @@ QUrl withName(const QUrl &folder, const QString &name)
 }
 
 /**
- * Renames one after another. Unlike KIO::BatchRenameJob it stops when a name has been taken in the meantime: that one
- * asks what to do, and an item skipped there is taken for a renamed one when undoing.
- * After an error or a stop the item with a temporary name gets a real one, its file would seem lost otherwise.
+ * Where \a folder is after some folders have been renamed: it can be one of them or be inside of them.
+ * \a newNames has the new name for the old url of each.
+ */
+QUrl renamedFolder(const QUrl &folder, const QHash<QUrl, QString> &newNames)
+{
+    QString path = folder.path();
+    // From the last part of the path to the first, so that everything before a part still has its old name
+    qsizetype end = path.size() - 1;
+    while (end > 0) {
+        const qsizetype start = path.lastIndexOf(QLatin1Char('/'), end - 1) + 1;
+        QUrl url = folder;
+        url.setPath(path.left(end));
+        const auto name = newNames.constFind(url);
+        if (name != newNames.constEnd()) {
+            path.replace(start, end - start, *name);
+        }
+        end = start - 1;
+    }
+    QUrl result = folder;
+    result.setPath(path);
+    return result;
+}
+
+/**
+ * Renames one item after another.
+ *
+ * KIO::BatchRenameJob asks what to do when a name has been taken in the meantime, and an item skipped there counts as
+ * a renamed one when undoing. This job stops with an error instead.
+ *
+ * After an error or a stop one item may be left with a temporary name. That name is hidden and the file would seem
+ * lost, so the job gives the item a visible name before it ends.
  */
 class RenameJob : public KIO::Job
 {
 public:
-    explicit RenameJob(const QList<std::pair<QUrl, QUrl>> &steps)
+    explicit RenameJob(const VbdRenamePlan::Steps &steps)
         : m_steps(steps)
     {
         setTotalAmount(KJob::Items, steps.size());
         if (steps.size() > 1) {
             KIO::getJobTracker()->registerJob(this);
         }
-        QMetaObject::invokeMethod(this, &RenameJob::next, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, &RenameJob::startNextStep, Qt::QueuedConnection);
     }
 
-    /** What has really happened, in this order. */
-    QList<std::pair<QUrl, QUrl>> done() const
+    /** What has really been renamed. After an error or a stop this can differ from the first of the planned steps. */
+    VbdRenamePlan::Steps doneSteps() const
     {
         return m_done;
     }
@@ -70,11 +98,14 @@ public:
     QString errorString() const override
     {
         const QString text = KIO::Job::errorString();
-        return m_lost.isEmpty() ? text : text + QLatin1String("\n\n") + m_lost;
+        return m_hiddenItemText.isEmpty() ? text : text + QLatin1String("\n\n") + m_hiddenItemText;
     }
 
 protected:
-    /** The step that runs now is waited for: nobody could tell whether it was done, and there may be a name to give back. */
+    /**
+     * Refuses to be killed at once and stops after the current step instead. If that step was killed, nobody could tell
+     * whether it was done, and an item with a temporary name still has to get a visible one.
+     */
     bool doKill() override
     {
         m_stopped = true;
@@ -87,20 +118,23 @@ protected:
     void slotResult(KJob *job) override
     {
         removeSubjob(job);
-        if (!m_temporary.isEmpty()) {
-            triedToPutBack(job);
+        const bool restoring = !m_temporaryUrl.isEmpty();
+        if (restoring) {
+            finishRestoring(job);
         } else if (job->error()) {
             setError(job->error());
             setErrorText(job->errorText());
-            putBack();
+            restoreTemporary();
         } else {
             m_done << m_steps.at(m_done.size());
-            next();
+            startNextStep();
         }
     }
 
 private:
-    void next()
+    static constexpr int MaxRestoreAttempts = 100;
+
+    void startNextStep()
     {
         const qsizetype count = m_done.size();
         setProcessedAmount(KJob::Items, count);
@@ -118,13 +152,13 @@ private:
         }
         if (m_stopped) {
             setError(KJob::KilledJobError);
-            putBack();
+            restoreTemporary();
             return;
         }
-        move(from, to);
+        startMoving(from, to);
     }
 
-    void move(const QUrl &from, const QUrl &to)
+    void startMoving(const QUrl &from, const QUrl &to)
     {
         KIO::CopyJob *job = KIO::moveAs(from, to, KIO::HideProgressInfo);
         job->setUiDelegate(nullptr);
@@ -132,86 +166,140 @@ private:
         addSubjob(job);
     }
 
-    void putBack()
+    // ---- The item with a temporary name
+
+    /** Starts to give it a visible name. Ends the job when there is no such item. */
+    void restoreTemporary()
     {
-        // only a step that takes an item from its temporary name begins where another one has ended
-        QHash<QUrl, QUrl> origins;
+        // An item has a temporary name when it was moved there and the step that moves it on is still to be done.
+        // No other step begins where a done one has ended.
+        QHash<QUrl, QUrl> oldUrls;
         for (const auto &[from, to] : std::as_const(m_done)) {
-            origins.insert(to, from);
+            oldUrls.insert(to, from);
         }
         for (qsizetype i = m_done.size(); i < m_steps.size(); ++i) {
             const auto &[from, to] = m_steps.at(i);
-            const auto origin = origins.constFind(from);
-            if (origin != origins.constEnd()) {
-                m_temporary = from;
-                m_old = *origin;
-                m_new = to;
-                m_place = m_old;
-                move(m_temporary, m_place);
+            const auto oldUrl = oldUrls.constFind(from);
+            if (oldUrl != oldUrls.constEnd()) {
+                m_temporaryUrl = from;
+                m_oldUrl = *oldUrl;
+                m_newUrl = to;
+                tryToRestore(m_oldUrl);
                 return;
             }
         }
         emitResult();
     }
 
-    void triedToPutBack(KJob *job)
+    void tryToRestore(const QUrl &url)
     {
-        if (!job->error()) {
-            m_done.removeIf([this](const auto &step) { // another item had this name before, but that one is gone
-                return step.second == m_place;
-            });
-            const auto hiding = std::find_if(m_done.begin(), m_done.end(), [this](const auto &step) {
-                return step.second == m_temporary;
-            });
-            const bool wasNeeded = std::any_of(m_done.cbegin(), m_done.cend(), [this](const auto &step) {
-                return step.first == m_place;
-            });
-            if (m_place == m_old) {
-                m_done.erase(hiding);
-            } else if (wasNeeded) { // the item has to make room for another one when undoing
-                m_done << std::pair(m_temporary, m_place);
-            } else {
-                hiding->second = m_place;
-            }
-            emitResult();
-            return;
-        }
-
-        const int error = job->error();
-        const bool taken = error == KIO::ERR_FILE_ALREADY_EXIST || error == KIO::ERR_DIR_ALREADY_EXIST || error == KIO::ERR_IDENTICAL_FILES;
-        ++m_tries;
-        if (m_tries == 1) {
-            m_place = m_new;
-        } else if (m_tries == 2 || (taken && m_tries < 100)) {
-            const QString name = m_tries == 2 ? m_old.fileName() : m_place.fileName();
-            m_place = withName(m_old.adjusted(QUrl::RemoveFilename), KFileUtils::makeSuggestedName(name));
-        } else {
-            if (this->error() == KJob::KilledJobError) { // nothing is shown for it
-                setError(error);
-                setErrorText(job->errorText());
-            }
-            m_lost = i18nc("@info %1 is the old name of a file, %2 is where it is now",
-                           "“%1” could not get its name back. It is here now: %2",
-                           m_old.fileName(),
-                           m_temporary.toDisplayString(QUrl::PreferLocalFile));
-            emitResult();
-            return;
-        }
-        move(m_temporary, m_place);
+        m_triedUrl = url;
+        startMoving(m_temporaryUrl, url);
     }
 
-    const QList<std::pair<QUrl, QUrl>> m_steps;
-    QList<std::pair<QUrl, QUrl>> m_done;
+    /** Tries the old name, then the new one, then "name (1)", "name (2)" and so on while these are taken. */
+    void finishRestoring(KJob *job)
+    {
+        if (!job->error()) {
+            recordRestored();
+            emitResult();
+            return;
+        }
+        const int error = job->error();
+        const bool taken = error == KIO::ERR_FILE_ALREADY_EXIST || error == KIO::ERR_DIR_ALREADY_EXIST || error == KIO::ERR_IDENTICAL_FILES;
+        ++m_failedAttempts;
+        if (m_failedAttempts == 1) {
+            tryToRestore(m_newUrl);
+        } else if (m_failedAttempts == 2) {
+            tryToRestore(withNextNumber(m_oldUrl));
+        } else if (taken && m_failedAttempts < MaxRestoreAttempts) {
+            tryToRestore(withNextNumber(m_triedUrl));
+        } else {
+            giveUpRestoring(job);
+        }
+    }
+
+    static QUrl withNextNumber(const QUrl &url)
+    {
+        return withName(url.adjusted(QUrl::RemoveFilename), KFileUtils::makeSuggestedName(url.fileName()));
+    }
+
+    /** Changes the done steps so that undoing them finds the item under its visible name. */
+    void recordRestored()
+    {
+        // An item that was given this name before is gone, or the name would not have been free
+        m_done.removeIf([this](const auto &step) {
+            return step.second == m_triedUrl;
+        });
+        const auto hiding = std::find_if(m_done.begin(), m_done.end(), [this](const auto &step) {
+            return step.second == m_temporaryUrl;
+        });
+        const bool anotherHadThisName = std::any_of(m_done.cbegin(), m_done.cend(), [this](const auto &step) {
+            return step.first == m_triedUrl;
+        });
+        if (m_triedUrl == m_oldUrl) {
+            m_done.erase(hiding);
+        } else if (anotherHadThisName) {
+            // Undoing goes backwards, so this item leaves the name before the other one gets it back
+            m_done << std::pair(m_temporaryUrl, m_triedUrl);
+        } else {
+            hiding->second = m_triedUrl;
+        }
+    }
+
+    /** Ends the job and tells where the item is. */
+    void giveUpRestoring(KJob *job)
+    {
+        if (this->error() == KJob::KilledJobError) { // a stop shows no message, but this one has to be seen
+            setError(job->error());
+            setErrorText(job->errorText());
+        }
+        m_hiddenItemText = i18nc("@info %1 is the old name of a file, %2 is where it is now",
+                                 "“%1” could not get its name back. It is here now: %2",
+                                 m_oldUrl.fileName(),
+                                 m_temporaryUrl.toDisplayString(QUrl::PreferLocalFile));
+        emitResult();
+    }
+
+    const VbdRenamePlan::Steps m_steps;
+    VbdRenamePlan::Steps m_done;
     bool m_stopped = false;
 
-    // the item that gets a real name back
-    QUrl m_temporary;
-    QUrl m_old;
-    QUrl m_new;
-    QUrl m_place; // the name that is tried now
-    int m_tries = 0;
-    QString m_lost;
+    // the item with a temporary name, set while it gets a visible one
+    QUrl m_temporaryUrl;
+    QUrl m_oldUrl;
+    QUrl m_newUrl;
+    QUrl m_triedUrl;
+    int m_failedAttempts = 0;
+    QString m_hiddenItemText; // where the item is, when no name was possible
 };
+
+/**
+ * Lets the user undo \a done.
+ *
+ * KIO undoes the steps in the order they are recorded in, not backwards. That fails when a file has taken the name of
+ * another one, so a job that does nothing records them, the last one first.
+ */
+void recordForUndo(const VbdRenamePlan::Steps &done)
+{
+    if (done.isEmpty()) {
+        return;
+    }
+    const VbdRenamePlan::Steps backwards(done.crbegin(), done.crend());
+    QList<QUrl> sources;
+    for (const auto &[from, to] : backwards) {
+        sources << from;
+    }
+    const auto same = [](QStringView name) {
+        return name.toString();
+    };
+    KIO::BatchRenameJob *record = KIO::batchRenameWithFunction(QList<QUrl>(), same, KIO::HideProgressInfo);
+    const QUrl folder = sources.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::BatchRename, sources, folder, record);
+    for (const auto &[from, to] : backwards) {
+        Q_EMIT record->fileRenamed(from, to);
+    }
+}
 }
 
 // ---- VbdRenameRule
@@ -435,30 +523,33 @@ QList<QUrl> VbdRenamePlan::finalUrls() const
     }
     QList<QUrl> folders;
     for (const Folder &folder : m_folders) {
-        QString path = folder.url.path();
-        // from the end, so that the part before is still the old one
-        for (qsizetype end = path.size() - 1, start; end > 0; end = start - 1) {
-            start = path.lastIndexOf(QLatin1Char('/'), end - 1) + 1;
-            QUrl url = folder.url;
-            url.setPath(path.left(end));
-            const auto name = newNames.constFind(url);
-            if (name != newNames.constEnd()) {
-                path.replace(start, end - start, *name);
-            }
-        }
-        QUrl url = folder.url;
-        url.setPath(path);
-        folders << url;
+        folders << renamedFolder(folder.url, newNames);
     }
     QList<QUrl> urls;
     for (int i = 0; i < m_entries.size(); ++i) {
         const int folder = m_entries.at(i).folder;
-        urls << (folders.at(folder) == m_folders.at(folder).url ? newUrl(i) : withName(folders.at(folder), newName(i)));
+        const bool moved = folders.at(folder) != m_folders.at(folder).url;
+        urls << (moved ? withName(folders.at(folder), newName(i)) : newUrl(i));
     }
     return urls;
 }
 
-QList<std::pair<QUrl, QUrl>> VbdRenamePlan::steps() const
+/** The order to rename in: an item cannot be found any more once a folder above it has a new name. */
+QList<int> VbdRenamePlan::deepestFirst() const
+{
+    QList<qsizetype> depths;
+    for (const Folder &folder : m_folders) {
+        depths << folder.url.path().count(QLatin1Char('/'));
+    }
+    QList<int> order(m_entries.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+        return depths.at(m_entries.at(a).folder) > depths.at(m_entries.at(b).folder);
+    });
+    return order;
+}
+
+VbdRenamePlan::Steps VbdRenamePlan::steps() const
 {
     QHash<std::pair<int, QString>, int> owners;
     for (int i = 0; i < m_entries.size(); ++i) {
@@ -473,24 +564,15 @@ QList<std::pair<QUrl, QUrl>> VbdRenamePlan::steps() const
         return owner == i ? -1 : owner;
     };
 
-    QList<std::pair<QUrl, QUrl>> steps;
+    Steps steps;
     enum State : char {
         Waiting,
         OnPath,
         Done,
     };
     QList<State> states(m_entries.size(), Waiting);
-    // the deepest first: an item is not found any more when its folder has got a new name
-    QList<qsizetype> depths;
-    for (const Folder &folder : m_folders) {
-        depths << folder.url.path().count(QLatin1Char('/'));
-    }
-    QList<int> order(m_entries.size());
-    std::iota(order.begin(), order.end(), 0);
-    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-        return depths.at(m_entries.at(a).folder) > depths.at(m_entries.at(b).folder);
-    });
-    for (const int start : std::as_const(order)) {
+    const QList<int> order = deepestFirst();
+    for (const int start : order) {
         if (states.at(start) != Waiting || !isChanged(start)) {
             continue;
         }
@@ -576,27 +658,22 @@ void VbdRename::start(const VbdRenamePlan &plan)
     auto *job = new RenameJob(plan.steps());
     KJobWidgets::setWindow(job, m_parent);
     connect(job, &KJob::result, this, [this, job, urls] {
-        // KIO undoes the steps in the order they are recorded in, not backwards. That fails when a file has taken the name
-        // of another one, so a job that does nothing records them, the last one first. After an error or a stop those done can be undone.
-        QList<std::pair<QUrl, QUrl>> done = job->done();
-        std::reverse(done.begin(), done.end());
-        if (!done.isEmpty()) {
-            QList<QUrl> sources;
-            for (const auto &step : std::as_const(done)) {
-                sources << step.first;
-            }
-            const auto same = [](QStringView name) {
-                return name.toString();
-            };
-            KIO::BatchRenameJob *record = KIO::batchRenameWithFunction(QList<QUrl>(), same, KIO::HideProgressInfo);
-            const QUrl folder = sources.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
-            KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::BatchRename, sources, folder, record);
-            for (const auto &[from, to] : std::as_const(done)) {
-                Q_EMIT record->fileRenamed(from, to);
-            }
-        }
+        recordForUndo(job->doneSteps()); // after an error or a stop too
         finish(job, urls);
     });
+}
+
+bool VbdRename::reusesOldNames(const QList<QUrl> &oldUrls, const QList<QUrl> &newUrls)
+{
+    const QSet<QUrl> before(oldUrls.cbegin(), oldUrls.cend());
+    for (qsizetype i = 0; i < oldUrls.size(); ++i) {
+        const QUrl &oldUrl = oldUrls.at(i);
+        const QUrl url = withName(oldUrl.adjusted(QUrl::RemoveFilename), newUrls.at(i).fileName());
+        if (url != oldUrl && before.contains(url)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void VbdRename::finish(KJob *job, const QList<QUrl> &urls)

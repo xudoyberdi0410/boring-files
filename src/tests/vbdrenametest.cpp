@@ -36,7 +36,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-/** Does something as soon as some steps of a job are done, before the next one starts. */
+/** Calls \a action once, when \a steps steps of a job are done and the next one has not started yet. */
 class AfterSteps : public KJobTrackerInterface
 {
 public:
@@ -57,7 +57,7 @@ public:
     {
         connect(job, &KJob::processedAmountChanged, this, [this](KJob *job, KJob::Unit, qulonglong amount) {
             if (int(amount) == m_steps && !m_done) {
-                m_done = true; // undoing is a job too
+                m_done = true; // not again for the job that undoes the steps
                 m_action(job);
             }
         });
@@ -114,7 +114,7 @@ private Q_SLOTS:
 private:
     KFileItemList create(const QStringList &names, bool folders = false);
     QStringList contents() const; // "name=what was written into it"
-    QStringList tree() const; // the same with the folders below, "folder/name=..."
+    QStringList tree() const; // the same for the files in all folders below, "folder/name=what was written into it"
     void undo();
     static VbdRenameRule newName(const QString &name, int first = 1, int digits = 1);
 
@@ -363,9 +363,9 @@ void VbdNamesTest::undoesWhatWasDoneBeforeAnError()
 void VbdNamesTest::circleWithAnError_data()
 {
     QTest::addColumn<QStringList>("before");
-    QTest::addColumn<int>("steps"); // files go and come after so many of them
-    QTest::addColumn<QStringList>("gone");
-    QTest::addColumn<QStringList>("added");
+    QTest::addColumn<int>("steps"); // when so many are done, something else changes the folder
+    QTest::addColumn<QStringList>("gone"); // the files it removes
+    QTest::addColumn<QStringList>("added"); // the files it makes
     QTest::addColumn<QStringList>("after");
     QTest::addColumn<QStringList>("undone"); // empty when there is nothing to undo
 
@@ -477,7 +477,7 @@ void VbdNamesTest::circleThatCannotBePutBack()
 void VbdNamesTest::circleStopped_data()
 {
     QTest::addColumn<int>("steps");
-    QTest::addColumn<bool>("whileRunning"); // the next step has begun
+    QTest::addColumn<bool>("whileRunning"); // stopped in the middle of the next step, not before it
     QTest::addColumn<QStringList>("after");
 
     // 2 → temporary, 3 → 2, 1 → 3, temporary → 1
@@ -758,7 +758,7 @@ void VbdNamesTest::viewShowsAFolderAndWhatIsInside()
     view.renameSelectedItems();
     auto *dialog = view.findChild<VbdRenameDialog *>();
     QVERIFY(dialog);
-    if (numbers) { // 1 takes the old name of 2, and the folder gets another name too
+    if (numbers) { // the file 1 takes the old name of the file 2, and their folder is renamed too
         dialog->m_way->button(VbdRenameRule::NewName)->click();
         dialog->m_name->setText("#");
         dialog->m_first->setValue(1);

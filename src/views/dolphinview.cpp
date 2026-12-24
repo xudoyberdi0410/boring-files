@@ -921,16 +921,8 @@ void DolphinView::renameSelectedItems()
             // The model may have already been updated, so it's possible that we don't find the old items.
             KFileItemModel *model = activeModel();
             // VBD: when an item has taken the old name of another one, the url does not tell which of them the model means
-            const QList<QUrl> itemUrls = items.urlList();
-            const QSet<QUrl> oldUrls(itemUrls.cbegin(), itemUrls.cend());
-            bool shifted = false;
-            for (int i = 0; i < items.count() && !shifted; ++i) {
-                // in the old folder: that may have been renamed together with what is inside
-                QUrl url = itemUrls[i].adjusted(QUrl::RemoveFilename);
-                url.setPath(url.path() + urls[i].fileName());
-                shifted = url != itemUrls[i] && oldUrls.contains(url);
-            }
-            for (int i = 0; i < items.count() && !shifted; ++i) {
+            const bool ambiguous = VbdRename::reusesOldNames(items.urlList(), urls);
+            for (int i = 0; i < items.count() && !ambiguous; ++i) {
                 const int index = model->index(items[i]);
                 if (index >= 0) {
                     SmallHash data;

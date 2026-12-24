@@ -15,6 +15,8 @@
 #include <QSet>
 #include <QUrl>
 
+#include <utility>
+
 class KJob;
 class QWidget;
 
@@ -67,6 +69,9 @@ public:
         Taken, // by something that is not renamed
     };
 
+    /** Renames in the order they are done in, each from one url to another. */
+    using Steps = QList<std::pair<QUrl, QUrl>>;
+
     explicit VbdRenamePlan(const KFileItemList &items);
 
     const KFileItemList &items() const;
@@ -81,7 +86,7 @@ public:
 
     QString oldName(int index) const;
     QString newName(int index) const;
-    QUrl newUrl(int index) const; // while the folders of the item have their old names
+    QUrl newUrl(int index) const; // in the folder as it is called now, see finalUrls()
     bool isChanged(int index) const;
     bool becomesHidden(int index) const;
     Problem problem(int index) const;
@@ -90,14 +95,14 @@ public:
     int problems() const;
     int firstProblem() const;
 
-    /** Where the items are when everything is renamed, the folders they are in too. */
+    /** Where the items are after all steps. Differs from newUrl() when a folder is renamed together with items inside it. */
     QList<QUrl> finalUrls() const;
 
     /**
      * Items can take the names of each other: those in the way go first, circles are cut with a temporary name.
-     * What is inside of a folder goes before the folder.
+     * The items inside a folder go before the folder itself.
      */
-    QList<std::pair<QUrl, QUrl>> steps() const;
+    Steps steps() const;
 
 private:
     struct Folder {
@@ -116,6 +121,7 @@ private:
     };
 
     void check();
+    QList<int> deepestFirst() const;
     QString key(int folder, const QString &name) const;
 
     const KFileItemList m_items;
@@ -140,6 +146,12 @@ public:
 
     /** Renames without a window. */
     void start(const VbdRenamePlan &plan);
+
+    /**
+     * Whether an item has got a name that another one of the items had before. The old url does not tell then which of
+     * the two is meant. Only the names are compared, a folder above the items may have been renamed too.
+     */
+    static bool reusesOldNames(const QList<QUrl> &oldUrls, const QList<QUrl> &newUrls);
 
 Q_SIGNALS:
     /** One url for each item, in the order of the items. */
