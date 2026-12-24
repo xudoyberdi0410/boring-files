@@ -1986,6 +1986,15 @@ public:
     {
         if (KIO::getJobTracker() == this) {
             KIO::setJobTracker(m_tracker);
+            return;
+        }
+        // the window of another item may have begun to watch after us, and goes on with our tracker then
+        auto *later = dynamic_cast<AccessWatch *>(KIO::getJobTracker());
+        while (later && later->m_tracker != this) {
+            later = dynamic_cast<AccessWatch *>(later->m_tracker);
+        }
+        if (later) {
+            later->m_tracker = m_tracker;
         }
     }
 
@@ -2002,7 +2011,7 @@ public:
 
 private:
     bool *const m_started;
-    KJobTrackerInterface *const m_tracker;
+    KJobTrackerInterface *m_tracker;
 };
 
 bool VbdProperties::isModified() const

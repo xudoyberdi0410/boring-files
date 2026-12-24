@@ -551,6 +551,11 @@ void VbdNamesTest::foldersAndWhatIsInside_data()
                                 << QStringList{"n a/n in/n x.txt=a/in/x.txt", "n a/n y.txt=a/y.txt", "n z.txt=z.txt"};
     QTest::newRow("circles") << QStringList{"2", "1"} << QStringList{"2/4.txt", "2/3.txt", "1/x.txt"} << newName("#")
                              << QStringList{"1/3.txt=2/4.txt", "1/4.txt=2/3.txt", "2/5.txt=1/x.txt"};
+    VbdRenameRule shorter;
+    shorter.way = VbdRenameRule::ReplaceText;
+    shorter.find = "10";
+    shorter.with = "1";
+    QTest::newRow("shorter name of another folder") << QStringList{"100", "10"} << QStringList{"100/x.txt"} << shorter << QStringList{"10/x.txt=100/x.txt"};
 }
 
 void VbdNamesTest::foldersAndWhatIsInside()

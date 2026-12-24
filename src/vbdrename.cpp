@@ -437,12 +437,12 @@ QList<QUrl> VbdRenamePlan::finalUrls() const
     for (const Folder &folder : m_folders) {
         QString path = folder.url.path();
         // from the end, so that the part before is still the old one
-        for (qsizetype end = path.size() - 1; end > 0; end = path.lastIndexOf(QLatin1Char('/'), end - 1)) {
+        for (qsizetype end = path.size() - 1, start; end > 0; end = start - 1) {
+            start = path.lastIndexOf(QLatin1Char('/'), end - 1) + 1;
             QUrl url = folder.url;
             url.setPath(path.left(end));
             const auto name = newNames.constFind(url);
             if (name != newNames.constEnd()) {
-                const qsizetype start = path.lastIndexOf(QLatin1Char('/'), end - 1) + 1;
                 path.replace(start, end - start, *name);
             }
         }

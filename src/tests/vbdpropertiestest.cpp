@@ -32,6 +32,8 @@
 #include <QTextEdit>
 #include <QTreeWidget>
 
+#include <memory>
+
 #include <sys/stat.h>
 
 class ForeignPlugin : public KPropertiesDialogPlugin
@@ -517,6 +519,27 @@ private Q_SLOTS:
         QTRY_VERIFY(!error.isEmpty());
         QVERIFY2(error.contains(QStringLiteral("a.txt")), qPrintable(error));
         QTRY_VERIFY(!m_dialog);
+    }
+
+    void twoWindowsSaveAtOnce()
+    {
+        KJobTrackerInterface *const tracker = KIO::getJobTracker();
+        open({file(QStringLiteral("a.txt"))});
+        setGroupRights(true);
+        const std::unique_ptr<KPropertiesDialog> first(m_dialog);
+        VbdProperties *const own = m_own;
+        m_dialog = nullptr;
+        open({file(QStringLiteral("b.txt"))});
+        setGroupRights(true);
+        for (VbdProperties *properties : {own, m_own}) {
+            properties->setBar(VbdProperties::Bar::Saving);
+            properties->checkSaving();
+            QVERIFY(properties->m_watch);
+        }
+        QTRY_VERIFY(!own->m_watch && !m_own->m_watch);
+        KJobTrackerInterface *const after = KIO::getJobTracker();
+        KIO::setJobTracker(tracker); // the other tests need it in any case
+        QCOMPARE(after, tracker);
     }
 
     /** Then KIO has nothing to do for the access and does not say so, but the rest has to be saved. */
