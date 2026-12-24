@@ -19,6 +19,8 @@
 #include <QUrl>
 #include <QVariant>
 
+#include <utility>
+
 class QMimeData;
 
 /**
@@ -101,7 +103,7 @@ public:
      *         as QVariant. The value is shown by an instance of KItemListGroupHeader.
      *         Per default an empty list is returned.
      */
-    virtual QList<QPair<int, QVariant>> groups() const;
+    virtual QList<std::pair<int, QVariant>> groups() const;
 
     /**
      * Expands the item with the index \a index if \a expanded is true.
@@ -229,7 +231,7 @@ Q_SIGNALS:
     void itemsRemoved(const KItemRangeList &itemRanges);
 
     /**
-     * Is emitted if one ore more items get moved.
+     * Is emitted if one or more items get moved.
      * @param itemRange      Item-range that gets moved to a new position.
      * @param movedToIndexes New positions for each element of the item-range.
      *

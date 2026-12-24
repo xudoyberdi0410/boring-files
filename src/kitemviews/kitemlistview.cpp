@@ -938,7 +938,7 @@ QPixmap KItemListView::createDragPixmap(const KItemSet &indexes) const
 
     if (indexes.count() == 1) {
         KItemListWidget *item = m_visibleItems.value(indexes.first());
-        QGraphicsView *graphicsView = scene()->views()[0];
+        QGraphicsView *graphicsView = scene()->views().constFirst();
         if (item && graphicsView) {
             pixmap = item->createDragPixmap(nullptr, graphicsView);
         }
@@ -1422,7 +1422,7 @@ void KItemListView::updateFont()
 {
     if (scene() && !scene()->views().isEmpty()) {
         KItemListStyleOption option = styleOption();
-        option.font = scene()->views().first()->font();
+        option.font = scene()->views().constFirst()->font();
         option.fontMetrics = QFontMetrics(option.font);
 
         setStyleOption(option);
@@ -1683,7 +1683,7 @@ void KItemListView::slotItemsMoved(const KItemRange &itemRange, const QList<int>
 
     /// Represents an item that was moved while being edited.
     struct MovedEditedItem {
-        int movedToIndex;
+        int movedToIndex = -1;
         QByteArray editedRole;
     };
     std::optional<MovedEditedItem> movedEditedItem;
@@ -2518,7 +2518,7 @@ void KItemListView::updateGroupHeaderForIndex(int firstItemIndex)
 {
     Q_ASSERT(m_grouped);
 
-    const QList<QPair<int, QVariant>> groups = model()->groups();
+    const QList<std::pair<int, QVariant>> groups = model()->groups();
     if (groups.isEmpty() || !groupHeaderCreator()) {
         return;
     }
@@ -2591,7 +2591,7 @@ int KItemListView::groupIndexForItem(int index) const
 {
     Q_ASSERT(m_grouped);
 
-    const QList<QPair<int, QVariant>> groups = model()->groups();
+    const QList<std::pair<int, QVariant>> groups = model()->groups();
     if (groups.isEmpty()) {
         return -1;
     }
@@ -2653,7 +2653,7 @@ void KItemListView::updateAlternateBackgroundForWidget(KItemListWidget *widget)
         if (m_grouped) {
             const int groupIndex = groupIndexForItem(index);
             if (groupIndex >= 0) {
-                const QList<QPair<int, QVariant>> groups = model()->groups();
+                const QList<std::pair<int, QVariant>> groups = model()->groups();
                 const int indexOfFirstGroupItem = groups[groupIndex].first;
                 const int relativeIndex = index - indexOfFirstGroupItem;
                 enabled = (relativeIndex & 0x1) > 0;

@@ -265,6 +265,38 @@ if(HAVE_BALOO)
     )
 endif()
 
+# The Qt and KDE Frameworks headers that most of Dolphin includes. Each family of targets that
+# compiles with the same flags parses them once, in the precompiled header of one of its targets.
+set(DOLPHIN_PRECOMPILED_HEADERS
+    <QAction>
+    <QApplication>
+    <QHash>
+    <QLabel>
+    <QList>
+    <QMenu>
+    <QObject>
+    <QPainter>
+    <QPointer>
+    <QString>
+    <QStyle>
+    <QTimer>
+    <QUrl>
+    <QVBoxLayout>
+    <QWidget>
+    <KConfigGroup>
+    <KFileItem>
+    <KLocalizedString>
+    <KSharedConfig>
+)
+# GCC uses a precompiled header only where every macro of its build is defined, so this target
+# builds the one of the position-independent targets without any macro of its own.
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/dolphinprecompiledheaders.cpp "")
+add_library(dolphinprecompiledheaders OBJECT ${CMAKE_CURRENT_BINARY_DIR}/dolphinprecompiledheaders.cpp)
+set_target_properties(dolphinprecompiledheaders PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(dolphinprecompiledheaders PRIVATE Qt6::Widgets KF6::ConfigCore KF6::I18n KF6::KIOCore)
+target_precompile_headers(dolphinprecompiledheaders PRIVATE ${DOLPHIN_PRECOMPILED_HEADERS})
+target_precompile_headers(dolphinprivate REUSE_FROM dolphinprecompiledheaders)
+
 set_target_properties(dolphinprivate PROPERTIES
     VERSION ${DOLPHINPRIVATE_VERSION}
     SOVERSION ${DOLPHINPRIVATE_SOVERSION}
@@ -291,6 +323,7 @@ target_sources(dolphinpart PRIVATE
 target_link_libraries(dolphinpart
     dolphinprivate
 )
+target_precompile_headers(dolphinpart REUSE_FROM dolphinprecompiledheaders)
 
 install(TARGETS dolphinpart DESTINATION ${KDE_INSTALL_PLUGINDIR}/kf6/parts)
 install(FILES dolphinpartactions.desktop DESTINATION "${KDE_INSTALL_DATADIR}/dolphin/")
@@ -320,7 +353,6 @@ target_sources(dolphinstatic PRIVATE
     dolphinurlnavigatorscontroller.cpp
     trash/dolphintrash.cpp
     filterbar/filterbar.cpp
-    kitemviews/kfileitemlisttostring.cpp
     panels/places/placespanel.cpp
     panels/panel.cpp
     panels/folders/foldersitemlistwidget.cpp
@@ -337,18 +369,14 @@ target_sources(dolphinstatic PRIVATE
     search/selectors/minimumratingselector.cpp
     search/selectors/tagsselector.cpp
     search/widgetmenu.cpp
-    selectionmode/actiontexthelper.cpp
     selectionmode/actionwithwidget.cpp
     selectionmode/backgroundcolorhelper.cpp
     selectionmode/bottombar.cpp
     selectionmode/bottombarcontentscontainer.cpp
     selectionmode/topbar.cpp
     settings/interface/folderstabssettingspage.cpp
-    settings/interface/statusandlocationbarssettingspage.cpp
-    settings/interface/confirmationssettingspage.cpp
     settings/interface/interfacesettingspage.cpp
     settings/interface/panelsettingspage.cpp
-    settings/interface/previewssettingspage.cpp
     settings/dolphinsettingsdialog.cpp
     settings/vbdactionnames.cpp
     settings/vbdicondialog.cpp
@@ -359,13 +387,8 @@ target_sources(dolphinstatic PRIVATE
     jobs/vbdtransfers.cpp
     vbdproperties.cpp
     settings/contextmenu/contextmenusettingspage.cpp
-    settings/settingspagebase.cpp
-    settings/servicemodel.cpp
     settings/trash/trashsettingspage.cpp
-    settings/viewmodes/dolphinfontrequester.cpp
     settings/viewmodes/viewsettingspage.cpp
-    settings/viewmodes/viewmodesettings.cpp
-    settings/viewmodes/viewsettingstab.cpp
     settings/viewmodes/contentdisplaytab.cpp
     settings/viewmodes/generalviewsettingspage.cpp
     statusbar/diskspaceusagemenu.cpp
@@ -374,9 +397,6 @@ target_sources(dolphinstatic PRIVATE
     statusbar/mountpointobservercache.cpp
     statusbar/spaceinfoobserver.cpp
     statusbar/statusbarspaceinfo.cpp
-    views/zoomlevelinfo.cpp
-    dolphindebug.cpp
-    global.cpp
     dolphin.qrc
 
     admin/bar.h
@@ -398,7 +418,6 @@ target_sources(dolphinstatic PRIVATE
     dolphinurlnavigatorscontroller.h
     trash/dolphintrash.h
     filterbar/filterbar.h
-    kitemviews/kfileitemlisttostring.h
     panels/places/placespanel.h
     panels/panel.h
     panels/folders/foldersitemlistwidget.h
@@ -415,18 +434,14 @@ target_sources(dolphinstatic PRIVATE
     search/selectors/minimumratingselector.h
     search/selectors/tagsselector.h
     search/widgetmenu.h
-    selectionmode/actiontexthelper.h
     selectionmode/actionwithwidget.h
     selectionmode/backgroundcolorhelper.h
     selectionmode/bottombar.h
     selectionmode/bottombarcontentscontainer.h
     selectionmode/topbar.h
     settings/interface/folderstabssettingspage.h
-    settings/interface/statusandlocationbarssettingspage.h
-    settings/interface/confirmationssettingspage.h
     settings/interface/interfacesettingspage.h
     settings/interface/panelsettingspage.h
-    settings/interface/previewssettingspage.h
     settings/dolphinsettingsdialog.h
     settings/vbdactionnames.h
     settings/vbdicondialog.h
@@ -438,13 +453,8 @@ target_sources(dolphinstatic PRIVATE
     jobs/vbdjobparts.h
     vbdproperties.h
     settings/contextmenu/contextmenusettingspage.h
-    settings/settingspagebase.h
-    settings/servicemodel.h
     settings/trash/trashsettingspage.h
-    settings/viewmodes/dolphinfontrequester.h
     settings/viewmodes/viewsettingspage.h
-    settings/viewmodes/viewmodesettings.h
-    settings/viewmodes/viewsettingstab.h
     settings/viewmodes/contentdisplaytab.h
     settings/viewmodes/generalviewsettingspage.h
     statusbar/diskspaceusagemenu.h
@@ -453,9 +463,6 @@ target_sources(dolphinstatic PRIVATE
     statusbar/mountpointobservercache.h
     statusbar/spaceinfoobserver.h
     statusbar/statusbarspaceinfo.h
-    views/zoomlevelinfo.h
-    dolphindebug.h
-    global.h
 )
 
 if(HAVE_BALOO)
@@ -508,15 +515,51 @@ kconfig_add_kcfg_files(dolphinstatic
 
 qt_generate_dbus_interface(${CMAKE_CURRENT_SOURCE_DIR}/dolphinmainwindow.h org.kde.DolphinMainWindow.xml)
 qt_add_dbus_adaptor(dolphin_dbus_SRCS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.DolphinMainWindow.xml dolphinmainwindow.h DolphinMainWindow)
-qt_add_dbus_interface(dolphin_dbus_SRCS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.DolphinMainWindow.xml dolphinmainwindowinterface)
+qt_add_dbus_interface(dolphin_mainwindow_interface_SRCS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.DolphinMainWindow.xml dolphinmainwindowinterface)
 qt_add_dbus_interface(dolphin_dbus_SRCS panels/terminal/org.kde.KIOFuse.VFS.xml kiofuse_interface)
 
 target_sources(dolphinstatic PRIVATE
     ${dolphin_dbus_SRCS}
 )
 
+# The settings pages and helpers that the settings modules show too. The modules
+# link them from this library, which compiles them once for all its users.
+add_library(dolphinsettingsshared STATIC)
+set_target_properties(dolphinsettingsshared PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+target_sources(dolphinsettingsshared PRIVATE
+    settings/interface/confirmationssettingspage.cpp
+    settings/interface/previewssettingspage.cpp
+    settings/interface/statusandlocationbarssettingspage.cpp
+    settings/servicemodel.cpp
+    settings/settingspagebase.cpp
+    settings/viewmodes/dolphinfontrequester.cpp
+    settings/viewmodes/viewsettingstab.cpp
+    dolphindebug.cpp
+    global.cpp
+    ${dolphin_mainwindow_interface_SRCS}
+
+    settings/interface/confirmationssettingspage.h
+    settings/interface/previewssettingspage.h
+    settings/interface/statusandlocationbarssettingspage.h
+    settings/servicemodel.h
+    settings/settingspagebase.h
+    settings/viewmodes/dolphinfontrequester.h
+    settings/viewmodes/viewsettingstab.h
+    dolphindebug.h
+    global.h
+)
+
+target_link_libraries(dolphinsettingsshared PUBLIC
+    dolphinprivate
+)
+target_precompile_headers(dolphinsettingsshared REUSE_FROM dolphinprecompiledheaders)
+
+target_precompile_headers(dolphinstatic PRIVATE ${DOLPHIN_PRECOMPILED_HEADERS})
+
 target_link_libraries(dolphinstatic
     dolphinprivate
+    dolphinsettingsshared
     KF6::CoreAddons
     KF6::GuiAddons
     KF6::GlobalAccel
@@ -584,6 +627,7 @@ target_link_libraries(dolphin
     dolphinstatic
     KF6::Crash
 )
+target_precompile_headers(dolphin REUSE_FROM dolphinstatic)
 
 if (HAVE_X11)
     target_link_libraries(dolphin PRIVATE Qt::GuiPrivate)
@@ -610,48 +654,19 @@ if(NOT WIN32)
 
     target_sources(kcm_dolphinviewmodes PRIVATE
         settings/kcm/kcmdolphinviewmodes.cpp
-        settings/viewmodes/dolphinfontrequester.cpp
-        settings/viewmodes/viewmodesettings.cpp
-        settings/viewmodes/viewsettingstab.cpp
-        settings/settingspagebase.cpp
-        views/zoomlevelinfo.cpp
-        settings/kcm/kcmdolphinviewmodes.h
-        settings/viewmodes/dolphinfontrequester.h
-        settings/viewmodes/viewmodesettings.h
-        settings/viewmodes/viewsettingstab.h
-        views/zoomlevelinfo.h)
+        settings/kcm/kcmdolphinviewmodes.h)
 
     target_sources(kcm_dolphingeneral PRIVATE
         settings/kcm/kcmdolphingeneral.cpp
         settings/interface/folderstabssettingspage.cpp
-        settings/interface/statusandlocationbarssettingspage.cpp
-        settings/interface/previewssettingspage.cpp
-        settings/interface/confirmationssettingspage.cpp
-        settings/settingspagebase.cpp
-        settings/servicemodel.cpp
-        dolphin_generalsettings.cpp
-        dolphindebug.cpp
-        dolphinmainwindowinterface.cpp
-        views/viewproperties.cpp
-        dolphin_directoryviewpropertysettings.cpp
-        global.cpp
         settings/kcm/kcmdolphingeneral.h
         settings/interface/folderstabssettingspage.h
-        settings/interface/statusandlocationbarssettingspage.h
-        settings/interface/previewssettingspage.h
-        settings/interface/confirmationssettingspage.h
-        settings/settingspagebase.h
-        settings/servicemodel.h
-        dolphin_generalsettings.h
-        dolphindebug.h
-        dolphinmainwindowinterface.h
-        views/viewproperties.h
-        dolphin_directoryviewpropertysettings.h
-        global.h
     )
 
-    target_link_libraries(kcm_dolphinviewmodes dolphinprivate)
-    target_link_libraries(kcm_dolphingeneral dolphinprivate)
+    target_link_libraries(kcm_dolphinviewmodes dolphinprivate dolphinsettingsshared)
+    target_link_libraries(kcm_dolphingeneral dolphinprivate dolphinsettingsshared)
+    target_precompile_headers(kcm_dolphinviewmodes REUSE_FROM dolphinprecompiledheaders)
+    target_precompile_headers(kcm_dolphingeneral REUSE_FROM dolphinprecompiledheaders)
 
     install(TARGETS kcm_dolphinviewmodes DESTINATION ${KDE_INSTALL_PLUGINDIR}/dolphin/kcms )
     install(TARGETS kcm_dolphingeneral DESTINATION ${KDE_INSTALL_PLUGINDIR}/dolphin/kcms )

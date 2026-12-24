@@ -6,6 +6,7 @@
 
 #include "dolphinpart.h"
 
+#include "dolphinconfigsync.h"
 #include "dolphindebug.h"
 #include "dolphinnewfilemenu.h"
 #include "dolphinpart_ext.h"
@@ -141,7 +142,7 @@ DolphinPart::DolphinPart(QWidget *parentWidget, QObject *parent, const KPluginMe
     qApp->installEventFilter(this);
 
     // TODO there was a "always open a new window" (when clicking on a directory) setting in konqueror
-    // (sort of spacial navigation)
+    // (sort of spatial navigation)
 }
 
 DolphinPart::~DolphinPart() = default;
@@ -264,7 +265,7 @@ void DolphinPart::slotSelectionChanged(const KFileItemList &selection)
 
 void DolphinPart::updatePasteAction()
 {
-    QPair<bool, QString> pasteInfo = m_view->pasteInfo();
+    const std::pair<bool, QString> pasteInfo = m_view->pasteInfo();
     Q_EMIT m_extension->enableAction("paste", pasteInfo.first);
     Q_EMIT m_extension->setActionText("paste", pasteInfo.second);
 }
@@ -489,7 +490,7 @@ void DolphinPart::openSelectionDialog(const QString &title, const QString &text,
             KConfigGroup group = KSharedConfig::openConfig("dolphinpartrc")->group(QStringLiteral("Select Dialog"));
             // Limit the size of the saved history.
             group.writeEntry("History", items.mid(0, 10));
-            group.sync();
+            Dolphin::syncConfig(group);
 
             const QRegularExpression patternRegExp(QRegularExpression::wildcardToRegularExpression(pattern));
             m_view->selectItems(patternRegExp, selectItems);
@@ -521,7 +522,7 @@ void DolphinPart::setNameFilter(const QString &nameFilter)
 
 QString DolphinPart::localFilePathOrHome() const
 {
-    const QString localPath = localFilePath();
+    QString localPath = localFilePath();
     if (!localPath.isEmpty()) {
         return localPath;
     }

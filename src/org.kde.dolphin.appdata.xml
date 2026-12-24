@@ -67,6 +67,7 @@
   <name xml:lang="tr">Dolphin</name>
   <name xml:lang="ug">Dolphin ھۆججەت باشقۇرغۇچ</name>
   <name xml:lang="uk">Dolphin</name>
+  <name xml:lang="uz">Dolphin</name>
   <name xml:lang="vi">Dolphin</name>
   <name xml:lang="zh-CN">Dolphin 文件管理器</name>
   <name xml:lang="zh-TW">Dolphin</name>
@@ -74,6 +75,7 @@
   <summary xml:lang="ar">أدر ملفاتك</summary>
   <summary xml:lang="be">Кіраванне файламі</summary>
   <summary xml:lang="bg">Управление на файловете</summary>
+  <summary xml:lang="bs">Upravljajte svojim datotekama</summary>
   <summary xml:lang="ca">Gestioneu els fitxers</summary>
   <summary xml:lang="ca-valencia">Gestioneu els fitxers</summary>
   <summary xml:lang="cs">Spravujte své soubory</summary>
@@ -122,6 +124,7 @@
   <summary xml:lang="tr">Dosyalarınızı yönetin</summary>
   <summary xml:lang="ug">ھۆججەت باشقۇرۇش</summary>
   <summary xml:lang="uk">Керування вашими файлами</summary>
+  <summary xml:lang="uz">Fayllaringizni boşqaring</summary>
   <summary xml:lang="zh-CN">文件管理应用</summary>
   <summary xml:lang="zh-TW">管理您的檔案</summary>
   <description>
@@ -131,6 +134,7 @@
     <p xml:lang="az">Dolphin sizin sərt disklərinizin, USB yaddaş qurğularınızın, SD katlarınızın və s. tərkibindəkiləri nəzərdən keçirmənizə imkan verən fayl meneceridir. Faylların və qovluqların yaradılması, Köçürülməsi və ya silinməsi sadə, rahat və cəld icra edilir.</p>
     <p xml:lang="be">Dolphin - гэта кіраўнік файлаў KDE, які дазваляе вам перамяшчацца і праглядаць змесціва вашых цвёрдых дыскаў, USB-назапашвальнікаў, SD-картак і інш. Ствараць, перамяшчаць або выдаляць файлы і каталогі проста і хутка.</p>
     <p xml:lang="bg">Dolphin e файловият мениджър на KDE, който ви позволява да навигирате и да преглеждате съдържанието на вашите твърди дискове, USB, SD карти и др. Създаването, преместването или изтриването на файлове и папки е просто и бързо.</p>
+    <p xml:lang="bs">Dolphin je KDE-ov upravitelj datoteka koji vam omogućava kretanje kroz sadržaj tvrdih diskova, USB memorija, SD kartica i drugih medija te njegovo pregledanje. Datoteke i fascikle možete jednostavno i brzo kreirati, premještati ili brisati.</p>
     <p xml:lang="ca">El Dolphin és el gestor de fitxers del KDE que permet navegar i explorar el contingut dels discs durs, memòries USB, targetes SD i més. Crear, moure o suprimir fitxers i carpetes és senzill i ràpid.</p>
     <p xml:lang="ca-valencia">Dolphin és el gestor de fitxers de KDE que permet navegar i explorar el contingut dels discs durs, memòries USB, targetes SD i més. Crear, moure o suprimir fitxers i carpetes és senzill i ràpid.</p>
     <p xml:lang="cs">Dolphin je správce souborů KDE, který vám umožňuje procházet a prohlížet obsah vašich pevných disků, USB klíčenek, SD karet a dalších zařízení. Vytváření, přesouvání nebo mazání souborů a složek je jednoduché a rychlé.</p>
@@ -177,6 +181,7 @@
     <p xml:lang="tr">Dolphin, KDE’nin sabit disklerinizin, USB belleklerinizin, SD kartlarınızın ve daha fazlasının içeriğinde gezinmenizi ve bunlara göz atmanıza izin veren bir dosya yöneticisidir. Dosya ve klasörlerin oluşturulması, taşınması veya silinmesi basit ve hızlıdır.</p>
     <p xml:lang="ug">Dolphin پىروگراممىسى KDE نىڭ ھۆججەت باشقۇرغۇچىسى، ئۇنىڭدا قاتتىق دىسكا، USB بارماق دىسكا، SD كارتا ۋە باشقىلاردىكى مەزمۇنغا كۆز يۈگۈرتۈپ ۋە زىيارەت قىلغىلى بولىدۇ. ھۆججەت ۋە قىسقۇچ قۇرۇش، يۆتكەش ياكى ئۆچۈرۈش ئاددىي ۋە تېز.</p>
     <p xml:lang="uk">Dolphin — програма для керування файлами KDE, за допомогою якої ви можете пересуватися та переглядати вміст дисків, флешок USB, SD-карток тощо. Створення, пересування або вилучення файлів та тек є простим і швидким завданням.</p>
+    <p xml:lang="uz">Dolphin — bu qattiq disklar, USB fleşkalar, SD kartalar va boşqa vositalar tarkibini köriş imkonini beruvçi KDE fayl boşqaruvçisi. Fayllar va jildlarni yaratiş, köçiriş yoki öçiriş oson hamda tez bajariladi.</p>
     <p xml:lang="vi">Dolphin là trình quản lí tệp của KDE, nó cho phép bạn điều hướng và duyệt nội dung các ổ cứng, các thẻ USB, thẻ SD và các thiết bị khác của bạn. Việc tạo, chuyển, hay xoá tệp và thư mục đều đơn giản và nhanh chóng.</p>
     <p xml:lang="zh-CN">Dolphin 是 KDE 的文件管理器，您可以使用它来浏览硬盘、U 盘、SD 卡和其他存储设备中的内容，也可以方便快捷地创建、移动、删除文件和文件夹。</p>
     <p xml:lang="zh-TW">Dolphin 是 KDE 的檔案管理員，它讓您瀏覽並檢視硬碟、隨身碟、SD 卡等等的內容。檔案與資料夾的建立、移動和刪除既簡單又快。</p>
@@ -185,6 +190,7 @@
     <p xml:lang="az">Dolphin, səmərəliyi artıracaq bir çox funksiyalardan ibarətdir və bu da sizə vaxtınıza qənaət edəcəkdir. Birdən çox vərəq və bölünmə funksiyaları, qovluqlar arasında rahat hərəkət etməyə imkan verir, həmçinin, siz faylları, həmin görünən qovluqlar arasında tutub yerini dəyişməklə köçürə və kopyalaya bilərsiniz. Siçanın sağ düyməsi ilə açılan Dolpin menyusunda faylları sıxmağa, paylaşmağa, yeni surətini yaratmağa və bu kimi başqa bir çox cəld əməlləri təqdim edir. Bundan başqa siz həmçinin öz fərdi əməlinizi də bu menyuya daxil edə bilərsiniz.</p>
     <p xml:lang="be">Dolphin змяшчае мноства функцый для павышэння прадукцыйнасці, якія дапамогуць захаваць ваш час. Некалькі ўкладак і функцыя падзеленага выгляду дазваляюць перамяшчацца па некалькіх каталогах адначасова, і вы можаце перацягваць файлы паміж размяшчэннямі, каб перамяшчаць або капіяваць іх. Меню пры націсканні правай кнопкі мышы ў Dolphin змяшчае мноства хуткіх дзеянняў, якія дазваляюць сціскаць, абагульваць і дубляваць файлы. Вы таксама можаце дадаць свае ўласныя дзеянні.</p>
     <p xml:lang="bg">Dolphin съдържа много функции за производителност, които ще ви спестят време. Възможността за множество раздели и разделянето на подпрозорците ви позволява да навигирате в няколко папки едновременно. Така лесно можете да влачите файлове между подпрозорците, за да ги преместите или копирате. Менюто с десния бутон предоставя бърз достъп до много действия, като компресиране, споделяне, дублиране на файлове и др. Можете също да добавите собствени потребителски действия.</p>
+    <p xml:lang="bs">Dolphin nudi brojne mogućnosti koje će vam olakšati rad i uštedjeti vrijeme. Uz više kartica i podijeljeni prikaz možete se istovremeno kretati kroz više fascikli, a datoteke možete lako prevući iz jednog prikaza u drugi da biste ih premjestili ili kopirali. Meni koji se u Dolphinu otvara desnim klikom nudi brojne brze radnje, pa između ostalog možete komprimirati i dijeliti datoteke te praviti njihove kopije. Možete dodati i vlastite prilagođene radnje.</p>
     <p xml:lang="ca">El Dolphin conté moltes característiques de productivitat que us estalviaran temps. Les característiques de múltiples pestanyes i de vista dividida permeten navegar per diverses carpetes al mateix temps, i poder arrossegar i deixar anar els fitxers amb facilitat entre les vistes per a moure'ls o copiar-los. El menú contextual del Dolphin ofereix moltes accions ràpides que us permeten comprimir, compartir i duplicar els fitxers, entre moltes altres coses. També podreu afegir-hi les vostres pròpies accions personalitzades.</p>
     <p xml:lang="ca-valencia">Dolphin conté moltes característiques de productivitat que vos estalviaran temps. Les característiques de múltiples pestanyes i de vista dividida permeten navegar per múltiples carpetes al mateix temps, i poder arrossegar i deixar anar els fitxers amb facilitat entre les vistes per a moure'ls o copiar-los. El menú contextual de Dolphin oferix moltes accions ràpides que vos permeten comprimir, compartir i duplicar els fitxers, entre moltes altres coses. També podreu afegir-hi les vostres pròpies accions personalitzades.</p>
     <p xml:lang="cs">Dolphin obsahuje mnoho funkcí pro zvýšení produktivity, které vám ušetří čas. Funkce více karet a rozděleného zobrazení umožňují procházet více složek současně a soubory můžete snadno přetahovat mezi zobrazeními, abyste je přesunuli nebo zkopírovali. Kontextové menu Dolphin nabízí mnoho rychlých činností, které vám umožní komprimovat, sdílet a duplikovat soubory a mnoho dalších věcí. Můžete také přidat své vlastní činnosti.</p>
@@ -209,7 +215,7 @@
     <p xml:lang="ja">Dolphin には、あなたの時間を節約する生産性向上のための機能が数多く搭載されています。複数のタブや分割表示機能により、複数のフォルダを同時に操作することができ、ファイルの移動やコピーもドラッグ＆ドロップで簡単に行えます。また、Dolphin の右クリックメニューには、ファイルの圧縮、共有、複製など、様々なクイックアクションが用意されています。また、独自のアクションを追加することも可能です。</p>
     <p xml:lang="ka">Dolphin შეიცავს საკმაოდ ბევრ ხელსაწყოს, რომ თქვენი დრო დაზოგოს. ბევრი ჩანართი და გაყოფილი ხედი საშუალებას გაძლევთ, ბევრი საქაღალდე ერთდროულად დაათვალიეროთ და მათ შორის ფაილები მარტივად გადაათრიოთ ან დააკოპიროთ. Dolphin-ის მარჯვენა წკაპის მენიუ ბევრ სწრაფ ქმედებასთან გაძლევთ წვდომას, როგორებიცაა ელემენტების შეკუმშვა, გაზიარება და დუბლირება, სხვა ბევრ რამესთან ერთად. ასევე შეგიძლიათ, თქვენი ქმედებები დაამატოთ.</p>
     <p xml:lang="ko">Dolphin에는 작업 시간을 단축시키는 생산성 기능이 있습니다. 여러 탭과 나눠서 보기 기능을 사용하여 동시에 여러 폴더를 탐색할 수 있으며, 보기 사이에서 파일을 드래그 앤 드롭으로 복사나 붙여넣을 수 있습니다. Dolphin의 오른쪽 클릭 메뉴에서는 파일을 빠르게 압축, 공유, 복제할 수 있으며 사용자 정의 동작을 추가할 수 있습니다. </p>
-    <p xml:lang="lv">„Dolphin“ satur daudz dažādu palīgrīku, kas ļauj ietaupīt laiku. Daudzās cilnes un navigācija sadalītā skatā ļauj vilkt datnes un mapes starp vairākām atvērtām mapēm, lai tās pārvietotu vai kopētu. „Dolphin“ izvēlne, klikšķinot peles labo pogu, piedāvā daudzas ātrās darbības, piemēram, saspiest, kopīgot vai dublēt datnes, kā arī veikt daudzas ko citu. Izvēlnei varat pievienot arī jaunas darbības.</p>
+    <p xml:lang="lv">„Dolphin“ satur daudz dažādu palīgrīku, kas ļauj ietaupīt laiku. Daudzās cilnes un navigācija sadalītā skatā ļauj vilkt datnes un mapes starp vairākām atvērtām mapēm, lai tās pārvietotu vai kopētu. „Dolphin“ izvēlne, klikšķinot peles labo pogu, piedāvā daudzas ātrās darbības, piemēram, saspiest, kopīgot vai dublēt datnes, kā arī veikt daudz ko citu. Izvēlnei varat pievienot arī jaunas darbības.</p>
     <p xml:lang="nb">Dolphin inneholder mange funksjoner for å spare tid. Med faner og delt visning kan du arbeide med flere mapper samtidig, og du kan enkelt flytte eller kopiere filene ved å dra og slippe de mellom mappevisningene. Med høyre-klikkmenyen får du rask tilgang til ofte brukte handlinger, for eksempel komprimering, deling og duplisering av filer. Du kan også legge til egne handlinger her.</p>
     <p xml:lang="nl">Dolphin bevat veel functies voor productiviteit die u tijd zal besparen. De vele tabbladen en gesplitste weergeeffuncties bieden het tegelijk navigeren in meerdere mappen en u kunt gemakkelijk bestanden slepen en loslaten tussen weergaven om ze te verplaatsen of te kopiëren. Het rechtsklikmenu van Dolphin biedt met veel snelle acties dat u bestanden kan comprimeren, delen en dupliceren, naast vele andere dingen. U kunt ook uw eigen aangepaste acties toevoegen.</p>
     <p xml:lang="nn">Dolphin inneheld mange funksjonar laga for å spara deg tid. Med faner og delt vising kan du arbeida med fleire mapper samtidig, og du kan enkelt flytta eller kopiera filene ved å dra og sleppa dei mellom mappe­visingane. Og med høgreklikk­menyen får du kjapp tilgang til vanlege handlingar, for eksempel komprimering, deling og duplisering av filer. Du kan òg leggja til eigne handlingar her.</p>
@@ -230,6 +236,7 @@
     <p xml:lang="tr">Dolphin size zaman kazandıracak birçok üretkenlik özelliği içerir. Birden çok sekme ve bölünmüş görünüm özellikleri, aynı anda birden çok klasörde gezinmeye izin verir ve dosyaları taşımak veya kopyalamak için görünümler arasında kolayca sürükleyip bırakabilirsiniz. Dolphin’in sağ tık menüsü, diğer birçok şeyin yanı sıra dosyaları sıkıştırmanıza, paylaşmanıza ve çoğaltmanıza olanak tanıyan birçok tez işlem sağlar. Ayrıca kendi özel eylemlerinizi de ekleyebilirsiniz.</p>
     <p xml:lang="ug">Dolphin دا خىزمەت ئۈنۈمىنى ئاشۇرىدىغان نۇرغۇن ئىقتىدار بار. كۆپ بەتكۈچ ۋە بۆلۈنمە كۆرۈنۈش ئىقتىدارى بىرلا ۋاقىتتا كۆپ قىسقۇچنى زىيارەت قىلىشقا يول قويىدۇ، يەنە بەتكۈچ ۋە بۆلۈنمە كۆرۈنۈش ئارىسىدا ھۆججەتنى سۆرەش، كۆچۈرۈش ياكى يۆتكەشكە بولىدۇ. Dolphin نىڭ چاشقىنەكنى ئوڭ چېكىش تىزىملىكىدە قىسىش، ھەمبەھىر ۋە ھۆججەت نۇسخىلاش قاتارلىق ئىقتىدارنى تەمىنلەيدۇ. ئىختىيارىي مەشغۇلاتنىمۇ قوشقىلى بولىدۇ.</p>
     <p xml:lang="uk">У Dolphin передбачено багато можливостей, які роблять вашу роботу продуктивнішою та заощаджують час. За допомогою можливостей використання декількох вкладок та поділу панелей перегляду ви можете переглядати вміст декількох тек одночасно і без проблем перетягувати і скидати пункти файлів і тек між різними панелями з метою копіювання або пересування. У контекстному меню Dolphin, яке можна викликати клацанням правою кнопкою миші, серед іншого, передбачено багато пунктів для швидкого доступу до стискання, оприлюднення та дублювання файлів. Крім того, ви можете додавати туди власні нетипові пункти дій.</p>
+    <p xml:lang="uz">Dolphin vaqtingizni tejaydigan köplab qulayliklarni öz içiga olgan. Bir neçta içki varaqlar (tab) va oynani bölib köriş funksiyalari bir vaqtning özida bir neçta jildlar böyiça harakatlaniş imkonini beradi hamda siz fayllarni nusxalaş yoki köçiriş uçun sudrab ötirişingiz mumkin. Siçqonçaning öng tugma menyusi fayllarni siqiş, ulaşiş, nusxalaş kabi tezkor amallarni taqdim etadi. Şuningdek, öz amallaringizni ham qöşişingiz mumkin.</p>
     <p xml:lang="vi">Dolphin bao gồm nhiều tính năng năng suất sẽ giúp bạn tiết kiệm thời gian. Các tính năng đa thẻ và khung xem chia đôi cho phép điều hướng nhiều thư mục cùng lúc, và bạn có thể dễ dàng kéo thả tệp giữa các khung xem để chuyển hay chép chúng. Trình đơn bấm phải của Dolphin cung cấp nhiều hành động nhanh gọn cho phép bạn nén, chia sẻ, và nhân đôi các tệp, cùng nhiều thứ khác nữa. Bạn cũng có thể thêm các hành động tự chọn của mình.</p>
     <p xml:lang="zh-CN">Dolphin 内建了许多有助于提高工作效率的功能。多标签页窗口、拆分视图等功能可以让您同时浏览多个文件夹，还可以在标签页和拆分的视图之间拖放、复制、移动文件。Dolphin 的右键菜单内建了许多快捷操作功能，例如压缩、分享、创建文件的副本等。您还可以将自定义操作添加到右键菜单。</p>
     <p xml:lang="zh-TW">Dolphin 包含許多生產性功能，幫您節省時間。多分頁與分割畫面功能讓您同時瀏覽多個資料夾，同時您可以在不同畫面中鍵拖放檔案來移動或複製它們。Dolphin 的右鍵選單提供許多快速動作，提供您壓縮檔案、分享檔案、建立檔案複本與其他的功能。您也可以增加自己的自訂動作。</p>
@@ -238,6 +245,7 @@
     <p xml:lang="az">Dolphin çox yüngüldür, bununla belə siz onu öz ehtiyaclarınıza uyğunlaşdıra bilərsiniz. Bu o deməkdir ki, siz fayllarınızı istədiyiniz kimi idarə edə bilərsiniz. Dolphin üç müxtəlif baxış rejimini dəstəkləyir: bütün faylları üçün şəbəkə formasında klassik görünüş, budaqlanan şəkildə daha təfərrüatlı baxış forması. Siz həmçinin daha çox Dolphin davranışlarını tənzimləyə bilərsiniz.</p>
     <p xml:lang="be">Dolphin лёгкаважны, але вы можаце падладзіць яго пад свае патрэбы. Гэта азначае, што вы можаце кіраваць файламі менавіта так, як хочаце. Dolphin падтрымлівае тры розныя рэжымы выгляду: класічную сетку, падрабязны выгляд, выгляд дрэва. Вы таксама можаце наладзіць большасць паводзін Dolphin.</p>
     <p xml:lang="bg">Dolphin е много лек, но в същото време можете да го адаптирате към вашите специфични нужди. Това означава, че можете да извършите управлението на файловете точно така, както искате. Dolphin поддържа три различни вида режима: класически изглед, по-подробен изглед и дървовиден - йерархичен изглед. Можете също така да настроите повечето опции на поведение на Dolphin.</p>
+    <p xml:lang="bs">Dolphin troši vrlo malo resursa, a istovremeno ga možete prilagoditi svojim potrebama. To znači da datotekama možete upravljati tačno onako kako želite. Dolphin podržava tri različita načina prikaza: klasični mrežni prikaz svih datoteka, detaljniji prikaz i prikaz u obliku stabla. Možete podesiti i većinu načina na koje se Dolphin ponaša.</p>
     <p xml:lang="ca">El Dolphin és molt lleuger, però al mateix temps, podreu adaptar-lo a les vostres necessitats específiques. Això significa que podreu realitzar la gestió de fitxers exactament de la manera que vulgueu. El Dolphin admet tres modes de vista diferents: una vista de quadrícula clàssica amb tots els fitxers, una vista més detallada i una vista en arbre. També podreu configurar la major part del comportament del Dolphin.</p>
     <p xml:lang="ca-valencia">Dolphin és molt lleuger, però al mateix temps, podreu adaptar-lo a les vostres necessitats específiques. Açò significa que podreu realitzar la gestió de fitxers exactament de la manera que vulgueu. Dolphin admet tres modes de vista diferents: una vista de quadrícula clàssica amb tots els fitxers, una vista més detallada i una vista en arbre. També podreu configurar la major part del comportament de Dolphin.</p>
     <p xml:lang="cs">Dolphin je velmi lehký, ale zároveň jej můžete přizpůsobit svým konkrétním potřebám. To znamená, že můžete spravovat soubory přesně tak, jak chcete. Dolphin podporuje tři různé režimy zobrazení: klasické zobrazení všech souborů v mřížce, podrobnější zobrazení a zobrazení ve stromové struktuře. Můžete také nakonfigurovat většinu chování Dolphinu.</p>
@@ -262,7 +270,7 @@
     <p xml:lang="ja">Dolphin は非常に軽量でありながら、ニーズに合わせて細かく調整することもできます。そのため、思いどおりの方法でファイルを管理することができます。Dolphin には 3 種類の表示モードがあり、すべてのファイルをグリッド状に並べる昔ながらの表示、より詳しい表示、ツリー表示から選択できます。また、Dolphin の動作のほとんどは、設定で変更することができます。</p>
     <p xml:lang="ka">Dolphin ძალიან მსუბუქია და ამავე დროს ის შეგიძლიათ თქვენს საჭიროებებს ადვილად მოარგოთ. ეს ნიშნავს, რომ ფაილები შეგიძლიათ ისე მართოთ, როგორც თქვენ გსურთ. Dolphin-ს სამი სხვადასხვა ხედის მხარდაჭერა აქვს: კლასიკური ფაილების ბადე, მეტად დეტალური ხედი და ხისებრი ხედი. ასევე შეგიძლიათ, მართოთ Dolphin-ის ქცევების უმრავლესობა.</p>
     <p xml:lang="ko">Dolphin은 가벼울 뿐만 아니라 목적에 맞게 확장할 수도 있습니다. 원하는 대로 파일을 관리할 수 있습니다. Dolphin은 고전적인 파일 바둑판식 보기, 자세히 보기, 트리 보기를 지원합니다. Dolphin의 행동은 대부분 설정 가능합니다.</p>
-    <p xml:lang="lv">„Dolphin“ ir ļoti viegls, bet tajā pašā veidā arī pielāgojams jūsu vajadzībām. Tas nozīmē, ka datņu pārvaldību varat veikt tā, kā tas jums ir ērti. „Dolphin“ atbalsta trīs dažādus skata režīmus: klasisko datņu un mapju režģi, detalizētāku skatu un sazarotu skatu. Lielāko daļu „Dolphin“ uzvedības varat pielāgot.</p>
+    <p xml:lang="lv">„Dolphin“ ir ļoti viegls, bet tajā pašā laikā arī pielāgojams jūsu vajadzībām. Tas nozīmē, ka datņu pārvaldību varat veikt tā, kā tas jums ir ērti. „Dolphin“ atbalsta trīs dažādus skata režīmus: klasisko datņu un mapju režģi, detalizētāku skatu un sazarotu skatu. Lielāko daļu „Dolphin“ uzvedības varat pielāgot.</p>
     <p xml:lang="nb">Dolphin krever få systemressurser, og kan tilpasses måte du arbeider på. Programmet støtter tre ulike visningsmoduser – klassisk rutenettvisning av filer, detaljvisning med metadata og trevisning. Du kan også finjustere det meste av funksjonalitet i programmet.</p>
     <p xml:lang="nl">Dolphin is erg lichtgewicht, maar tegelijkertijd kunt u het aanpassen aan uw specifieke behoeften. Dit betekent dat u uw bestandsbeheer kunt uitvoeren exact op de manier die u wilt. Dolphin ondersteunt drie verschillende weergavemodi: een klassieke rasterweergave van alle bestanden, een meer gedetailleerde weergave en een boomstructuurweergave. U kunt het meeste van het gedrag van Dolphin ook configureren.</p>
     <p xml:lang="nn">Dolpin krev få system­ressursar og kan tilpassast måten du arbeider på. Programmet støttar tre ulike visings­modusar – klassisk rutenett­vising av filer, detaljvising med metadata og trevising. Du kan òg finjustera det meste av funksjonaliteten i programmet.</p>
@@ -283,6 +291,7 @@
     <p xml:lang="tr">Dolphin çok hafiftir; ancak aynı zamanda onu özel gereksinimlerinize göre uyarlayabilirsiniz. Bu, dosya yönetimini tam olarak istediğiniz şekilde gerçekleştirebileceğiniz anlamına gelir. Dolphin üç farklı görünüm kipini destekler: tüm dosyaların klasik bir ızgara görünümü, daha ayrıntılı bir görünüm ve bir ağaç görünümü. Ayrıca, Dolphin’in davranışlarının çoğunu yapılandırabilirsiniz.</p>
     <p xml:lang="ug">گەرچە Dolphin ئىنتايىن يېنىك پىروگرامما بولسىمۇ ئەمما ئىشلەتكۈچى ئېھتىياجىغا ئاساسەن خاسلاشتۇرالايدۇ. ھۆججەت باشقۇرغۇچنى ئارزۇيىڭىزدىكىدەك ئۇسۇلدا ئىشلىتەلەيسىز. Dolphin ئۈچ خىل كۆرۈنۈش ھالىتىنى قوللايدۇ: ئەنئەنىۋى شادا كۆرۈنۈشى، تېخىمۇ تەپسىلىي كۆرۈنۈش ۋە شاخ كۆرۈنۈش. يەنە Dolphin نىڭ زور كۆپچىلىك مەشغۇلاتىنى سەپلىيەلەيسىز.</p>
     <p xml:lang="uk">Dolphin є дуже невибагливим до ресурсів. Втім, ви можете адаптувати програму до ваших потреб. Це означає, що ви можете здійснювати керування файлами саме так, як вам того хочеться. У Dolphin передбачено три різних режими перегляду: класичний перегляд таблицею усіх файлів, режим докладного перегляду та ієрархічний перегляд. Більшу частину характеристик роботи програми можна налаштувати Dolphin.</p>
+    <p xml:lang="uz">Dolphin juda yengil işlaydi, ammo şu bilan birga uni ehtiyojlaringizga moslab olişingiz mumkin. Bu esa fayllarni özingiz xohlagandek boşqarişingizni anglatadi. Dolphin uç xil köriniş rejimini qöllab-quvvatlaydi: klassik katakçali köriniş, batafsil jadval körinişi va daraxtsimon köriniş.</p>
     <p xml:lang="vi">Dolphin rất nhẹ, nhưng đồng thời bạn có thể điều chỉnh nó theo các nhu cầu cụ thể của mình. Điều này nghĩa là bạn có thể thực hiện việc quản lí tệp đúng như cách bạn muốn. Dolphin hỗ trợ ba chế độ xem khác nhau: một khung xem tất cả các tệp ở dạng lưới cổ điển, một khung xem chi tiết hơn, và một khung xem dạng cây. Bạn cũng có thể cấu hình hầu hết tất cả các ứng xử của Dolphin.</p>
     <p xml:lang="zh-CN">Dolphin 虽然是一款轻量级的应用程序，但依然支持用户按照自己的需要对界面和功能进行深入定制，让文件管理操作更加得心应手。Dolphin 的文件视图有三种模式：经典的图标网格模式、简洁的紧凑模式、显示多栏元数据的详情模式。Dolphin 的绝大多数程序行为都能进行配置。</p>
     <p xml:lang="zh-TW">Dolphin 非常輕量，但同時您還是可以將其調整成您所需要的樣子。這讓您以您所希望的方式進行檔案管理。Dolphin 支援三種不同檢視模式：經典的檔案格線檢視、一個有更多詳細資訊的檢視，以及一個樹狀圖檢視。Dolphin 的大部分行為也是您可以設定的。</p>
@@ -291,6 +300,7 @@
     <p xml:lang="az">Dolphin, bir çox İnternet və digər uzaq maşınların bulud xidmətindən faylları və qovluqları birbaşa sizin İş Masanızdakı kimi göstərəcəkdir.</p>
     <p xml:lang="be">Dolphin можа паказваць файлы і каталогі з многіх воблачных сэрвісаў і іншых адлеглых машын, нібыта яны знаходзяцца на вашым працоўным стале.</p>
     <p xml:lang="bg">Dolphin може да показва файлове и папки от много интернет облачни услуги и други отдалечени машини, сякаш са там на вашия работен плот.</p>
+    <p xml:lang="bs">Dolphin može prikazati datoteke i fascikle iz brojnih internetskih usluga u oblaku i s drugih udaljenih računara kao da se nalaze na vašoj radnoj površini.</p>
     <p xml:lang="ca">El Dolphin pot mostrar els fitxers i carpetes de molts serveis en el núvol d'Internet i altres màquines remotes com si hi estiguessin al vostre escriptori.</p>
     <p xml:lang="ca-valencia">Dolphin pot mostrar els fitxers i carpetes de molts serveis en el núvol d'Internet i altres màquines remotes com si estigueren en el vostre escriptori.</p>
     <p xml:lang="cs">Dolphin dokáže zobrazit soubory a složky z mnoha internetových cloudových služeb a jiných vzdálených počítačů, jako by byly přímo na vaší ploše.</p>
@@ -316,7 +326,7 @@
     <p xml:lang="ka">Dolphin-ს ფაილებისა და საქაღალდეების ჩვენება ბევრი ღრუბლოვანი სერვისიდან და სხვა დაშორებული მანქანებიდან ისე შეუძლია, თითქოს ისინი თქვენს სამუშაო მაგიდაზე იყვნენ.</p>
     <p xml:lang="ko">Dolphin은 인터넷 클라우드 서비스나 원격지에 있는 파일이나 폴더를 내 데스크톱에 있는 것처럼 표시할 수 있습니다.</p>
     <p xml:lang="lt">Dolphin gali atvaizduoti failus ir aplankus iš daugelio internetinių debesijos paslaugų bei kitų nuotolinių kompiuterių taip, lyg jie būtų čia pat, jūsų darbalaukyje.</p>
-    <p xml:lang="lv">„Dolphin“ var parādīt datnes un mapes no daudziem internta mākoņdatošanas pakalpojumu sniedzējiem it kā tās atrastos jūsu datorā.</p>
+    <p xml:lang="lv">„Dolphin“ var parādīt datnes un mapes no daudziem interneta mākoņpakalpojumiem un citiem attāliem datoriem tā, it kā tās atrastos jūsu datorā.</p>
     <p xml:lang="nb">Dolphin kan vise filer og mapper fra mange skytjenester og andre eksterne maskiner, som om de var lokale filer og mapper.</p>
     <p xml:lang="nl">Dolphin kan bestanden en mappen uit vele Internet-cloudservices en andere machines op afstand tonen alsof ze direct op uw bureaublad staan.</p>
     <p xml:lang="nn">Dolphin kan visa filer og mapper frå mange sky­tenester og andre eksterne maskiner på same måte som om dei var lokale filer og mapper.</p>
@@ -337,6 +347,7 @@
     <p xml:lang="tr">Dolphin, birçok İnternet bulut hizmetinden ve diğer uzak makinelerden dosya ve klasörleri sanki masaüstünüzdeymiş gibi görüntüleyebilir.</p>
     <p xml:lang="ug">Dolphin نۇرغۇن ئىنتېرنېت بۇلۇت مۇلازىمىتى ۋە باشقا يىراقتىكى كومپيۇتېردىن خۇددى ئۈستەلئۈستىدىكى ھۆججەت ۋە قىسقۇچنى كۆرسەتكەندەك كۆرسىتەلەيدۇ.</p>
     <p xml:lang="uk">Dolphin здатен показувати файли і теки із багатьох «хмарних» служб інтернету та віддалених комп'ютерів так, наче усі ці дані зберігаються на вашому робочому комп'ютері.</p>
+    <p xml:lang="uz">Dolphin internetdagi bulut xizmatlari va boşqa masofaviy kompyuterlardagi fayllarni xuddi öz kompyuteringizdadek körsata oladi.</p>
     <p xml:lang="vi">Dolphin có thể hiển thị tệp và thư mục từ nhiều dịch vụ đám mây Liên Mạng và các máy ở xa khác như thể chúng ở ngay trên máy tính của bạn vậy.</p>
     <p xml:lang="zh-CN">Dolphin 可以显示多种云存储服务和远程计算机中的文件和文件夹，使用体验与本地文件完全一致。</p>
     <p xml:lang="zh-TW">Dolphin 可以把許多網路雲端服務或是其他遠端裝置上的檔案當作好像在您的桌面上一樣顯示出來。</p>
@@ -345,6 +356,7 @@
     <p xml:lang="az">Dolphin həmçinin daxilə quraşdırılmış terminalla təmin olunur ki, bu da cari qovluqda əmrləri başlatmağa imkan verir. Siz, Dolphinin imkanlarını iş prosesinizə uyğunlaşdıracaq, güclü qoşmaların köməyi ilə daha da genişləndirə bilərsiniz. Sİz git repazitoriyaları ilə işləmək üçün, qoşulmuş git inteqrasiya modulundan və ya fayllarınızı internet üzərindən sinxronlaşdırmaq üçün Nextcloud qoşmasından və s. istifadə edə bilərsiniz.</p>
     <p xml:lang="be">Dolphin пастаўляецца з убудаваным тэрміналам, які дае магчымасць запускаць каманды ў бягучым каталозе. Вы можаце яшчэ больш пашырыць магчымасці Dolphin з дапамогай магутных убудоў, каб падладзіць праграму да вашага працоўнага працэсу. Вы можаце выкарыстоўваць убудову інтэграцыі з git для ўзаемадзеяння са сховішчамі git або ўбудову Nextcloud для сінхранізацыі вашых файлаў у інтэрнэце і многае іншае.</p>
     <p xml:lang="bg">Също така Dolphin идва с вграден терминал, който ви позволява да стартирате команди в текущата папка. Можете да разширите възможностите на Dolphin още повече с мощни приставки, за да го адаптирате към работния процес. Можете да използвате приставката за интеграция с git, за да си взаимодействате с git хранилищата, или приставката Nextcloud, за да синхронизирате файловете си онлайн.</p>
+    <p xml:lang="bs">Dolphin ima i ugrađeni terminal u kojem možete izvršavati naredbe u trenutnoj fascikli. Njegove mogućnosti možete dodatno proširiti moćnim dodacima kako biste ga prilagodili svom načinu rada. Pomoću dodatka za integraciju s Gitom možete raditi s Git repozitorijima, a pomoću dodatka za Nextcloud možete sinhronizovati datoteke putem interneta. Dodaci nude i mnoge druge mogućnosti.</p>
     <p xml:lang="ca">El Dolphin també ve amb un terminal integrat que permet executar ordres a la carpeta actual. Podreu estendre encara més les capacitats de Dolphin amb potents connectors perquè s'adapti al vostre flux de treball. Podreu utilitzar el connector d'integració amb el Git per a interactuar amb els repositoris de Git, o el connector de Nextcloud per a sincronitzar els vostres fitxers en línia, i molt més.</p>
     <p xml:lang="ca-valencia">Dolphin també ve amb un terminal integrat que permet executar ordres en la carpeta actual. Podreu estendre encara més les capacitats de Dolphin amb potents connectors perquè s'adapte al vostre flux de treball. Podreu utilitzar el connector d'integració amb Git per a interactuar amb els repositoris de Git, o el connector de Nextcloud per a sincronitzar els vostres fitxers en línia, i molt més.</p>
     <p xml:lang="cs">Dolphin také obsahuje integrovaný terminál, který vám umožňuje spouštět příkazy v aktuální složce. Funkce Dolphinu můžete ještě více rozšířit pomocí výkonných modulů, které jej přizpůsobí vašemu pracovnímu postupu. Můžete použít modul pro integraci git pro interakci s git repozitáři nebo modul Nextcloud pro synchronizaci vašich souborů online a mnoho dalšího.</p>
@@ -369,7 +381,7 @@
     <p xml:lang="ja">また、Dolphin にはターミナルが内蔵されており、現在のフォルダに対してコマンドを実行することができます。強力なプラグインを使えば、Dolphin の機能をさらに拡張し、あなたのワークフローに合わせることができます。git integration プラグインを使えば、git リポジトリとのやりとりが可能になりますし、Nextcloud プラグインを使えば、ファイルをオンラインで同期することができます。</p>
     <p xml:lang="ka">Dolphin-ს ასევე მოჰყვება ჩაშენებული ტერმინალი, რომელიც საშუალებას გაძლევთ, ბრძანებები მიმდინარე საქაღალდეში გაუშვათ. Dolphin-ის შესაძლებლობები უფროც შეგიძლიათ, გაზარდოთ ძლიერი დამატებების დაყენებით. ასევე, შეგიძლიათ გამოიყენოთ git-ის ჩაშენების დამატება git რეპოზიტორიებთან სამუშაოდ, ან Nextcloud-ის დამატება ფაილების ონლაინ-სინქრონიზაციისთვის და ა.შ.</p>
     <p xml:lang="ko">Dolphin은 현재 폴더에서 명령을 실행할 수 있는 터미널 통합을 지원합니다. Dolphin의 기능을 작업 흐름에 맞게 플러그인으로 확장할 수 있습니다. git 저장소 정보를 표시하는 git 플러그인, 파일을 동기화할 수 있는 Nextcloud 플러그인 등이 있습니다.</p>
-    <p xml:lang="lv">Šim datņu pārvaldniekam ir integrēts termināļa panelis, kas ļauj palaist komandas attiecīgajā atvērtajā mapē. „Dolphin“ spējas un ērtību savām vajadzībām varat papildināt vēl vairāk ar jaudīgiem papildinājumiem. Piemēram, „git“ integrācijas papildinājums ļauj mijiedarboties ar „git“ krātuvēm, savukārt „Nextcloud“ papildinājums ļauj sinhronizēt datnes tiešsaistē un daudz ko citu.</p>
+    <p xml:lang="lv">Šim datņu pārvaldniekam ir integrēts termināļa panelis, kas ļauj palaist komandas attiecīgajā atvērtajā mapē. „Dolphin“ spējas un ērtību savām vajadzībām varat papildināt vēl vairāk ar jaudīgiem spraudņiem. Piemēram, „git“ integrācijas spraudnis ļauj mijiedarboties ar „git“ krātuvēm, savukārt „Nextcloud“ spraudnis ļauj sinhronizēt datnes tiešsaistē un daudz ko citu.</p>
     <p xml:lang="nb">Dolphin kommer med en innebygget terminal som lar deg kjøre kommandoer fra gjeldende mappe. Du kan også legge til mer funksjonalitet i programmet ved hjelp av programtillegg. Det finnes blant annet et tillegg for Git-interaksjon, for å arbeide med Git-depot, og tillegg for Nextcloud, for å synkronisere filene dine via nettet.</p>
     <p xml:lang="nl">Dolphin komt ook met een geïntegreerde terminal die u commando's laat uitvoeren in de huidige map. U kunt de mogelijkheden van Dolphin zelfs nog verder uitbreiden met krachtige plug-ins om deze aan uw werkmethode aan te passen. U kunt de git-integratie-plug-in gebruiken om met git-opslagruimten interacties uit te voeren of met de Nextcloud-plug-in om uw bestanden online te synchroniseren en nog veel meer.</p>
     <p xml:lang="nn">Dolphin kjem med ein innebygd terminal som lèt deg køyra kommandoar frå gjeldande mappe. Du kan òg leggja til meir funksjonalitet i programmet ved hjelp av program­tillegg. Det finst blant anna eit tillegg for Git-integrasjon for å arbeida med Git-depot og tillegg for Nextcloud for å synkronisera filene dine via nettet.</p>
@@ -390,6 +402,7 @@
     <p xml:lang="tr">Dolphin ayrıca mevcut klasörde komutları çalıştırmanıza izin veren tümleşik bir uçbirim ile birlikte gelir. İş akışınıza uyarlamak için güçlü eklentilerle Dolphin’in yeteneklerini daha da genişletebilirsiniz. Git bütünleştirme eklentisini git depolarıyla etkileşime girmek veya Nextcloud eklentisini dosyalarınızı çevrim içi olarak eşzamanlamak ve çok daha fazlasını için kullanabilirsiniz.</p>
     <p xml:lang="ug">Dolphin يەنە بۇيرۇق قۇرى تېرمىنالىنى توپلاشتۇرغان بولۇپ، نۆۋەتتىكى قىسقۇچتا بۇيرۇق قۇرىنى ئىجرا قىلالايدۇ. قىستۇرما ئارقىلىق Dolphin نىڭ ئىقتىدارىنى كېڭەيتىپ ئىشلىتىش ئۇسۇلىڭىزغا ماسلاشتۇرالايسىز. توپلاشتۇرۇلغان git قىستۇرمىسى ئارقىلىق git خەزىنىسى بىلەن تەسىرلىشەلەيسىز، Nextcloud قىستۇرمىسى ئارقىلىق توردىكى ھۆججەتلەرنى قەدەمداشلىيالايسىز، قاتارلىق.</p>
     <p xml:lang="uk">Також до Dolphin вбудовано термінал, за допомогою якого ви можете виконувати команди у поточній теці. Ви можете розширити можливості Dolphin за допомогою потужних додатків з метою пристосування програми до ваших робочих процедур. Ви можете скористатися додатком інтеграції із git для роботи зі сховищами git або додатком Nextcloud для синхронізації ваших файлів зі сховищами даних в інтернеті тощо.</p>
+    <p xml:lang="uz">Şuningdek, Dolphin joriy jildda buyruqlarni bajariş imkonini beruvçi örnatilgan terminalga ega. Git plaginlari orqali repozitoriylar bilan işlaş yoki Nextcloud plagini orqali fayllarni onlayn sinxronlaş imkoniyatlari mavjud.</p>
     <p xml:lang="vi">Dolphin còn đi kèm với một dòng lệnh tích hợp, cho phép bạn chạy lệnh ở thư mục hiện tại. Bạn thậm chí có thể mở rộng khả năng của Dolphin thêm nữa bằng các phần cài cắm mạnh mẽ để đáp ứng với cách làm việc của bạn. Bạn có thể dùng phần cài cắm tích hợp git để tương tác với các kho git, hay phần cài cắm Nextcloud để đồng bộ trực tuyến các tệp của bạn, và còn nhiều nữa.</p>
     <p xml:lang="zh-CN">Dolphin 还整合了命令行终端，可以在当前文件夹中执行命令行指令。您还可以通过插件来进一步增强 Dolphin 的功能，适应您的使用习惯。例如您可以使用 git 整合插件来与 git 源代码仓库进行交互，或者使用 Nextcloud 插件来在线同步文件等。</p>
     <p xml:lang="zh-TW">Dolphin 也含有一個內建的終端機，讓您在目前資料夾執行命令。您可以使用強大的外掛程式擴充 Dolphin 的功能，來讓它符合您的工作方式。您可以使用 Git 整合外掛程式來與 Git 版本庫互動，或使用 Nextcloud 外掛程式來線上同步您的檔案，等等。</p>
@@ -407,6 +420,7 @@
       <caption xml:lang="az">Dolphində faylların idarə edilməsi</caption>
       <caption xml:lang="be">Кіраванне файламі ў Dolphin</caption>
       <caption xml:lang="bg">Управление на файлове в Dolphin</caption>
+      <caption xml:lang="bs">Upravljanje datotekama u Dolphinu</caption>
       <caption xml:lang="ca">Gestió de fitxers al Dolphin</caption>
       <caption xml:lang="ca-valencia">Gestió de fitxers en Dolphin</caption>
       <caption xml:lang="cs">Správa souborů v Dolphinu</caption>
@@ -457,6 +471,7 @@
       <caption xml:lang="tr">Dolphin’de dosya yönetimi</caption>
       <caption xml:lang="ug">Dolphin دا ھۆججەت باشقۇرۇش</caption>
       <caption xml:lang="uk">Керування файлами у Dolphin</caption>
+      <caption xml:lang="uz">Dolphinda fayllarni boşqariş</caption>
       <caption xml:lang="vi">Quản lí tệp trong Dolphin</caption>
       <caption xml:lang="zh-CN">使用 Dolphin 管理文件</caption>
       <caption xml:lang="zh-TW">在 Dolphin 管理檔案</caption>
@@ -468,6 +483,7 @@
       <caption xml:lang="az">Dolphin daxilinə yerləşdirilmiş Terminal</caption>
       <caption xml:lang="be">Убудаваны тэрмінал у Dolphin</caption>
       <caption xml:lang="bg">Вграден терминал в Dolphin</caption>
+      <caption xml:lang="bs">Ugrađeni terminal u Dolphinu</caption>
       <caption xml:lang="ca">Terminal incrustat en el Dolphin</caption>
       <caption xml:lang="ca-valencia">Terminal incrustat en Dolphin</caption>
       <caption xml:lang="cs">Zabudovaný terminál v Dolphinu</caption>
@@ -516,6 +532,7 @@
       <caption xml:lang="tr">Dolphin’de Gömülü Uçbirim</caption>
       <caption xml:lang="ug">Dolphin غا سىڭدۈرۈلگەن تېرمىنال</caption>
       <caption xml:lang="uk">Вбудований термінал у Dolphin</caption>
+      <caption xml:lang="uz">Dolphindagi örnatilgan terminal</caption>
       <caption xml:lang="vi">Dòng lệnh nhúng trong Dolphin</caption>
       <caption xml:lang="zh-CN">Dolphin 的内嵌命令行终端</caption>
       <caption xml:lang="zh-TW">Dolphin 內的嵌入式終端機</caption>
@@ -527,6 +544,7 @@
       <caption xml:lang="az">Dolphin, fayl bələdçisini tam istədiyiniz kimi tənzimləməyə imkan verir</caption>
       <caption xml:lang="be">Dolphin дазваляе наладзіць ваш кіраўнік файлаў менавіта так, як вы хочаце</caption>
       <caption xml:lang="bg">Dolphin ви позволява да настроите вашия файлов мениджър точно както го желаете</caption>
+      <caption xml:lang="bs">Dolphin vam omogućava da svoj upravitelj datoteka podesite tačno onako kako želite</caption>
       <caption xml:lang="ca">El Dolphin permet configurar el gestor de fitxers exactament com es vol</caption>
       <caption xml:lang="ca-valencia">Dolphin permet configurar el gestor de fitxers exactament com es vol</caption>
       <caption xml:lang="cs">Dolphin vám umožní nastavit váš správce souborů přesně tak jak chcete</caption>
@@ -575,6 +593,7 @@
       <caption xml:lang="tr">Dolphin, dosya yöneticinizi tam olarak istediğiniz gibi yapılandırmanıza olanak tanır</caption>
       <caption xml:lang="ug">Dolphin ھۆججەت باشقۇرغۇچنى ئارزۇيىڭىز بويىچە سەپلىشىڭىزگە يول قويىدۇ</caption>
       <caption xml:lang="uk">Ви можете налаштувати вашу програму для керування файлами Dolphin так, щоб вона працювала саме так, як ви цього хочете</caption>
+      <caption xml:lang="uz">Dolphin fayl boşqaruvçisini töliq özingizga moslaş imkonini beradi</caption>
       <caption xml:lang="vi">Dolphin cho phép bạn cấu hình trình quản lí tệp đúng như bạn muốn</caption>
       <caption xml:lang="zh-CN">Dolphin 让您可以随心所欲地对文件管理器进行配置</caption>
       <caption xml:lang="zh-TW">Dolphin 讓您將您的檔案管理員設定成您所要的樣子</caption>

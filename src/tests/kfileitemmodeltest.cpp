@@ -20,8 +20,10 @@
 #include <KFileMetaData/UserMetaData>
 
 #include "config-dolphin.h"
+#include "dolphinconfigsync.h"
 #include "kitemviews/kfileitemmodel.h"
 #include "testdir.h"
+#include "testenvironment.h"
 
 void myMessageOutput(QtMsgType type, const QMessageLogContext &context, const QString &msg)
 {
@@ -49,9 +51,14 @@ class KFileItemModelTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
+
 private Q_SLOTS:
     void init();
-    void initTestCase();
     void cleanup();
 
     void testDefaultRoles();
@@ -77,6 +84,8 @@ private Q_SLOTS:
     void testRemoveFilteredExpandedItems();
     void testSorting();
     void testNaturalSorting();
+    void testNaturalSortingOfNamesWithDots_data();
+    void testNaturalSortingOfNamesWithDots();
     void testStringCompare_data();
     void testStringCompare();
     void testIndexForKeyboardSearch();
@@ -99,6 +108,7 @@ private Q_SLOTS:
     void testGroupRoleIndependentFromSortRole();
     void testGroupRoleNotResetBySortRoleChange();
     void testGroupRoleChangedSignal();
+    void testResortAfterChangingGroupedSorting();
     void testInconsistentModel();
     void testChangeRolesForFilteredItems();
     void testChangeSortRoleWhileFiltering();
@@ -119,11 +129,6 @@ private:
     KFileItemModel *m_model;
     TestDir *m_testDir;
 };
-
-void KFileItemModelTest::initTestCase()
-{
-    QStandardPaths::setTestModeEnabled(true);
-}
 
 void KFileItemModelTest::init()
 {
@@ -162,7 +167,7 @@ void KFileItemModelTest::testIndexerUnavailableReason()
         KConfigGroup general = config.group(QStringLiteral("General"));
         general.writeEntry("only basic indexing", onlyBasicIndexing);
         general.writePathEntry("folders", QStringList{indexedFolder});
-        config.sync();
+        Dolphin::syncConfig(config);
     };
 
     writeConfig(true, false, m_testDir->path());
@@ -515,7 +520,7 @@ void KFileItemModelTest::testResortAfterChangingName()
     urlA.setPath(urlA.path() + "a.txt");
     fileItemA.setUrl(urlA);
 
-    m_model->slotRefreshItems({qMakePair(fileItemD, fileItemA)});
+    m_model->slotRefreshItems({std::make_pair(fileItemD, fileItemA)});
 
     QVERIFY(itemsMovedSpy.wait());
     QCOMPARE(itemsInModel(),
@@ -550,7 +555,7 @@ void KFileItemModelTest::testRefreshAfterSetDataRename()
 
     itemsChangedSpy.clear();
     const KFileItem newItem(QUrl::fromLocalFile(newPath));
-    m_model->slotRefreshItems({qMakePair(oldItem, newItem)});
+    m_model->slotRefreshItems({std::make_pair(oldItem, newItem)});
 
     QCOMPARE(itemsInModel(), QStringList() << "test.py");
     QVERIFY(newItem.mimetype() != QLatin1String("text/plain"));
@@ -840,7 +845,7 @@ void KFileItemModelTest::testExpandParentItems()
 
     // Expand the parents of "a2/b2/c2".
     m_model->expandParentDirectories(QUrl::fromLocalFile(m_testDir->path() + "a2/b2/c2"));
-    // a first load is occuring for a2/b2/
+    // a first load is occurring for a2/b2/
     QVERIFY(loadingCompletedSpy.wait());
     // a second load for a2/b2/c2/ expansion
     QVERIFY(loadingCompletedSpy.wait());
@@ -983,7 +988,7 @@ void KFileItemModelTest::testRemoveFilteredExpandedItems()
              QStringList() << "folder"
                            << "file");
 
-    m_model->setNameFilter("fo");
+    m_model->setNameFilter("folder");
     QCOMPARE(itemsInModel(), QStringList() << "folder");
 
     // Remove all expanded items by changing the roles
@@ -1503,6 +1508,44 @@ void KFileItemModelTest::testNaturalSorting()
     QCOMPARE(itemsMovedSpy.takeFirst().at(1).value<QList<int>>(), QList<int>() << 4 << 6 << 1 << 2 << 3 << 5);
 }
 
+void KFileItemModelTest::testNaturalSortingOfNamesWithDots_data()
+{
+    QTest::addColumn<bool>("asDirectories");
+    QTest::newRow("directories") << true;
+    QTest::newRow("extensionless-files") << false;
+}
+
+void KFileItemModelTest::testNaturalSortingOfNamesWithDots()
+{
+    QFETCH(bool, asDirectories);
+    const QStringList names{"Ch. 9 - Nine", "Ch. 10 - Ten", "Ch. 11 - Mr. Eleven", "Ch. 12 - Twelve"};
+    const QString notes = QStringLiteral("Ch. 11 - Notes.txt");
+    const QString archive = QStringLiteral("Ch. 12 - Twelve.zip");
+    m_testDir->createFiles({archive});
+    if (asDirectories) {
+        for (const auto &name : names) {
+            m_testDir->createDir(name);
+        }
+        m_testDir->createFiles({notes});
+    } else {
+        m_testDir->createFiles(names);
+    }
+
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+
+    QStringList expected = names;
+    expected.append(archive);
+    if (asDirectories) {
+        QCOMPARE(itemsInModel(), (names + QStringList{notes, archive}));
+        m_model->setSortDirectoriesFirst(false);
+        expected.insert(3, notes);
+    }
+
+    QCOMPARE(itemsInModel(), expected);
+}
+
 void KFileItemModelTest::testStringCompare_data()
 {
     QTest::addColumn<QString>("left");
@@ -1515,6 +1558,8 @@ void KFileItemModelTest::testStringCompare_data()
     QTest::newRow("version-patch-reversed") << QStringLiteral("v1.2.10") << QStringLiteral("v1.2.3") << true << 1;
     QTest::newRow("version-minor") << QStringLiteral("v1.2.10") << QStringLiteral("v1.10.1") << true << -1;
     QTest::newRow("numeric-basename-before-extension") << QStringLiteral("1.09.txt") << QStringLiteral("1.1.txt") << true << -1;
+    QTest::newRow("long-extension") << QStringLiteral("a.appimage") << QStringLiteral("a 1.txt") << true << -1;
+    QTest::newRow("dot-followed-by-space") << QStringLiteral("Ch. 11 - Mr. Eleven") << QStringLiteral("Ch. 12 - Twelve") << true << -1;
     QTest::newRow("leading-dot-is-not-decimal") << QStringLiteral(".1") << QStringLiteral(".09") << true << -1;
     QTest::newRow("natural-sorting-disabled") << QStringLiteral("v1.2.10") << QStringLiteral("v1.2.3") << false << -1;
 }
@@ -1688,7 +1733,7 @@ void KFileItemModelTest::testRefreshExpandedItem()
     QVERIFY(m_model->isExpanded(0));
 
     const KFileItem item = m_model->fileItem(0);
-    m_model->slotRefreshItems({qMakePair(item, item)});
+    m_model->slotRefreshItems({std::make_pair(item, item)});
     QVERIFY(!itemsChangedSpy.isEmpty());
 
     QCOMPARE(m_model->count(), 5); // "a/", "a/1", "a/2", "3", "4"
@@ -1831,7 +1876,7 @@ void KFileItemModelTest::testRefreshItemsWithFilter()
     // Rename "c.txt" to "c.cfg"; and rename "d.txt" to "a.txt"
     QCOMPARE(itemsRemovedSpy.count(), 0);
     QCOMPARE(itemsChangedSpy.count(), 0);
-    m_model->slotRefreshItems({qMakePair(fileItemC_txt, fileItemC_cfg), qMakePair(fileItemD_txt, fileItemA_txt)});
+    m_model->slotRefreshItems({std::make_pair(fileItemC_txt, fileItemC_cfg), std::make_pair(fileItemD_txt, fileItemA_txt)});
     QCOMPARE(itemsRemovedSpy.count(), 1);
     QCOMPARE(itemsChangedSpy.count(), 1);
     QCOMPARE(m_model->count(), 2); // Only "a.txt" and "b.txt". "c.cfg" got filtered out
@@ -1906,7 +1951,7 @@ void KFileItemModelTest::testRefreshExpandedFolderWithFilter()
 
     // Rename "a" to "a_renamed"
     // This way we test if the algorithm is sane as to NOT hide "a_renamed" since it will have visible children
-    m_model->slotRefreshItems({qMakePair(fileItemA, fileItemARenamed)});
+    m_model->slotRefreshItems({std::make_pair(fileItemA, fileItemARenamed)});
     QCOMPARE(m_model->count(), 3); // Entire parental chain must still be shown
     QCOMPARE(itemsInModel(),
              QStringList() << "a_renamed"
@@ -1914,11 +1959,11 @@ void KFileItemModelTest::testRefreshExpandedFolderWithFilter()
                            << "someFolder");
 
     // Rename "a_renamed" back to "a"; and "someFolder" to "renamedFolder"
-    m_model->slotRefreshItems({qMakePair(fileItemARenamed, fileItemA), qMakePair(fileItemSomeFolder, fileItemRenamedFolder)});
+    m_model->slotRefreshItems({std::make_pair(fileItemARenamed, fileItemA), std::make_pair(fileItemSomeFolder, fileItemRenamedFolder)});
     QCOMPARE(m_model->count(), 0); // Entire parental chain became hidden
 
     // Rename "renamedFolder" back to "someFolder". Filter is passing again
-    m_model->slotRefreshItems({qMakePair(fileItemRenamedFolder, fileItemSomeFolder)});
+    m_model->slotRefreshItems({std::make_pair(fileItemRenamedFolder, fileItemSomeFolder)});
     QCOMPARE(m_model->count(), 3); // Entire parental chain is shown again
     QCOMPARE(itemsInModel(),
              QStringList() << "a"
@@ -2297,11 +2342,11 @@ void KFileItemModelTest::testNameRoleGroups()
                            << "d.txt"
                            << "e.txt");
 
-    QList<QPair<int, QVariant>> expectedGroups;
-    expectedGroups << QPair<int, QVariant>(0, QLatin1String("B"));
-    expectedGroups << QPair<int, QVariant>(1, QLatin1String("C"));
-    expectedGroups << QPair<int, QVariant>(2, QLatin1String("D"));
-    expectedGroups << QPair<int, QVariant>(3, QLatin1String("E"));
+    QList<std::pair<int, QVariant>> expectedGroups;
+    expectedGroups << std::pair<int, QVariant>(0, QLatin1String("B"));
+    expectedGroups << std::pair<int, QVariant>(1, QLatin1String("C"));
+    expectedGroups << std::pair<int, QVariant>(2, QLatin1String("D"));
+    expectedGroups << std::pair<int, QVariant>(3, QLatin1String("E"));
     QCOMPARE(m_model->groups(), expectedGroups);
 
     // Rename d.txt to a.txt.
@@ -2316,10 +2361,10 @@ void KFileItemModelTest::testNameRoleGroups()
                            << "e.txt");
 
     expectedGroups.clear();
-    expectedGroups << QPair<int, QVariant>(0, QLatin1String("A"));
-    expectedGroups << QPair<int, QVariant>(1, QLatin1String("B"));
-    expectedGroups << QPair<int, QVariant>(2, QLatin1String("C"));
-    expectedGroups << QPair<int, QVariant>(3, QLatin1String("E"));
+    expectedGroups << std::pair<int, QVariant>(0, QLatin1String("A"));
+    expectedGroups << std::pair<int, QVariant>(1, QLatin1String("B"));
+    expectedGroups << std::pair<int, QVariant>(2, QLatin1String("C"));
+    expectedGroups << std::pair<int, QVariant>(3, QLatin1String("E"));
     QCOMPARE(m_model->groups(), expectedGroups);
 
     // Rename c.txt to d.txt.
@@ -2333,10 +2378,10 @@ void KFileItemModelTest::testNameRoleGroups()
                            << "e.txt");
 
     expectedGroups.clear();
-    expectedGroups << QPair<int, QVariant>(0, QLatin1String("A"));
-    expectedGroups << QPair<int, QVariant>(1, QLatin1String("B"));
-    expectedGroups << QPair<int, QVariant>(2, QLatin1String("D"));
-    expectedGroups << QPair<int, QVariant>(3, QLatin1String("E"));
+    expectedGroups << std::pair<int, QVariant>(0, QLatin1String("A"));
+    expectedGroups << std::pair<int, QVariant>(1, QLatin1String("B"));
+    expectedGroups << std::pair<int, QVariant>(2, QLatin1String("D"));
+    expectedGroups << std::pair<int, QVariant>(3, QLatin1String("E"));
     QCOMPARE(m_model->groups(), expectedGroups);
 
     // Change d.txt back to c.txt, but this time using the dir lister's refreshItems() signal.
@@ -2346,7 +2391,7 @@ void KFileItemModelTest::testNameRoleGroups()
     urlC.setPath(urlC.path() + "c.txt");
     fileItemC.setUrl(urlC);
 
-    m_model->slotRefreshItems({qMakePair(fileItemD, fileItemC)});
+    m_model->slotRefreshItems({std::make_pair(fileItemD, fileItemC)});
     QVERIFY(groupsChangedSpy.wait());
     QCOMPARE(itemsInModel(),
              QStringList() << "a.txt"
@@ -2355,10 +2400,10 @@ void KFileItemModelTest::testNameRoleGroups()
                            << "e.txt");
 
     expectedGroups.clear();
-    expectedGroups << QPair<int, QVariant>(0, QLatin1String("A"));
-    expectedGroups << QPair<int, QVariant>(1, QLatin1String("B"));
-    expectedGroups << QPair<int, QVariant>(2, QLatin1String("C"));
-    expectedGroups << QPair<int, QVariant>(3, QLatin1String("E"));
+    expectedGroups << std::pair<int, QVariant>(0, QLatin1String("A"));
+    expectedGroups << std::pair<int, QVariant>(1, QLatin1String("B"));
+    expectedGroups << std::pair<int, QVariant>(2, QLatin1String("C"));
+    expectedGroups << std::pair<int, QVariant>(3, QLatin1String("E"));
     QCOMPARE(m_model->groups(), expectedGroups);
 }
 
@@ -2381,15 +2426,15 @@ void KFileItemModelTest::testNameRoleGroupsWithExpandedItems()
              QStringList() << "a"
                            << "d");
 
-    QList<QPair<int, QVariant>> expectedGroups;
-    expectedGroups << QPair<int, QVariant>(0, QLatin1String("A"));
-    expectedGroups << QPair<int, QVariant>(1, QLatin1String("D"));
+    QList<std::pair<int, QVariant>> expectedGroups;
+    expectedGroups << std::pair<int, QVariant>(0, QLatin1String("A"));
+    expectedGroups << std::pair<int, QVariant>(1, QLatin1String("D"));
     QCOMPARE(m_model->groups(), expectedGroups);
 
     // Verify that expanding "a" and "d" will not change the groups (except for the index of "D").
     expectedGroups.clear();
-    expectedGroups << QPair<int, QVariant>(0, QLatin1String("A"));
-    expectedGroups << QPair<int, QVariant>(3, QLatin1String("D"));
+    expectedGroups << std::pair<int, QVariant>(0, QLatin1String("A"));
+    expectedGroups << std::pair<int, QVariant>(3, QLatin1String("D"));
 
     m_model->setExpanded(0, true);
     QVERIFY(m_model->isExpanded(0));
@@ -2427,8 +2472,8 @@ void KFileItemModelTest::testRatingRoleGroups()
     m_model->loadDirectory(m_testDir->url());
     QVERIFY(itemsInsertedSpy.wait());
 
-    QList<QPair<int, QVariant>> expectedGroups;
-    expectedGroups << QPair<int, QVariant>(0, 0);
+    QList<std::pair<int, QVariant>> expectedGroups;
+    expectedGroups << std::pair<int, QVariant>(0, 0);
     QCOMPARE(m_model->groups(), expectedGroups);
 
     // Assign ratings:
@@ -2454,7 +2499,8 @@ void KFileItemModelTest::testRatingRoleGroups()
 
     auto getGroupRatings = [this]() {
         QList<int> ratings;
-        for (const auto &group : m_model->groups()) {
+        const auto groups = m_model->groups();
+        for (const auto &group : groups) {
             ratings.append(group.second.toInt());
         }
         return ratings;
@@ -2497,12 +2543,12 @@ void KFileItemModelTest::testLoadingDirectoryWithRatings()
     m_testDir->createFiles({"a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt"});
 
     // Set ratings via UserMetaData directly on files:
-    KFileMetaData::UserMetaData(m_testDir->url().path() + "/a.txt").setRating(2);
-    KFileMetaData::UserMetaData(m_testDir->url().path() + "/b.txt").setRating(8);
-    KFileMetaData::UserMetaData(m_testDir->url().path() + "/c.txt").setRating(2);
-    KFileMetaData::UserMetaData(m_testDir->url().path() + "/d.txt").setRating(0);
-    KFileMetaData::UserMetaData(m_testDir->url().path() + "/e.txt").setRating(8);
-    KFileMetaData::UserMetaData(m_testDir->url().path() + "/f.txt").setRating(2);
+    KFileMetaData::UserMetaData(m_testDir->path() + "/a.txt").setRating(2);
+    KFileMetaData::UserMetaData(m_testDir->path() + "/b.txt").setRating(8);
+    KFileMetaData::UserMetaData(m_testDir->path() + "/c.txt").setRating(2);
+    KFileMetaData::UserMetaData(m_testDir->path() + "/d.txt").setRating(0);
+    KFileMetaData::UserMetaData(m_testDir->path() + "/e.txt").setRating(8);
+    KFileMetaData::UserMetaData(m_testDir->path() + "/f.txt").setRating(2);
 
     m_model->setGroupedSorting(true);
     m_model->setSortRole("rating");
@@ -2769,7 +2815,7 @@ void KFileItemModelTest::testRefreshFilteredItems()
     urlE.setPath(urlE.path() + "/e.jpg");
     fileItemE.setUrl(urlE);
 
-    m_model->slotRefreshItems({qMakePair(fileItemC, fileItemE)});
+    m_model->slotRefreshItems({std::make_pair(fileItemC, fileItemE)});
 
     // Show all files again, and verify that the model has updated the file name.
     m_model->setNameFilter(QString());
@@ -3222,11 +3268,11 @@ void KFileItemModelTest::testGroupRoleIndependentFromSortRole()
     m_model->loadDirectory(m_testDir->url());
     QVERIFY(itemsInsertedSpy.wait());
 
-    QList<QPair<int, QVariant>> expectedGroups;
-    expectedGroups << QPair<int, QVariant>(0, QLatin1String("B"));
-    expectedGroups << QPair<int, QVariant>(1, QLatin1String("C"));
-    expectedGroups << QPair<int, QVariant>(2, QLatin1String("D"));
-    expectedGroups << QPair<int, QVariant>(3, QLatin1String("E"));
+    QList<std::pair<int, QVariant>> expectedGroups;
+    expectedGroups << std::pair<int, QVariant>(0, QLatin1String("B"));
+    expectedGroups << std::pair<int, QVariant>(1, QLatin1String("C"));
+    expectedGroups << std::pair<int, QVariant>(2, QLatin1String("D"));
+    expectedGroups << std::pair<int, QVariant>(3, QLatin1String("E"));
     QCOMPARE(m_model->groups(), expectedGroups);
 
     m_model->setSortRole("size");
@@ -3254,6 +3300,53 @@ void KFileItemModelTest::testGroupRoleChangedSignal()
 
     m_model->setSortRole("size");
     QCOMPARE(groupRoleChangedSpy.count(), 1);
+}
+
+void KFileItemModelTest::testResortAfterChangingGroupedSorting()
+{
+    QSignalSpy itemsInsertedSpy(m_model, &KFileItemModel::itemsInserted);
+
+    m_testDir->createFile("a", QByteArray(30, 'x'));
+    m_testDir->createFile("b", QByteArray(10, 'x'));
+    m_testDir->createFile("c", QByteArray(20, 'x'));
+    m_testDir->createFile("d", QByteArray(5, 'x'));
+
+    m_model->setSortRole("size");
+    m_model->loadDirectory(m_testDir->url());
+    QVERIFY(itemsInsertedSpy.wait());
+
+    const QStringList sortedBySize{"d", "b", "c", "a"};
+    const QStringList groupedByName{"a", "b", "c", "d"};
+    QCOMPARE(itemsInModel(), sortedBySize);
+
+    // Load the item data
+    for (int i = 0; i < m_model->count(); ++i) {
+        m_model->data(i);
+    }
+
+    m_model->setGroupedSorting(true);
+    m_model->setGroupRole("text");
+    QCOMPARE(itemsInModel(), groupedByName);
+
+    // The group role is kept, but must not affect the sort order without grouping
+    m_model->setGroupedSorting(false);
+    QCOMPARE(m_model->rawGroupRole(), QByteArray("text"));
+    QCOMPARE(itemsInModel(), sortedBySize);
+
+    // Enable the grouping again with the unchanged group role
+    m_model->setGroupedSorting(true);
+    QCOMPARE(itemsInModel(), groupedByName);
+
+    // Group by the sort role (Same as Sort)
+    m_model->setGroupRole(QByteArray());
+    QCOMPARE(itemsInModel(), sortedBySize);
+
+    // Pick another group role while the grouping is disabled (like slotGroupByTriggered)
+    m_model->setGroupedSorting(false);
+    m_model->setGroupRole("text");
+    QCOMPARE(itemsInModel(), sortedBySize);
+    m_model->setGroupedSorting(true);
+    QCOMPARE(itemsInModel(), groupedByName);
 }
 
 QTEST_MAIN(KFileItemModelTest)

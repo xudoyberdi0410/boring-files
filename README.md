@@ -26,7 +26,7 @@ Boring Files is an unofficial fork of Dolphin, written mostly with Claude, an AI
 
 ## Install
 
-There are no packages yet, so the script builds it from source. You need KDE Frameworks 6.23 and Qt 6.7 or newer.
+There are no packages yet, so the script builds it from source. You need KDE Frameworks 6.25 and Qt 6.9 or newer.
 
 On Arch Linux and its relatives:
 
@@ -56,7 +56,7 @@ It works in other desktops too. The window buttons follow the window manager: Hy
 
 ## How it is built
 
-- `src/` is Dolphin 26.12.0 with our changes. Files that start with `vbd` are ours. The prefix is short for Very Boring Desktop, the project this comes from.
+- `src/` is the master branch of Dolphin (27.03 in development, 24 December 2026) with our changes. Files that start with `vbd` are ours. The prefix is short for Very Boring Desktop, the project this comes from.
 - `boring/style/` is a changed copy of the [Darkly](https://github.com/Bali10050/Darkly) widget style.
 - `boring/theme/` has the colors, sizes and icons, and the script that turns them into a KDE theme.
 - [`boring/README.md`](boring/README.md) explains the tools for development and how to merge a new version of Dolphin.

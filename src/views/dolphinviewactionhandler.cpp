@@ -813,14 +813,15 @@ void DolphinViewActionHandler::slotVisibleRolesChanged(const QList<QByteArray> &
 void DolphinViewActionHandler::slotGroupByTriggered(QAction *action)
 {
     const QByteArray data = action->data().toByteArray();
+    // Set the group role before enabling the grouping, so that the items are resorted only once
     if (data.isEmpty()) {
         m_currentView->setGroupedSorting(false);
     } else if (data == "same_as_sort") {
-        m_currentView->setGroupedSorting(true);
         m_currentView->setGroupRole(QByteArray());
-    } else {
         m_currentView->setGroupedSorting(true);
+    } else {
         m_currentView->setGroupRole(data);
+        m_currentView->setGroupedSorting(true);
     }
 }
 
@@ -1079,7 +1080,7 @@ void DolphinViewActionHandler::slotSelectionChanged(const KFileItemList &selecti
 
     // Add or remove contextual actions
     while (!basicActionsMenu->menu()->actions().constLast()->isSeparator()) {
-        basicActionsMenu->menu()->removeAction(basicActionsMenu->menu()->actions().last());
+        basicActionsMenu->menu()->removeAction(basicActionsMenu->menu()->actions().constLast());
     }
     if (selection.count() == 1) {
         if (selection.first().isLink()) {

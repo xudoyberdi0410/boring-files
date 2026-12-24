@@ -12,6 +12,7 @@
 #include "kitemviews/kitemlistcontainer.h"
 #include "kitemviews/kitemlistcontroller.h"
 #include "testdir.h"
+#include "testenvironment.h"
 #include "views/viewproperties.h"
 #include "views/zoomlevelinfo.h"
 
@@ -31,8 +32,13 @@ class DolphinViewTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
+
 private Q_SLOTS:
-    void initTestCase();
     void init();
     void cleanup();
 
@@ -57,11 +63,6 @@ private:
     TestDir *m_testDir = nullptr;
     DolphinView *m_view = nullptr;
 };
-
-void DolphinViewTest::initTestCase()
-{
-    QStandardPaths::setTestModeEnabled(true);
-}
 
 void DolphinViewTest::init()
 {
@@ -93,14 +94,16 @@ void DolphinViewTest::selectionIsAnnouncedBeforeTheBackgroundContextMenu()
 {
     QSignalSpy selectionChanged(m_view, &DolphinView::selectionChanged);
     m_view->selectAll();
-    QTRY_COMPARE(selectionChanged.count(), 1);
-    QCOMPARE(selectionChanged.first().first().value<KFileItemList>().count(), 2);
+    // A role update of the selected items that lands after selectAll() announces the selection again.
+    QTRY_VERIFY(!selectionChanged.isEmpty());
+    QCOMPARE(selectionChanged.last().first().value<KFileItemList>().count(), 2);
 
     QStringList signalsInOrder;
-    connect(m_view, &DolphinView::selectionChanged, this, [&signalsInOrder] {
+    QObject connectionContext;
+    connect(m_view, &DolphinView::selectionChanged, &connectionContext, [&signalsInOrder] {
         signalsInOrder << QStringLiteral("selectionChanged");
     });
-    connect(m_view, &DolphinView::requestContextMenu, this, [&signalsInOrder] {
+    connect(m_view, &DolphinView::requestContextMenu, &connectionContext, [&signalsInOrder] {
         signalsInOrder << QStringLiteral("requestContextMenu");
     });
 

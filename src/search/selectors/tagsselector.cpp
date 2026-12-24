@@ -147,7 +147,7 @@ void TagsSelector::updateMenu(const std::shared_ptr<const DolphinQuery> &dolphin
         QAction *tagAction = new QAction{QIcon::fromTheme(QStringLiteral("tag")), tag, menu()};
         tagAction->setCheckable(true);
         tagAction->setChecked(dolphinQuery->requiredTags().contains(tag));
-        tagAction->setEnabled(/* When in a Chip, at least one tags needs to stay checked or the Chip will unexepectedly remove itself. */
+        tagAction->setEnabled(/* When in a Chip, at least one tags needs to stay checked or the Chip will unexpectedly remove itself. */
                               !tagAction->isChecked() || dolphinQuery->requiredTags().size() != 1 || !qobject_cast<ChipBase *>(parent()));
 
         connect(tagAction, &QAction::triggered, this, [this, tag, onlyOneTagExists](bool checked) {
@@ -165,9 +165,9 @@ void TagsSelector::updateMenu(const std::shared_ptr<const DolphinQuery> &dolphin
             Q_EMIT configurationChanged(searchConfigurationCopy);
 
             if (qobject_cast<ChipBase *>(parent())) {
-                auto tagActions = menu()->actions();
+                const auto tagActions = menu()->actions();
                 for (auto tagAction : tagActions) {
-                    tagAction->setEnabled(/* When in a Chip, at least one tags needs to stay checked or the Chip will unexepectedly remove itself. */
+                    tagAction->setEnabled(/* When in a Chip, at least one tags needs to stay checked or the Chip will unexpectedly remove itself. */
                                           !tagAction->isChecked() || searchConfigurationCopy.requiredTags().size() != 1);
                 }
             }
@@ -201,3 +201,5 @@ void TagsSelector::updateState(const std::shared_ptr<const DolphinQuery> &dolphi
         updateMenu(dolphinQuery);
     }
 }
+
+#include "moc_tagsselector.cpp"

@@ -141,7 +141,7 @@ enum ScriptExecution {
 
 static void runUncompress(const QString &inputPath, const QString &outputPath)
 {
-    QVector<QPair<QStringList, UncompressCommand>> mimeTypeToCommand;
+    QVector<std::pair<QStringList, UncompressCommand>> mimeTypeToCommand;
     mimeTypeToCommand.append({{"application/x-tar", "application/tar", "application/x-gtar", "multipart/x-tar"}, UncompressCommand({"tar", {"-xf"}, {"-C"}})});
     mimeTypeToCommand.append({{"application/x-gzip",
                                "application/gzip",
@@ -323,8 +323,9 @@ static bool cmdInstall(const QString &archive, QString &errorText)
             }
         }
 
-        if (QDir().mkdir(dir)) {
+        if (!QDir().mkdir(dir)) {
             errorText = i18n("Failed to create directory %1", dir);
+            return false;
         }
 
         runUncompress(archive, dir);

@@ -95,7 +95,7 @@ private:
     /** The button names the options that differ from the usual ones. */
     void updateOptions();
 
-    /** Enable or disable the alterative view for when a pattern is invalid */
+    /** Enable or disable the alternative view for when a pattern is invalid */
     void updateInvalidPatternView();
 };
 

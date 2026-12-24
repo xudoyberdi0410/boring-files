@@ -415,7 +415,9 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
         return;
     }
 
-    painter->drawStaticText(textInfo->pos, textInfo->staticText);
+    if (!m_roleEditor) {
+        painter->drawStaticText(textInfo->pos, textInfo->staticText);
+    }
 
     bool clipAdditionalInfoBounds = false;
     if (m_supportsItemExpanding && m_sortedVisibleRoles.count() > 1) {
@@ -550,6 +552,7 @@ QRectF KStandardItemListWidget::selectionRectCore() const
 {
     // Allow dragging from selection area in details view.
     if (m_layout == DetailsLayout && highlightEntireRow() && !isSelected()) {
+        const_cast<KStandardItemListWidget *>(this)->triggerCacheRefreshing();
         QRectF result = m_iconRect | m_textRect;
         return result;
     }
@@ -732,7 +735,7 @@ QColor KStandardItemListWidget::textColor(const QWidget &widget) const
     return styleOption().palette.color(group, role);
 }
 
-void KStandardItemListWidget::setOverlays(QHash<Qt::Corner, QString> &overlays)
+void KStandardItemListWidget::setOverlays(const QHash<Qt::Corner, QString> &overlays)
 {
     if (overlays == m_overlays) {
         return;
@@ -863,7 +866,7 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
 {
     Q_UNUSED(previous)
 
-    QGraphicsView *parent = !scene() || scene()->views().isEmpty() ? nullptr : scene()->views()[0];
+    QGraphicsView *parent = !scene() || scene()->views().isEmpty() ? nullptr : scene()->views().constFirst();
     if (current.isEmpty() || !parent || current != "text") {
         if (m_roleEditor) {
             Q_EMIT roleEditingCanceled(index(), current, data().value(current));
@@ -994,7 +997,7 @@ void KStandardItemListWidget::updateRoleEditorGeometry()
         return;
     }
 
-    auto *parent = scene()->views()[0];
+    auto *parent = scene()->views().constFirst();
     QRectF rect = roleEditingRect(editedRole());
     // VBD: the field is wider than the name, the name itself stays where it was
     rect.adjust(-KItemListRoleEditor::HorizontalMargin,
@@ -1147,7 +1150,7 @@ void KStandardItemListWidget::updatePixmapCache()
                 // use a generic icon as fallback
                 iconName = QStringLiteral("unknown");
             }
-            const bool hasFocus = scene()->views()[0]->parentWidget()->hasFocus();
+            const bool hasFocus = scene()->views().constFirst()->parentWidget()->hasFocus();
             m_pixmap = pixmapForIcon(iconName,
                                      QSize(maxIconWidth, maxIconHeight),
                                      m_layout != IconsLayout && isActiveWindow() && isPressed() && hasFocus ? QIcon::Selected : QIcon::Normal);
@@ -1585,7 +1588,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
 void KStandardItemListWidget::updateAdditionalInfoTextColor()
 {
     QColor c1;
-    const bool hasFocus = scene()->views()[0]->parentWidget()->hasFocus();
+    const bool hasFocus = scene()->views().constFirst()->parentWidget()->hasFocus();
     if (m_customTextColor.isValid()) {
         c1 = m_customTextColor;
     } else if (isSelected() && hasFocus && (m_layout != DetailsLayout || m_highlightEntireRow)) {
@@ -1751,7 +1754,7 @@ void KStandardItemListWidget::closeRoleEditor()
     if (!otherWidgetHasFocus) {
         // If the editing was not ended by transferring focus to another widget in this window,
         // transfer the keyboard focus back to the KItemListContainer.
-        scene()->views()[0]->parentWidget()->setFocus();
+        scene()->views().constFirst()->parentWidget()->setFocus();
     }
 
     if (m_oldRoleEditor) {
@@ -1760,6 +1763,7 @@ void KStandardItemListWidget::closeRoleEditor()
     m_oldRoleEditor = m_roleEditor;
     m_roleEditor->hide();
     m_roleEditor = nullptr;
+    update();
 }
 
 QPixmap KStandardItemListWidget::pixmapForIcon(const QString &name, const QSize &size, QIcon::Mode mode) const

@@ -136,6 +136,7 @@ DolphinView::DolphinView(const QUrl &url, QWidget *parent, std::optional<Mode> i
     , m_selectedUrls()
     , m_clearSelectionBeforeSelectingNewItems(false)
     , m_markFirstNewlySelectedItemAsCurrent(false)
+    , m_selectJobCreatedItems(false)
     , m_versionControlObserver(nullptr)
     , m_twoClicksRenamingTimer(nullptr)
     , m_placeholderLabel(nullptr)
@@ -1052,6 +1053,8 @@ void DolphinView::pasteIntoFolder()
     }
 }
 
+// NOTE: This code is duplicated in plasma-desktop as FolderModel::duplicate to resolve a protracted BUG-448799.
+//       It's necessary to keep both them in sync between changes.
 void DolphinView::duplicateSelectedItems()
 {
     const KFileItemList itemList = selectedItems();
@@ -1401,8 +1404,8 @@ void DolphinView::slotHeaderContextMenuRequested(const QPointF &pos)
 {
     ViewProperties props(viewPropertiesUrl());
 
-    QPointer<QMenu> menu = new QMenu(this);
-    QMenu *const rawMenu = menu;
+    QMenu *const rawMenu = new QMenu(this);
+    QPointer<QMenu> menu = rawMenu;
     rawMenu->setToolTipsVisible(true);
 
     KItemListView *view = m_container->controller()->view();
@@ -1839,10 +1842,10 @@ void DolphinView::updateSortHiddenLast(bool hiddenLast)
     Q_EMIT viewSettingsChanged(props.isDefaults());
 }
 
-QPair<bool, QString> DolphinView::pasteInfo() const
+std::pair<bool, QString> DolphinView::pasteInfo() const
 {
     const QMimeData *mimeData = QApplication::clipboard()->mimeData();
-    QPair<bool, QString> info;
+    std::pair<bool, QString> info;
     info.second = KIO::pasteActionText(mimeData, &info.first, rootItem());
     return info;
 }
@@ -2952,6 +2955,14 @@ int DolphinView::horizontalScrollBarHeight() const
     return 0;
 }
 
+int DolphinView::verticalScrollBarWidth() const
+{
+    if (m_container && m_container->verticalScrollBar() && m_container->verticalScrollBar()->isVisible()) {
+        return m_container->verticalScrollBar()->width();
+    }
+    return 0;
+}
+
 void DolphinView::setStatusBarOffset(int offset)
 {
     KItemListView *view = m_container->controller()->view();
@@ -2980,6 +2991,9 @@ void DolphinView::forceUrlsSelection(const QUrl &current, const QList<QUrl> &sel
     markUrlsAsSelected(selected);
 }
 
+// NOTE: This code is duplicated in plasma-desktop as FolderModel::copyLocation to resolve a protracted BUG-450688.
+//       There is a long-term goal to introduce a shared component for Dolphin and plasma-desktop with these actions,
+//       but for now it's important to keep both codebases consistent.
 void DolphinView::copyPathToClipboard()
 {
     const KFileItemList list = selectedItems();

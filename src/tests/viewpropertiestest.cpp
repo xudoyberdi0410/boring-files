@@ -6,7 +6,9 @@
 
 #include "views/viewproperties.h"
 #include "dolphin_generalsettings.h"
+#include "dolphinconfigsync.h"
 #include "testdir.h"
+#include "testenvironment.h"
 
 #include <KFileMetaData/UserMetaData>
 
@@ -21,6 +23,12 @@
 class ViewPropertiesTest : public QObject
 {
     Q_OBJECT
+
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
 
 private Q_SLOTS:
     void initTestCase();
@@ -40,7 +48,7 @@ private Q_SLOTS:
     void testUseAsCustomDefaultViewSettings();
     void testSpecialFolderPropsPreservedWithGlobalViewProps();
     void testDownloadsKeepsTheOrdinaryStyleWhenChosen();
-    void testDownloadsHasItsOwnStyleWithGlobalViewProps();
+    void testDownloadsFollowsTheCommonStyleWithGlobalViewProps();
     void testAnEmptyUrlHoldsTheStyleEveryFolderStartsFrom();
     void testWhichFoldersComeWithAStyleOfTheirOwn();
     void testAStoreThatWillNotOpenReadsTheStyleTheFolderComesWith();
@@ -58,8 +66,8 @@ private Q_SLOTS:
     void testSymlinkSharesProperties();
 
 private:
-    bool m_globalViewProps;
-    TestDir *m_testDir;
+    bool m_globalViewProps = false;
+    TestDir *m_testDir = nullptr;
     // These tests write to the downloads folder, which is read from the home directory, so they are
     // given a home directory of their own rather than the one of whoever runs them. It sits in that
     // one, so that the tests keep the file system they would have run on.
@@ -69,8 +77,6 @@ private:
 
 void ViewPropertiesTest::initTestCase()
 {
-    QStandardPaths::setTestModeEnabled(true);
-
     QVERIFY(m_home.isValid());
     qputenv("HOME", QFile::encodeName(m_home.path()));
 
@@ -667,36 +673,67 @@ void ViewPropertiesTest::testDownloadsKeepsTheOrdinaryStyleWhenChosen()
 }
 
 /**
- * A folder with a display style of its own has it whichever way the user keeps display styles, one
- * for all folders or one per folder.
+ * With one style for all folders, the downloads folder has that style like any other folder: it
+ * reads it, a change made there reaches every folder, and a style stored on the folder itself by
+ * the per-folder mode is left alone.
  */
-void ViewPropertiesTest::testDownloadsHasItsOwnStyleWithGlobalViewProps()
+void ViewPropertiesTest::testDownloadsFollowsTheCommonStyleWithGlobalViewProps()
 {
     if (m_downloadsPath.isEmpty()) {
         QSKIP("The downloads folder is not inside the home directory these tests were given");
     }
-    const QString downloadsPath = m_downloadsPath;
-    const QUrl downloadsUrl = QUrl::fromLocalFile(downloadsPath);
+    const QUrl downloadsUrl = QUrl::fromLocalFile(m_downloadsPath);
 
-    auto forgetStoredProperties = [downloadsPath]() {
-        KFileMetaData::UserMetaData metadata(downloadsPath);
-        if (metadata.isSupported() && metadata.hasAttribute(QStringLiteral("kde.fm.viewproperties#1"))) {
-            metadata.setAttribute(QStringLiteral("kde.fm.viewproperties#1"), QString());
-        }
-        QFile::remove(downloadsPath + QDir::separator() + QStringLiteral(".directory"));
-    };
-    // Each test starts from a folder with nothing written down for it.
-    forgetStoredProperties();
-    auto cleanup = qScopeGuard(forgetStoredProperties);
+    DolphinView::Mode previousMode;
+    QByteArray previousSortRole;
+    bool previousGrouped;
+    {
+        ViewProperties globalProps{QUrl()};
+        previousMode = globalProps.viewMode();
+        previousSortRole = globalProps.sortRole();
+        previousGrouped = globalProps.groupedSorting();
+    }
+    ViewProperties(downloadsUrl).forgetStoredProperties();
+    auto cleanup = qScopeGuard([downloadsUrl, previousMode, previousSortRole, previousGrouped]() {
+        GeneralSettings::self()->setGlobalViewProps(false);
+        ViewProperties(downloadsUrl).forgetStoredProperties();
+        // The style every folder starts from is what the rest of the suite reads, so it is put back.
+        ViewProperties globalProps{QUrl()};
+        globalProps.setViewMode(previousMode);
+        globalProps.setSortRole(previousSortRole);
+        globalProps.setGroupedSorting(previousGrouped);
+        globalProps.save();
+    });
+
+    // init() has already turned per-folder view properties on.
+    {
+        ViewProperties props(downloadsUrl);
+        props.setViewMode(DolphinView::CompactView);
+        props.save();
+    }
+    {
+        ViewProperties globalProps{QUrl()};
+        globalProps.setViewMode(DolphinView::DetailsView);
+        globalProps.setSortRole(QByteArrayLiteral("text"));
+        globalProps.setGroupedSorting(false);
+        globalProps.save();
+    }
 
     GeneralSettings::self()->setGlobalViewProps(true);
-    GeneralSettings::self()->save();
+    {
+        ViewProperties props(downloadsUrl);
+        QVERIFY(!props.hasSpecialDefaultViewSettings());
+        QCOMPARE(props.viewMode(), DolphinView::DetailsView);
+        QCOMPARE(props.sortRole(), QByteArrayLiteral("text"));
+        QCOMPARE(props.groupedSorting(), false);
 
-    ViewProperties props(downloadsUrl);
-    QCOMPARE(props.sortRole(), QByteArrayLiteral("modificationtime"));
-    QCOMPARE(props.sortOrder(), Qt::DescendingOrder);
-    QCOMPARE(props.sortFoldersFirst(), false);
-    QCOMPARE(props.groupedSorting(), true);
+        props.setSortRole(QByteArrayLiteral("size"));
+        props.save();
+    }
+    QCOMPARE(ViewProperties(QUrl::fromLocalFile(m_testDir->path())).sortRole(), QByteArrayLiteral("size"));
+
+    GeneralSettings::self()->setGlobalViewProps(false);
+    QCOMPARE(ViewProperties(downloadsUrl).viewMode(), DolphinView::CompactView);
 }
 
 /**
@@ -916,7 +953,7 @@ void ViewPropertiesTest::testLocalFallbackMigration()
     {
         KConfig oldConfig(oldPath + QStringLiteral("/.directory"), KConfig::SimpleConfig);
         oldConfig.group(QStringLiteral("Dolphin")).writeEntry("ViewMode", int(DolphinView::DetailsView));
-        oldConfig.sync();
+        Dolphin::syncConfig(oldConfig);
     }
     QVERIFY(!QFileInfo::exists(newPath));
 

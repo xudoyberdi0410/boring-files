@@ -43,6 +43,17 @@ RuntimeDependencies:
     'sdk/selenium-webdriver-at-spi': '@latest-kf6'
 
 Options:
- use-ccache: True
- require-passing-tests-on: ['Linux/Qt6', 'FreeBSD/Qt6']
+ use-ccache: true
+ per-test-timeout: 300
+ tests-run-in-parallel: true
+ require-passing-tests-on: ['@all']
  commit-checks: ['bug-links', 'missing-since', 'since-version']
+ enable-lsan: true
+ cppcheck-arguments: >-
+  --library=qt --library=kde --check-level=exhaustive
+  --enable=warning,style,performance --inline-suppr
+ cppcheck-ignore-files:
+  - src/tests/
+  - appiumtests/
+ # Set to True once all existing findings are resolved
+ require-cppcheck-clean: false

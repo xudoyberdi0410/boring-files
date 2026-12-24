@@ -116,7 +116,7 @@ public:
 
     QString roleDescription(const QByteArray &role) const override;
 
-    QList<QPair<int, QVariant>> groups() const override;
+    QList<std::pair<int, QVariant>> groups() const override;
 
     /**
      * @return The file-item for the index \a index. If the index is in a valid
@@ -201,8 +201,8 @@ public:
         QString translation;
         QString group;
         QString tooltip;
-        bool requiresBaloo;
-        bool requiresIndexer;
+        bool requiresBaloo = false;
+        bool requiresIndexer = false;
     };
 
     /**
@@ -324,7 +324,7 @@ private Q_SLOTS:
     void slotCanceled();
     void slotItemsAdded(const QUrl &directoryUrl, const KFileItemList &items);
     void slotItemsDeleted(const KFileItemList &items);
-    void slotRefreshItems(const QList<QPair<KFileItem, KFileItem>> &items);
+    void slotRefreshItems(const QList<std::pair<KFileItem, KFileItem>> &items);
     void slotClear();
     void slotSortingChoiceChanged();
     void slotListerError(KIO::Job *job);
@@ -392,7 +392,7 @@ private:
     struct ItemData {
         KFileItem item;
         SmallHash values;
-        ItemData *parent;
+        ItemData *parent = nullptr;
     };
 
     enum RemoveItemsBehavior {
@@ -417,7 +417,7 @@ private:
      * lazily to save time and memory, but for some sort roles, it is expected that the
      * sort role data is stored in 'values'.
      */
-    void prepareItemsForSorting(QList<ItemData *> &itemDataList);
+    void prepareItemsForSorting(const QList<ItemData *> &itemDataList);
 
     static int expandedParentsCount(const ItemData *data);
 
@@ -483,12 +483,12 @@ private:
 
     int stringCompare(const QString &a, const QString &b, const QCollator &collator) const;
 
-    QList<QPair<int, QVariant>> nameRoleGroups() const;
-    QList<QPair<int, QVariant>> sizeRoleGroups() const;
-    QList<QPair<int, QVariant>> timeRoleGroups(const std::function<QDateTime(const ItemData *)> &fileTimeCb) const;
-    QList<QPair<int, QVariant>> permissionRoleGroups() const;
-    QList<QPair<int, QVariant>> ratingRoleGroups() const;
-    QList<QPair<int, QVariant>> genericStringRoleGroups(const QByteArray &typeForRole) const;
+    QList<std::pair<int, QVariant>> nameRoleGroups() const;
+    QList<std::pair<int, QVariant>> sizeRoleGroups() const;
+    QList<std::pair<int, QVariant>> timeRoleGroups(const std::function<QDateTime(const ItemData *)> &fileTimeCb) const;
+    QList<std::pair<int, QVariant>> permissionRoleGroups() const;
+    QList<std::pair<int, QVariant>> ratingRoleGroups() const;
+    QList<std::pair<int, QVariant>> genericStringRoleGroups(const QByteArray &typeForRole) const;
 
     /**
      * Helper method for all xxxRoleGroups() methods to check whether the
@@ -529,13 +529,13 @@ private:
      * group-contexts.
      */
     struct RoleInfoMap {
-        const char *const role;
-        const RoleType roleType;
+        const char *const role = nullptr;
+        const RoleType roleType = NoRole;
         const KLazyLocalizedString roleTranslation;
         const KLazyLocalizedString groupTranslation;
         const KLazyLocalizedString tooltipTranslation;
-        const bool requiresBaloo;
-        const bool requiresIndexer;
+        const bool requiresBaloo = false;
+        const bool requiresIndexer = false;
     };
 
     /**
@@ -599,7 +599,7 @@ private:
     QList<ItemData *> m_pendingItemsToInsert;
 
     // Cache for KFileItemModel::groups()
-    mutable QList<QPair<int, QVariant>> m_groups;
+    mutable QList<std::pair<int, QVariant>> m_groups;
 
     // Stores the URLs (key: target url, value: url) of the expanded directories.
     QHash<QUrl, QUrl> m_expandedDirs;

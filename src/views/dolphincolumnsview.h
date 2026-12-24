@@ -28,7 +28,11 @@ class DOLPHIN_EXPORT DolphinColumnsView : public DolphinView
 {
     Q_OBJECT
 
-    friend class DolphinColumnsViewTest;
+    friend class DolphinColumnsViewTestBase;
+    friend class DolphinColumnsViewNavigationTest;
+    friend class DolphinColumnsViewSelectionTest;
+    friend class DolphinColumnsViewLayoutTest;
+    friend class DolphinColumnsViewContentTest;
     friend class DolphinViewContainerTest;
     friend class DolphinMainWindowTest;
 
@@ -49,6 +53,7 @@ public:
     KFileItem rootItem() const override;
 
     int horizontalScrollBarHeight() const override;
+    int verticalScrollBarWidth() const override;
     void setStatusBarOffset(int offset) override;
     bool handleSpaceAsNormalKey() const override;
     /// A drag starts from the controller of one of the columns.
@@ -128,7 +133,7 @@ private:
     void ensureColumnVisible(int index);
     /// Whether the focus is on this view or one of its columns.
     bool hasFocusInside() const;
-    /// Applies @p sizes with the last column at the right edge and the first column shown at its left edge.
+    /// Applies @p sizes with the last column at the right edge, scrolled by the pixel.
     void layoutToTheRightEdge(QList<int> sizes);
     void autoSelectFirstItem(int columnIndex);
     /// Refit may narrow a column, which only a request by the user does.

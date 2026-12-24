@@ -19,7 +19,7 @@ class ContentDisplayTab : public SettingsPageBase
     friend class DolphinSettingsDialog; // VBD: shows the controls of this page in rows of its own
 
 public:
-    ContentDisplayTab(QWidget *parent);
+    explicit ContentDisplayTab(QWidget *parent);
 
 public:
     // SettingsPageBase interface

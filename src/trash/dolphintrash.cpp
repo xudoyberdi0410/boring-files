@@ -19,6 +19,7 @@
 #include <Solid/StorageAccess>
 
 #include <QCoreApplication>
+#include <QEvent>
 #include <QList>
 
 Trash::Trash()
@@ -63,6 +64,7 @@ Trash::Trash()
         auto &t = instance();
         delete t.m_trashDirLister;
         t.m_trashDirLister = nullptr;
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     });
 }
 

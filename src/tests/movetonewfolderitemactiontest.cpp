@@ -5,6 +5,7 @@
  */
 
 #include "../itemactions/movetonewfolderitemaction.h"
+#include "testenvironment.h"
 
 #include <KFileItem>
 #include <KFileItemListProperties>
@@ -13,7 +14,6 @@
 #include <QAction>
 #include <QFile>
 #include <QScopeGuard>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -21,8 +21,13 @@ class MoveToNewFolderItemActionTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
+
 private Q_SLOTS:
-    void initTestCase();
     void offeredForFilesInAWritableFolder();
     void notOfferedInAReadOnlyFolder();
     void notOfferedForRecentlyUsedItems();
@@ -32,17 +37,15 @@ private:
     static int actionCount(const KFileItemList &items);
 };
 
-void MoveToNewFolderItemActionTest::initTestCase()
-{
-    QStandardPaths::setTestModeEnabled(true);
-}
-
 KFileItemList MoveToNewFolderItemActionTest::createFiles(const QString &folder)
 {
     KFileItemList items;
     for (const QString &name : {QStringLiteral("a.txt"), QStringLiteral("b.txt")}) {
         QFile file(folder + QLatin1Char('/') + name);
-        file.open(QIODevice::WriteOnly);
+        if (!file.open(QIODevice::WriteOnly)) {
+            QTest::qFail(qPrintable(QStringLiteral("Cannot create %1").arg(file.fileName())), __FILE__, __LINE__);
+            return {};
+        }
         items << KFileItem(QUrl::fromLocalFile(file.fileName()));
     }
     return items;
@@ -64,6 +67,9 @@ void MoveToNewFolderItemActionTest::offeredForFilesInAWritableFolder()
 
 void MoveToNewFolderItemActionTest::notOfferedInAReadOnlyFolder()
 {
+#ifdef Q_OS_WIN
+    QSKIP("The permissions of a folder do not make it read-only on Windows.");
+#endif
     QTemporaryDir dir;
     const KFileItemList items = createFiles(dir.path());
     QFile::setPermissions(dir.path(), QFileDevice::ReadOwner | QFileDevice::ExeOwner);
@@ -82,7 +88,8 @@ void MoveToNewFolderItemActionTest::notOfferedForRecentlyUsedItems()
     // Recently used items keep a recentlyused:/ url, with the file as their target.
     QTemporaryDir dir;
     KFileItemList items;
-    for (const KFileItem &file : createFiles(dir.path())) {
+    const auto files = createFiles(dir.path());
+    for (const KFileItem &file : files) {
         KIO::UDSEntry entry;
         entry.fastInsert(KIO::UDSEntry::UDS_NAME, file.name() + QStringLiteral("-1"));
         entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, S_IFREG);

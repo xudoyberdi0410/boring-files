@@ -15,6 +15,7 @@
 #include <KSeparator>
 #include <KSharedConfig>
 #include <KStringHandler>
+#include <kguiaddons_version.h>
 
 #include <QIcon>
 #include <QStyle>
@@ -92,7 +93,7 @@ InformationPanelContent::InformationPanelContent(QWidget *parent)
     m_nameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     m_nameLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_nameLabel->setFrameShape(QFrame::NoFrame);
-    // dont't paint any background behind the label
+    // don't paint any background behind the label
     m_nameLabel->viewport()->setAutoFillBackground(false);
     m_nameLabel->setContentsMargins(0, 0, 0, 0);
     m_nameLabel->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -157,7 +158,20 @@ InformationPanelContent::InformationPanelContent(QWidget *parent)
 
 InformationPanelContent::~InformationPanelContent()
 {
+    killPreviewJob();
     InformationPanelSettings::self()->save();
+}
+
+void InformationPanelContent::killPreviewJob()
+{
+    if (!m_previewJob) {
+        return;
+    }
+
+    m_previewJob->disconnect(this);
+    m_previewJob->kill();
+    m_previewJob->deleteLater();
+    m_previewJob = nullptr;
 }
 
 void InformationPanelContent::showItem(const KFileItem &item)
@@ -176,9 +190,7 @@ void InformationPanelContent::refreshPixmapView()
 {
     // If there is a preview job, kill it to prevent that we have jobs for
     // multiple items running, and thus a race condition (bug 250787).
-    if (m_previewJob) {
-        m_previewJob->kill();
-    }
+    killPreviewJob();
 
     // try to get a preview pixmap from the item...
 
@@ -234,9 +246,7 @@ void InformationPanelContent::refreshPreview()
 {
     // If there is a preview job, kill it to prevent that we have jobs for
     // multiple items running, and thus a race condition (bug 250787).
-    if (m_previewJob) {
-        m_previewJob->kill();
-    }
+    killPreviewJob();
 
     m_preview->setCursor(Qt::ArrowCursor);
     setNameLabelText(m_item.text());
@@ -319,9 +329,7 @@ void InformationPanelContent::showItems(const KFileItemList &items)
 {
     // If there is a preview job, kill it to prevent that we have jobs for
     // multiple items running, and thus a race condition (bug 250787).
-    if (m_previewJob) {
-        m_previewJob->kill();
-    }
+    killPreviewJob();
 
     m_preview->stopAnimatedImage();
 
@@ -413,7 +421,11 @@ void InformationPanelContent::showIcon(const KFileItem &item)
 {
     m_outdatedPreviewTimer->stop();
     QIcon icon = QIcon::fromTheme(item.iconName());
+#if KGUIADDONS_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    QPixmap pixmap = KIconUtils::addOverlays(icon, item.overlays(), Qt::BottomLeftCorner).pixmap(m_preview->size(), devicePixelRatioF());
+#else
     QPixmap pixmap = KIconUtils::addOverlays(icon, item.overlays()).pixmap(m_preview->size(), devicePixelRatioF());
+#endif
     pixmap.setDevicePixelRatio(devicePixelRatioF());
     m_preview->setPixmap(pixmap);
 }
@@ -436,7 +448,11 @@ void InformationPanelContent::showPreview(const KFileItem &item, const QPixmap &
                                    .toPoint(),
                                pixmap);
         }
+#if KGUIADDONS_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+        p = KIconUtils::addOverlays(p, item.overlays(), Qt::BottomLeftCorner).pixmap(m_preview->size(), devicePixelRatioF());
+#else
         p = KIconUtils::addOverlays(p, item.overlays()).pixmap(m_preview->size(), devicePixelRatioF());
+#endif
         p.setDevicePixelRatio(devicePixelRatioF());
     }
 

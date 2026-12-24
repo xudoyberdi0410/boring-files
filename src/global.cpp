@@ -21,6 +21,8 @@
 
 #include <QApplication>
 
+#include <algorithm>
+
 QList<QUrl> Dolphin::validateUris(const QStringList &uriList)
 {
     const QString currentDir = QDir::currentPath();
@@ -150,14 +152,24 @@ bool Dolphin::attachToExistingInstance(const QList<QUrl> &inputUrls,
     return attached;
 }
 
-QVector<QPair<QSharedPointer<OrgKdeDolphinMainWindowInterface>, QStringList>> Dolphin::dolphinGuiInstances(const QString &preferredService)
+qsizetype Dolphin::dolphinGuiInstanceCount()
 {
-    QVector<QPair<QSharedPointer<OrgKdeDolphinMainWindowInterface>, QStringList>> dolphinInterfaces;
+    QDBusConnectionInterface *sessionInterface = QDBusConnection::sessionBus().interface();
+    const QStringList dbusServices = sessionInterface ? sessionInterface->registeredServiceNames().value() : QStringList();
+    return std::count_if(dbusServices.cbegin(), dbusServices.cend(), [](const QString &service) {
+        // The service without a trailing "-" belongs to the daemon not a GUI instance.
+        return service.startsWith(QLatin1String(BORING_ID "-"));
+    });
+}
+
+QVector<std::pair<QSharedPointer<OrgKdeDolphinMainWindowInterface>, QStringList>> Dolphin::dolphinGuiInstances(const QString &preferredService)
+{
+    QVector<std::pair<QSharedPointer<OrgKdeDolphinMainWindowInterface>, QStringList>> dolphinInterfaces;
     if (!preferredService.isEmpty()) {
         QSharedPointer<OrgKdeDolphinMainWindowInterface> preferredInterface(
             new OrgKdeDolphinMainWindowInterface(preferredService, QStringLiteral("/" BORING_NAME "/Dolphin_1"), QDBusConnection::sessionBus()));
         if (preferredInterface->isValid() && !preferredInterface->lastError().isValid()) {
-            dolphinInterfaces.append(qMakePair(preferredInterface, QStringList()));
+            dolphinInterfaces.append(std::make_pair(preferredInterface, QStringList()));
         }
     }
 
@@ -177,7 +189,7 @@ QVector<QPair<QSharedPointer<OrgKdeDolphinMainWindowInterface>, QStringList>> Do
                 auto isActiveWindowReply = interface->isActiveWindow();
                 isActiveWindowReply.waitForFinished();
                 if (!isActiveWindowReply.isError()) {
-                    dolphinInterfaces.append(qMakePair(interface, QStringList()));
+                    dolphinInterfaces.append(std::make_pair(interface, QStringList()));
                 }
             }
         }
@@ -186,10 +198,10 @@ QVector<QPair<QSharedPointer<OrgKdeDolphinMainWindowInterface>, QStringList>> Do
     return dolphinInterfaces;
 }
 
-QPair<QString, Qt::SortOrder> Dolphin::sortOrderForUrl(QUrl &url)
+std::pair<QString, Qt::SortOrder> Dolphin::sortOrderForUrl(QUrl &url)
 {
     ViewProperties globalProps(url);
-    return QPair<QString, Qt::SortOrder>(globalProps.sortRole(), globalProps.sortOrder());
+    return std::pair<QString, Qt::SortOrder>(globalProps.sortRole(), globalProps.sortOrder());
 }
 
 double GlobalConfig::animationDurationFactor()

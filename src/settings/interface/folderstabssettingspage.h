@@ -27,7 +27,7 @@ class FoldersTabsSettingsPage : public SettingsPageBase
     friend class DolphinSettingsDialog; // VBD: shows the controls of this page in rows of its own
 
 public:
-    FoldersTabsSettingsPage(QWidget *parent);
+    explicit FoldersTabsSettingsPage(QWidget *parent);
     ~FoldersTabsSettingsPage() override;
 
     /** @see SettingsPageBase::applySettings() */

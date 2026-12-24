@@ -327,7 +327,7 @@ public:
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget = nullptr) override;
 
     /**
-     * Set the bottom offset for moving the view so that the small overlayed statusbar
+     * Set the bottom offset for moving the view so that the small overlaid statusbar
      * won't cover any items by accident.
      */
     void setStatusBarOffset(int offset);
@@ -821,8 +821,8 @@ private:
             End,
         };
 
-        int index;
-        qreal distance;
+        int index = -1;
+        qreal distance = 0;
         Edge edge = Edge::None;
         bool keepVisible = false; // Selected, so it must stay fully visible.
         qreal restoredOffset = -1;

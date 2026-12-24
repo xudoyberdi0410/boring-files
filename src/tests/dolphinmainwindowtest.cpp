@@ -7,11 +7,14 @@
 #include "dolphinmainwindow.h"
 #include "dolphin_detailsmodesettings.h"
 #include "dolphin_generalsettings.h"
+#include "dolphinconfigsync.h"
 #include "dolphincontextmenu.h"
+#include "dolphinnavigatorswidgetaction.h"
 #include "dolphinnewfilemenu.h"
 #include "dolphinplacesmodelsingleton.h"
 #include "dolphintabpage.h"
 #include "dolphintabwidget.h"
+#include "dolphinurlnavigator.h"
 #include "dolphinviewcontainer.h"
 #include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kfileitemmodelrolesupdater.h"
@@ -51,6 +54,7 @@
 #include <QTest>
 #include <QUrlQuery>
 
+#include "testenvironment.h"
 #include "testhelpers.h"
 
 #include <set>
@@ -75,6 +79,7 @@ private Q_SLOTS:
     void testHandleUrlOpensAFolderInTheView();
     void testNewFileMenuEnabled_data();
     void testNewFileMenuEnabled();
+    void testNewFileMenuEnabledAfterTheTrashInColumns();
     void testCreateDirectoryFocus_data();
     void testCreateDirectoryFocus();
     void testCreateSubdirectory();
@@ -118,12 +123,12 @@ private Q_SLOTS:
     void testARestoredTabReopensItsColumnsWithAModePerFolder();
     void testTheSelectionModeBarFollowsAViewOfAnotherMode();
     void testTheSecondViewOfASplitReportsARedirectionAsTheFirst();
+    void testNavigatorButtonsKeepTheRowHeight();
     void cleanupTestCase();
 
 private:
     bool createDirectory(QAction *action, const QString &name);
 
-    QTemporaryDir m_tmpHome;
     QScopedPointer<DolphinMainWindow> m_mainWindow;
     decltype(GeneralSettings::showStatusBar()) m_previousShowStatusBar = {};
     bool m_previousShowZoomSlider = false;
@@ -140,9 +145,6 @@ QList<QUrl> tabUrls(const KConfigGroup &group, int index)
 
 void DolphinMainWindowTest::initTestCase()
 {
-    QVERIFY(m_tmpHome.isValid());
-    qputenv("HOME", m_tmpHome.path().toUtf8());
-    QStandardPaths::setTestModeEnabled(true);
     TestHelpers::disableAnimations();
     // Use fullWidth statusbar during testing, to test out most of the features.
     GeneralSettings *settings = GeneralSettings::self();
@@ -594,6 +596,47 @@ void DolphinMainWindowTest::testNewFileMenuEnabled()
     QTRY_COMPARE(newFileMenu->isEnabled(), expectedEnabled);
 }
 
+/**
+ * "Create New" is enabled again in a writable folder after the Trash, when both show in the
+ * columns view.
+ */
+void DolphinMainWindowTest::testNewFileMenuEnabledAfterTheTrashInColumns()
+{
+    QScopedPointer<TestDir> testDir{new TestDir()};
+    const QUrl trashUrl = QUrl::fromUserInput(QStringLiteral("trash:/"));
+    // The folder takes the global view mode, which the later tests open their folders in.
+    const DolphinView::Mode folderMode = ViewProperties(testDir->url()).viewMode();
+    const DolphinView::Mode trashMode = ViewProperties(trashUrl).viewMode();
+    const auto restoreViewModes = qScopeGuard([&]() {
+        for (const auto &[url, mode] : {std::pair{testDir->url(), folderMode}, std::pair{trashUrl, trashMode}}) {
+            ViewProperties props(url);
+            props.setViewMode(mode);
+            props.save();
+        }
+    });
+
+    m_mainWindow->openDirectories({testDir->url()}, false);
+    m_mainWindow->show();
+    QVERIFY(QTest::qWaitForWindowExposed(m_mainWindow.data()));
+    DolphinViewContainer *container = m_mainWindow->activeViewContainer();
+    container->setViewMode(DolphinView::ColumnsView);
+    auto newFileMenu = m_mainWindow->findChild<DolphinNewFileMenu *>("new_menu");
+    QVERIFY(newFileMenu);
+    QTRY_VERIFY(newFileMenu->isEnabled());
+
+    m_mainWindow->changeUrl(trashUrl);
+    QTRY_COMPARE(container->url(), trashUrl);
+    container->setViewMode(DolphinView::ColumnsView);
+    QTRY_VERIFY(!newFileMenu->isEnabled());
+    const DolphinView *columnsView = container->view();
+
+    m_mainWindow->changeUrl(testDir->url());
+    QTRY_COMPARE(container->url(), testDir->url());
+    // The same view shows both folders, as with a folder set to the columns view.
+    QCOMPARE(container->view(), columnsView);
+    QTRY_VERIFY(newFileMenu->isEnabled());
+}
+
 bool DolphinMainWindowTest::createDirectory(QAction *action, const QString &name)
 {
     if (!QTest::qWaitFor([this, action] {
@@ -636,7 +679,7 @@ void DolphinMainWindowTest::testCreateDirectoryFocus()
     QScopedPointer<TestDir> testDir{new TestDir()};
     testDir->createFile("selected-file");
     const QUrl selectedFileUrl = QUrl::fromLocalFile(testDir->url().toLocalFile() + "/selected-file");
-    // sorts before "selected-file", so inserting it shifts the index of the pre-selected item
+    // sorts before "selected-file", so inserting it shifts the index of the preselected item
     const QUrl newDirectoryUrl = QUrl::fromLocalFile(testDir->url().toLocalFile() + "/new-directory");
 
     // this setting is global and persisted, so restore it even when the test aborts early
@@ -693,6 +736,7 @@ void DolphinMainWindowTest::testCreateSubdirectory()
     testDir->createFile("a-file");
     const QUrl parentUrl = QUrl::fromLocalFile(testDir->url().toLocalFile() + "/parent");
     const QUrl fileUrl = QUrl::fromLocalFile(testDir->url().toLocalFile() + "/a-file");
+    const QUrl noSelectionUrl = QUrl::fromLocalFile(testDir->url().toLocalFile() + "/no-selection");
 
     m_mainWindow->openDirectories({QDir::cleanPath(testDir->url().toString())}, false);
     m_mainWindow->show();
@@ -717,7 +761,8 @@ void DolphinMainWindowTest::testCreateSubdirectory()
     // With nothing selected there is no subfolder to create in, so this acts like create_dir.
     QTRY_VERIFY(createSubdir->isEnabled());
     QVERIFY(createDirectory(createSubdir, QStringLiteral("no-selection")));
-    QTRY_VERIFY(QFileInfo::exists(testDir->url().toLocalFile() + QStringLiteral("/no-selection")));
+    QTRY_VERIFY(QFileInfo::exists(noSelectionUrl.toLocalFile()));
+    QTRY_COMPARE(view->selectedItems().urlList(), QList<QUrl>{noSelectionUrl});
 
     view->forceUrlsSelection(fileUrl, {fileUrl});
     view->updateViewState();
@@ -1352,7 +1397,7 @@ void DolphinMainWindowTest::testOpenFilesAtStartupInSplitView()
         const QUrl &file = urls.at(i);
         QCOMPARE(containers.at(i)->url(), file.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash));
         QTRY_COMPARE(containers.at(i)->view()->selectedItems().count(), 1);
-        QCOMPARE(containers.at(i)->view()->selectedItems().first().url(), file);
+        QCOMPARE(containers.at(i)->view()->selectedItems().constFirst().url(), file);
     }
 }
 
@@ -1534,7 +1579,7 @@ void DolphinMainWindowTest::testAutoSaveSession()
     KConfig *config = KConfigGui::sessionConfig();
     m_mainWindow->saveGlobalProperties(config);
     m_mainWindow->savePropertiesInternal(config, 1);
-    config->sync();
+    Dolphin::syncConfig(*config);
 
     // Setup watcher for config file changes
     const QString configFileName = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/" + KConfigGui::sessionConfig()->name();
@@ -2778,6 +2823,38 @@ void DolphinMainWindowTest::testTheSecondViewOfASplitReportsARedirectionAsTheFir
     QCOMPARE(reportsOfARedirection(page->secondaryViewContainer(), QStringLiteral("second")), reportsInTheFirstView);
 }
 
+/**
+ * The Empty Trash, Add Network Folder and Open KDE Connect buttons are taller than the url
+ * navigator with a font larger than the default one. Showing one of them must not change the
+ * height of the location bar row. See bugs 522650 and 527300.
+ */
+void DolphinMainWindowTest::testNavigatorButtonsKeepTheRowHeight()
+{
+    m_mainWindow->openDirectories({QUrl::fromLocalFile(QDir::homePath())}, false);
+    m_mainWindow->show();
+    QVERIFY(QTest::qWaitForWindowExposed(m_mainWindow.data()));
+
+    auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(m_mainWindow->actionCollection()->action(QStringLiteral("url_navigators")));
+    QWidget *navigatorWidget = navigators->primaryUrlNavigator()->parentWidget();
+    QFont font = navigatorWidget->font();
+    font.setPointSizeF(font.pointSizeF() * 1.5);
+    navigatorWidget->setFont(font);
+
+    const QList<QPushButton *> buttons = navigatorWidget->findChildren<QPushButton *>(Qt::FindDirectChildrenOnly);
+    QCOMPARE(buttons.count(), 3);
+    for (QPushButton *button : buttons) {
+        button->hide();
+    }
+    const int rowHeight = navigatorWidget->sizeHint().height();
+
+    for (QPushButton *button : buttons) {
+        QVERIFY2(button->sizeHint().height() > rowHeight, qPrintable(button->text()));
+        button->show();
+        QCOMPARE(navigatorWidget->sizeHint().height(), rowHeight);
+        button->hide();
+    }
+}
+
 void DolphinMainWindowTest::cleanupTestCase()
 {
     m_mainWindow->showNormal();
@@ -2803,12 +2880,7 @@ void DolphinMainWindowTest::cleanupTestCase()
 
 int main(int argc, char *argv[])
 {
-    // Force the English locale before QApplication and any translation lookup, so that
-    // tests comparing user-visible strings (such as window titles) do not depend on the
-    // language configured on the developer's or CI machine.
-    qputenv("LANG", "C.UTF-8");
-    qputenv("LANGUAGE", "en_US");
-    qputenv("LC_ALL", "C.UTF-8");
+    TestEnvironment::isolate();
 
     QApplication app(argc, argv);
     app.setAttribute(Qt::AA_Use96Dpi, true);
