@@ -1852,7 +1852,7 @@ void DolphinMainWindow::slotKeyBindings()
 #endif
 
     if (m_toolBarDialog) {
-        m_toolBarDialog->close(); // both write one file, "Undo" there would take the shortcuts back
+        m_toolBarDialog->close(); // both write one file, each shows what it has read
     }
     if (!m_shortcutsDialog) {
         m_shortcutsDialog = new VbdShortcutsDialog(this);
