@@ -267,7 +267,8 @@ void Style::polish(QApplication *app)
         _subApp = true;
     else if (appName == "soffice.bin")
         _isLibreoffice = true;
-    else if (appName == "dolphin" || appName == "boringfiles")
+    // "boring-files" is the binary: the style is polished before the program sets its real name
+    else if (appName == "dolphin" || appName == "boringfiles" || appName == "boring-files")
         _isDolphin = true;
     else if (appName == "konsole")
         _isKonsole = true;
@@ -1491,8 +1492,8 @@ QStyle::SubControl Style::hitTestComplexControl(ComplexControl control, const QS
 //______________________________________________________________
 void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
-    // VBD: Dolphin's path bar is a field like the search box (KUrlNavigator asks for PE_PanelLineEdit)
-    if (element == PE_PanelLineEdit && _isDolphin && widget && widget->inherits("KUrlNavigator")
+    // VBD: Dolphin's path bar is a field like the search box (KUrlNavigator asks for PE_PanelLineEdit, before KF 6.33 for PE_FrameLineEdit)
+    if ((element == PE_PanelLineEdit || element == PE_FrameLineEdit) && _isDolphin && widget && widget->inherits("KUrlNavigator")
         && !StyleConfigData::disableDolphinUrlNavigatorBackground()) {
         Vbd::field(painter, Vbd::PathField::fieldRect(option->rect), widget->palette(), true, false, false);
         return;
@@ -6657,6 +6658,11 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     // copy rect and palette
     // const auto& rect( option->rect );
     const auto &palette(option->palette);
+
+    // VBD: next to the files the handle of the places panel looks like a border, so it is there only under the mouse
+    if (const QWidget *view = scrollBarParent(widget);
+        view && view->inherits("PlacesPanel") && !view->underMouse() && !(widget && static_cast<const QAbstractSlider *>(widget)->isSliderDown()))
+        return true;
 
     // need to make it center due to the thin line separator
     QRect rect = option->rect;

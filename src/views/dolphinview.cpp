@@ -1144,6 +1144,8 @@ void DolphinView::updatePalette()
     if (viewport) {
         QPalette palette;
         palette.setColor(viewport->backgroundRole(), color);
+        // VBD: our style changes the role to Window, sometimes only after this
+        palette.setColor(QPalette::Window, color);
         viewport->setPalette(palette);
     }
 

@@ -6,6 +6,7 @@
 
 #include "vbdquestions.h"
 
+#include "dolphinconfigsync.h"
 #include "vbdjobparts.h"
 #include "vbdtransfers.h"
 
@@ -928,7 +929,7 @@ void AskHandler::askUserDelete(const QList<QUrl> &urls, DeletionType deletionTyp
             if (result == QDialog::Accepted && !forced) {
                 KConfigGroup group = settings();
                 group.writeEntry(key, !dialog->dontAskAgain());
-                group.syncNow();
+                Dolphin::syncConfig(group);
             }
             if (guard) {
                 Q_EMIT askUserDeleteResult(result == QDialog::Accepted, urls, deletionType, window);

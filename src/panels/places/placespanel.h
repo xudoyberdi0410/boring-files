@@ -57,6 +57,7 @@ Q_SIGNALS:
     void openInSplitViewRequested(const QUrl &url);
 
 protected:
+    bool event(QEvent *event) override;
     void dragMoveEvent(QDragMoveEvent *event) override;
 
 private Q_SLOTS:

@@ -9,6 +9,7 @@
 
 #include <KFilePlacesModel>
 #include <KIO/FileSystemFreeSpaceJob>
+#include <Solid/Device>
 
 #include <QAbstractItemView>
 #include <QDateTime>
@@ -17,6 +18,7 @@
 #include <QIcon>
 #include <QListView>
 #include <QPainter>
+#include <QStorageInfo>
 #include <QStyledItemDelegate>
 #include <QToolTip>
 
@@ -115,7 +117,7 @@ public:
         painter->setPen(text);
         painter->drawText(flip(label),
                           (rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignVCenter | Qt::AlignAbsolute,
-                          QFontMetrics(font).elidedText(index.data().toString(), Qt::ElideRight, label.width()));
+                          QFontMetrics(font).elidedText(nameOf(index), Qt::ElideRight, label.width()));
         painter->restore();
     }
 
@@ -135,7 +137,7 @@ public:
         }
         QStringList lines;
         if (row.contains(event->pos())) {
-            const QString name = index.data().toString();
+            const QString name = nameOf(index);
             if (option.fontMetrics.horizontalAdvance(name) > row.width() - 2 * Inset - 48) {
                 lines << name;
             }
@@ -163,6 +165,13 @@ private:
         QColor color = option.palette.color(QPalette::Active, QPalette::WindowText);
         color.setAlphaF(alpha);
         return color;
+    }
+
+    /** The name of a place. Solid has none for a "/" that is not a disk, as in image-based systems, only a description. */
+    static QString nameOf(const QModelIndex &index)
+    {
+        const QString name = index.data().toString();
+        return name.isEmpty() ? static_cast<const KFilePlacesModel *>(index.model())->deviceForIndex(index).description() : name;
     }
 
     /** Paints the title of the section above the row. */
@@ -263,7 +272,9 @@ private:
             space.asked = now;
             auto *job = KIO::fileSystemFreeSpace(url);
             connect(job, &KJob::result, this, [this, job, url] {
-                if (!job->error()) {
+                // A DVD or the image of the system is always full, that is nothing to warn about
+                const bool image = !job->error() && !job->availableSize() && url.isLocalFile() && QStorageInfo(url.toLocalFile()).isReadOnly();
+                if (!job->error() && !image) {
                     m_space[url].size = job->size();
                     m_space[url].available = job->availableSize();
                     m_view->viewport()->update();

@@ -27,6 +27,7 @@
 #include <QIcon>
 #include <QMenu>
 #include <QMimeData>
+#include <QScrollBar>
 #include <QShowEvent>
 
 #include <Solid/StorageAccess>
@@ -140,6 +141,15 @@ static bool isInternalDrag(const QMimeData *mimeData)
         }
     }
     return false;
+}
+
+bool PlacesPanel::event(QEvent *event)
+{
+    // VBD: our style shows the scroll bar only while the mouse is over the panel
+    if (event->type() == QEvent::Enter || event->type() == QEvent::Leave) {
+        verticalScrollBar()->update();
+    }
+    return KFilePlacesView::event(event);
 }
 
 void PlacesPanel::dragMoveEvent(QDragMoveEvent *event)
