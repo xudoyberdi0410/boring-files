@@ -498,6 +498,14 @@ protected:
     }
 };
 
+/** A FootButton that is only as wide as its text. */
+inline FootButton *createCompactButton(const QString &text, QWidget *parent)
+{
+    auto *button = new FootButton(text, parent);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    return button;
+}
+
 /** Whether our windows have a header of their own and no title bar of KWin, see kstyle/vbdheader.h. */
 inline bool hasOwnHeader()
 {

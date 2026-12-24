@@ -67,13 +67,31 @@
 #include <QTreeWidget>
 #include <QtMath>
 
+#include <optional>
+
 using namespace VbdSettings;
 
 namespace
 {
 constexpr int LabelWidth = 112, NavWidth = 160, PictureSize = 64;
 
-/** Text that wraps anywhere: a path or a file name has no spaces, and a cut one is useless. */
+/** What stands below the values of the rows, and not below their titles, begins here. */
+constexpr int ValueIndent = 12 + LabelWidth + 12;
+
+/** The property of a widget that begins with a line of text, although it is no FlowText. See Fact. */
+constexpr char TextProperty[] = "vbdText";
+
+/** The property of a page of KIO whose controls are in our rows. */
+constexpr char KnownProperty[] = "vbdKnown";
+
+/** The data of the last two lines in "Opens with". The other lines have the id of a program there. */
+constexpr QLatin1String OtherProgramId("?other");
+constexpr QLatin1String TypeSettingsId("?type");
+
+/**
+ * Text that wraps in the middle of a word when it has to. A path or a file name often has no spaces, and it should be seen
+ * in full.
+ */
 class FlowText : public QTextEdit
 {
 public:
@@ -100,8 +118,9 @@ public:
         fit();
     }
 
-    int maximumLines = 0;
+    int maximumLines = 0; // 0 for any number
 
+    /** Makes the widget as high as its text. */
     void fit()
     {
         const int line = QFontMetrics(font()).lineSpacing();
@@ -123,19 +142,22 @@ protected:
 
     void wheelEvent(QWheelEvent *event) override
     {
-        event->ignore(); // the page scrolls
+        event->ignore(); // scrolls the page
     }
 };
 
-/** A name on the left, what it is on the right. */
+/** A row with a title on the left and \a content on the right, for example "Size" and "24 KiB". */
 class Fact : public QWidget
 {
 public:
-    /** \a control is the part of \a content the title stands next to */
+    /**
+     * The title stands in the middle of \a content, or at its first line if it is a text. When \a control is given, a part
+     * of such a text, the title stands in the middle of that part.
+     */
     Fact(const QString &title, QWidget *content, QWidget *button = nullptr, const QWidget *control = nullptr)
         : title(title)
     {
-        const bool text = dynamic_cast<FlowText *>(content) || content->property("vbdText").toBool();
+        const bool text = dynamic_cast<FlowText *>(content) || content->property(TextProperty).toBool();
         auto *layout = new QHBoxLayout(this);
         layout->setContentsMargins(12, text ? 5 : 4, 12, text ? 5 : 4);
         layout->setSpacing(12);
@@ -162,7 +184,7 @@ public:
     const QString title;
 };
 
-/** The picture of the file. A click changes the icon, if it can be changed. */
+/** The preview or the icon of the file. After allow() a click lets the user choose another icon. */
 class Picture : public PlainButton
 {
 public:
@@ -223,7 +245,7 @@ private:
     bool m_preview = false;
 };
 
-/** How full the disk is, painted like in the places panel. */
+/** Shows how full the disk is. It looks like the one in the places panel. */
 class UsageBar : public QWidget
 {
 public:
@@ -256,7 +278,7 @@ private:
     qreal m_used = 0;
 };
 
-/** A small button with a picture. */
+/** A small button with an icon and without a text. */
 class IconButton : public PlainButton
 {
 public:
@@ -285,7 +307,7 @@ private:
     QIcon m_icon;
 };
 
-/** A button for what cannot be undone. */
+/** A red button for something that cannot be undone. */
 class DangerButton : public PlainButton
 {
 public:
@@ -336,7 +358,7 @@ QString contentText(KIO::filesize_t files, KIO::filesize_t folders)
     return !folders ? filesText : !files ? foldersText : i18nc("@info number of files, number of folders", "%1, %2", filesText, foldersText);
 }
 
-/** "Today, 14:07", "Nov 22, 2025, 15:36": the same shape as in the list of files, but never without the year. */
+/** "Today, 14:07" or "Nov 22, 2025, 15:36". It is the format of the list of files, but always with the year. */
 QString momentText(const QDateTime &moment)
 {
     const QLocale locale;
@@ -349,12 +371,43 @@ QString momentText(const QDateTime &moment)
     return i18nc("@info a day, a time", "%1, %2", locale.toString(date, monthFirst ? QStringLiteral("MMM d, yyyy") : QStringLiteral("d MMM yyyy")), clock);
 }
 
+/** The numbers below the size: the exact one, if \a size is not exact already, and how much the files take \a onDisk. */
+QString sizeNote(KIO::filesize_t size, std::optional<KIO::filesize_t> onDisk = {})
+{
+    const QString exact = size >= 1024 ? bytesText(size) : QString();
+    if (!onDisk) {
+        return exact;
+    }
+    return exact.isEmpty() ? i18nc("@info", "%1 on the disk", sizeText(*onDisk))
+                           : i18nc("@info exact size, size on the disk", "%1, %2 on the disk", exact, sizeText(*onDisk));
+}
+
+bool isInTrash(const KFileItem &item)
+{
+    return item.url().scheme() == QLatin1String("trash");
+}
+
+QUrl folderOf(const KFileItem &item)
+{
+    return item.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+}
+
+/** Changes \a box as a click of the user does. KIO saves nothing after a mere setChecked(). */
+void clickToSet(QCheckBox *box, bool on)
+{
+    box->setTristate(false);
+    box->setChecked(!on);
+    box->click();
+}
+
+/** The control of KIO with this object name. */
 template<typename T>
 T *named(const QWidget *page, const char *name)
 {
     return page->findChild<T *>(QLatin1String(name));
 }
 
+/** Whether the user can set something with \a widget. */
 bool isControl(const QWidget *widget)
 {
     return !qobject_cast<const QScrollBar *>(widget)
@@ -363,7 +416,7 @@ bool isControl(const QWidget *widget)
             || qobject_cast<const QAbstractSlider *>(widget) || qobject_cast<const QAbstractSpinBox *>(widget));
 }
 
-/** Whether the page has all these controls and no others. A newer KIO may add one, it must not get lost. */
+/** Whether \a page has all the controls \a names and no others. A newer KIO may add one, and it must not get lost. */
 bool hasExactly(const QWidget *page, const QStringList &names)
 {
     for (const QString &name : names) {
@@ -376,7 +429,8 @@ bool hasExactly(const QWidget *page, const QStringList &names)
         if (!isControl(widget)) {
             return false;
         }
-        for (; widget && widget != page; widget = widget->parentWidget()) { // or a part of a known control
+        // It may also be a part of a known control
+        for (; widget && widget != page; widget = widget->parentWidget()) {
             if (names.contains(widget->objectName())) {
                 return false;
             }
@@ -385,7 +439,74 @@ bool hasExactly(const QWidget *page, const QStringList &names)
     });
 }
 
-/** A scroll area asks for the least height of its widget, and that says nothing about the text which wraps in a narrow window. */
+/** Whether we know everything on the page "General". The other functions tell the same about other pages. */
+bool isGeneralPage(const QWidget *page)
+{
+    return named<QLabel>(page, "typeLabel") && named<QLabel>(page, "mimeCommentLabel") && named<QLabel>(page, "magicMimeCommentLabel")
+        && named<QLabel>(page, "defaultHandlerLabel") && named<KIconButton>(page, "iconButton") && named<KMessageWidget>(page, "symlinkTargetMessageWidget")
+        && hasExactly(page,
+                      {QStringLiteral("iconButton"),
+                       QStringLiteral("fileNameLineEdit"),
+                       QStringLiteral("configureMimeBtn"),
+                       QStringLiteral("calculateSizeBtn"),
+                       QStringLiteral("stopCalculateSizeBtn"),
+                       QStringLiteral("sizeDetailsBtn"),
+                       QStringLiteral("symlinkTargetEdit"),
+                       QStringLiteral("symlinkTargetOpenDir"),
+                       QStringLiteral("symlinkTargetMessageWidget")});
+}
+
+bool isChecksumPage(const QWidget *page)
+{
+    return named<QLabel>(page, "feedbackLabel")
+        && hasExactly(page,
+                      {QStringLiteral("lineEdit"),
+                       QStringLiteral("pasteButton"),
+                       QStringLiteral("md5Button"),
+                       QStringLiteral("md5LineEdit"),
+                       QStringLiteral("md5CopyButton"),
+                       QStringLiteral("sha1Button"),
+                       QStringLiteral("sha1LineEdit"),
+                       QStringLiteral("sha1CopyButton"),
+                       QStringLiteral("sha256Button"),
+                       QStringLiteral("sha256LineEdit"),
+                       QStringLiteral("sha256CopyButton"),
+                       QStringLiteral("sha512Button"),
+                       QStringLiteral("sha512LineEdit"),
+                       QStringLiteral("sha512CopyButton")});
+}
+
+/** The page for the .desktop file of a program. */
+bool isApplicationPage(const QWidget *page)
+{
+    return named<QTreeWidget>(page, "filetypeList")
+        && hasExactly(page,
+                      {QStringLiteral("nameEdit"),
+                       QStringLiteral("genNameEdit"),
+                       QStringLiteral("commentEdit"),
+                       QStringLiteral("envarsEdit"),
+                       QStringLiteral("programEdit"),
+                       QStringLiteral("browseButton"),
+                       QStringLiteral("argumentsEdit"),
+                       QStringLiteral("pathEdit"),
+                       QStringLiteral("filetypeList"),
+                       QStringLiteral("addFiletypeButton"),
+                       QStringLiteral("delFiletypeButton"),
+                       QStringLiteral("advancedButton")});
+}
+
+/** The page for a .desktop file with an address. */
+bool isLinkPage(const QWidget *page)
+{
+    return named<QLabel>(page, "Label_1") && page->findChildren<KUrlRequester *>().size() == 1;
+}
+
+/**
+ * The contents of a scroll area.
+ *
+ * QScrollArea only looks at the minimum height of its widget. A text that wraps gets higher in a narrow window, and that is
+ * not in the minimum height, so the page sets it itself.
+ */
 class Page : public QWidget
 {
 protected:
@@ -402,7 +523,7 @@ protected:
     }
 };
 
-/** Everything that is set in a window of KIO, to see whether it has been changed. */
+/** Everything that is set in \a window, the detailed access of KIO. Comparing two results shows whether it was changed. */
 QStringList contents(const QWidget *window)
 {
     QStringList result;
@@ -422,6 +543,7 @@ QStringList contents(const QWidget *window)
     return result;
 }
 
+/** Watches the windows of the program and gives our look to those of KIO. */
 class Dresser : public QObject
 {
 public:
@@ -430,7 +552,8 @@ public:
 protected:
     bool eventFilter(QObject *object, QEvent *event) override
     {
-        // KIO sets the minimum size at the end of its constructor: before that there is nothing to show yet
+        // The window can get events while its constructor still runs. KIO sets the minimum size at the end, so once there is
+        // one all the pages are there
         if (event->type() == QEvent::Polish || event->type() == QEvent::Show) {
             auto *dialog = qobject_cast<KPropertiesDialog *>(object);
             if (dialog && dialog->minimumWidth() > 0 && !dialog->items().isEmpty() && qobject_cast<QBoxLayout *>(dialog->layout())
@@ -445,7 +568,7 @@ protected:
 };
 }
 
-/** The name of the file, it is changed right here. */
+/** The name of the file in the header. After allow() the user can change it there. */
 class VbdProperties::NameField : public FlowText
 {
 public:
@@ -461,7 +584,7 @@ public:
 
     void allow()
     {
-        setReadOnly(false); // brings back the flags of an editor
+        setReadOnly(false); // makes the text editable again, not only selectable
         setFocusPolicy(Qt::StrongFocus);
         viewport()->setCursor(Qt::IBeamCursor);
         setAttribute(Qt::WA_Hover);
@@ -506,7 +629,7 @@ public:
         return result;
     }
 
-    /** Without the extension, as in the list of files. */
+    /** Selects the name without the extension, like renaming in the list of files does. */
     void selectBase()
     {
         const QString name = this->name();
@@ -561,7 +684,7 @@ protected:
 
     bool event(QEvent *event) override
     {
-        if (event->type() == QEvent::Paint) { // under the text, which is painted by the viewport
+        if (event->type() == QEvent::Paint) { // only the background, the viewport paints the text above it
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing);
             const QColor field = KColorScheme(QPalette::Active, KColorScheme::View).background().color();
@@ -615,31 +738,9 @@ VbdProperties::VbdProperties(KPropertiesDialog *dialog)
     outer->setSpacing(0);
     static_cast<QBoxLayout *>(outer)->insertWidget(0, this, 1);
 
-    const auto plugins = dialog->findChildren<KPropertiesDialogPlugin *>();
-    for (KPropertiesDialogPlugin *plugin : plugins) {
-        const QByteArray name = plugin->metaObject()->className();
-        if (name.endsWith("KFilePropsPlugin")) {
-            m_filePlugin = plugin;
-        } else if (name.endsWith("KFilePermissionsPropsPlugin")) {
-            m_accessPlugin = plugin;
-        }
-        connect(plugin, &KPropertiesDialogPlugin::changed, this, [this, plugin] {
-            m_touched.insert(plugin);
-            updateBar();
-        });
-        if (plugin->metaObject()->indexOfSignal("changesApplied()") >= 0) { // a private class of KIO
-            connect(plugin, SIGNAL(changesApplied()), this, SLOT(checkSaving()));
-        }
-    }
-    connect(dialog, &KPropertiesDialog::saveAs, this, [this](const QUrl &from, const QUrl &to) {
-        if (m_barState == Bar::Saving && from != to && to == m_savedUrl) { // not renamed, KIO has told why
-            QMetaObject::invokeMethod(this, &VbdProperties::stopSaving, Qt::QueuedConnection);
-        }
-    });
+    connectPlugins();
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
+    auto *layout = bareLayout<QVBoxLayout>(this);
     addHeader(layout);
 
     auto *body = new QHBoxLayout;
@@ -660,7 +761,7 @@ VbdProperties::VbdProperties(KPropertiesDialog *dialog)
     addPages();
     addBar(layout);
 
-    // Enter must not press a button nobody looks at
+    // Without this Enter could click an invisible button of KIO
     const auto buttons = dialog->findChildren<QPushButton *>();
     for (QPushButton *button : buttons) {
         button->setAutoDefault(false);
@@ -684,18 +785,52 @@ VbdProperties::VbdProperties(KPropertiesDialog *dialog)
         size = size.boundedTo(screen->availableSize() - QSize(24, 24));
     }
     dialog->resize(size);
-    if (!m_sections.isEmpty()) {
-        const Section *shown = &m_sections.constFirst();
-        for (const Section &section : std::as_const(m_sections)) {
-            if (m_isNew && (section.id == QLatin1String("program") || section.id == QLatin1String("link"))) {
-                shown = &section; // a new link has to be filled in first of all
-            }
-        }
-        shown->button->setChecked(true);
-        m_stack->setCurrentWidget(shown->area);
-        shown->button->setFocus(Qt::MouseFocusReason);
-    }
+    showFirstSection();
     updateBar();
+}
+
+void VbdProperties::connectPlugins()
+{
+    const auto plugins = m_dialog->findChildren<KPropertiesDialogPlugin *>();
+    for (KPropertiesDialogPlugin *plugin : plugins) {
+        const QByteArray name = plugin->metaObject()->className();
+        if (name.endsWith("KFilePropsPlugin")) {
+            m_filePlugin = plugin;
+        } else if (name.endsWith("KFilePermissionsPropsPlugin")) {
+            m_accessPlugin = plugin;
+        }
+        connect(plugin, &KPropertiesDialogPlugin::changed, this, [this, plugin] {
+            m_touched.insert(plugin);
+            updateBar();
+        });
+        // The class with this signal is private in KIO, so only the old syntax works
+        if (plugin->metaObject()->indexOfSignal("changesApplied()") >= 0) {
+            connect(plugin, SIGNAL(changesApplied()), this, SLOT(checkSaving()));
+        }
+    }
+    connect(m_dialog, &KPropertiesDialog::saveAs, this, [this](const QUrl &from, const QUrl &to) {
+        // KIO goes back to the old name when renaming has failed. It has already shown an error then
+        if (m_barState == Bar::Saving && from != to && to == m_savedUrl) {
+            QMetaObject::invokeMethod(this, &VbdProperties::stopSaving, Qt::QueuedConnection);
+        }
+    });
+}
+
+void VbdProperties::showFirstSection()
+{
+    if (m_sections.isEmpty()) {
+        return;
+    }
+    const Section *shown = &m_sections.constFirst();
+    for (const Section &section : std::as_const(m_sections)) {
+        // A new link or program has to be filled in, and that is on its own page
+        if (m_isNew && (section.id == QLatin1String("program") || section.id == QLatin1String("link"))) {
+            shown = &section;
+        }
+    }
+    shown->button->setChecked(true);
+    m_stack->setCurrentWidget(shown->area);
+    shown->button->setFocus(Qt::MouseFocusReason);
 }
 
 VbdProperties::~VbdProperties()
@@ -709,43 +844,20 @@ VbdProperties::~VbdProperties()
 
 void VbdProperties::addHeader(QVBoxLayout *layout)
 {
+    readItems();
+
     auto *header = new Header(this);
     auto *line = new QHBoxLayout(header);
     line->setContentsMargins(14, 10, 6, 10);
     line->setSpacing(8);
-    auto *picture = new Picture(header);
-    m_icon = picture;
-    line->addWidget(picture, 0, Qt::AlignTop);
+    m_icon = new Picture(header);
+    line->addWidget(m_icon, 0, Qt::AlignTop);
 
     auto *texts = new QVBoxLayout;
     texts->setSpacing(2);
     texts->setContentsMargins(0, 10, 0, 0);
-    const KFileItem first = m_items.first();
-    QString name = m_isNew ? m_dialog->defaultName() : KIO::decodeFileName(first.name());
-    if (first.url().scheme() == QLatin1String("trash") && !first.text().isEmpty()) {
-        name = first.text(); // the trash adds a number to the real name
-    }
-    if (m_items.count() > 1) {
-        name = i18ncp("@title several files and folders are selected", "%1 item", "%1 items", m_items.count());
-        const auto folders = std::count_if(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
-            return item.isDir() && !item.isLink();
-        });
-        if (!folders || folders == m_items.count()) {
-            name = contentText(m_items.count() - folders, folders);
-        } else {
-            m_summary = contentText(m_items.count() - folders, folders);
-        }
-    } else if (name.isEmpty() || name == QLatin1String(".")) {
-        name = first.url().toDisplayString(QUrl::PreferLocalFile);
-        if (!first.isLocalFile()) { // "Trash" and not "trash:/"
-            const KFilePlacesModel *places = DolphinPlacesModelSingleton::instance().placesModel();
-            const QModelIndex place = places->closestItem(first.url());
-            if (place.isValid() && places->url(place).matches(first.url(), QUrl::StripTrailingSlash)) {
-                name = places->text(place);
-            }
-        }
-    }
-    m_name = new NameField(name, header);
+    m_name = new NameField(m_oldName, header);
+    m_name->folder = m_items.first().isDir();
     m_name->setMaximumWidth(ContentWidth);
     texts->addWidget(m_name);
     m_subtitle = new Caption(QString(), 13, header);
@@ -753,27 +865,54 @@ void VbdProperties::addHeader(QVBoxLayout *layout)
     texts->addWidget(m_subtitle);
     texts->addStretch(1);
     line->addLayout(texts, 1);
-    if (hasOwnHeader()) {
-        auto *close = new CloseButton(header);
-        close->setAccessibleName(i18nc("@action:button", "Close"));
-        connect(close, &QAbstractButton::clicked, m_dialog, &QWidget::close);
-        line->addWidget(close, 0, Qt::AlignTop);
-    }
+    addCloseButton(line, m_dialog, &QWidget::close, Qt::AlignTop);
     layout->addWidget(header);
+    loadPicture();
+}
 
-    m_oldName = name;
-    m_name->folder = first.isDir();
+void VbdProperties::readItems()
+{
+    const KFileItem first = m_items.first();
+    const auto folders = std::count_if(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
+        return item.isDir() && !item.isLink();
+    });
+    const auto files = m_items.count() - folders;
+    m_hasFolders = folders > 0;
+
     if (m_items.count() == 1) {
         const auto [url, local] = first.isMostLocalUrl();
         m_isBroken = first.isLink() && local && !QFileInfo::exists(url.toLocalFile());
         m_summary = m_isBroken ? i18nc("@info", "Link that leads nowhere")
             : first.isLink()   ? i18nc("@info %1 is a type of file", "Link · %1", first.mimeComment())
                                : first.mimeComment();
+        m_oldName = nameOfItem();
+    } else if (files && folders) {
+        m_oldName = i18ncp("@title several files and folders are selected", "%1 item", "%1 items", m_items.count());
+        m_summary = contentText(files, folders);
+    } else {
+        m_oldName = contentText(files, folders);
     }
-    for (const KFileItem &item : m_items) {
-        m_hasFolders |= item.isDir() && !item.isLink();
+}
+
+QString VbdProperties::nameOfItem() const
+{
+    const KFileItem item = m_items.first();
+    QString name = m_isNew ? m_dialog->defaultName() : KIO::decodeFileName(item.name());
+    if (isInTrash(item) && !item.text().isEmpty()) {
+        name = item.text(); // the trash adds a number to the real name
     }
-    loadPicture();
+    if (!name.isEmpty() && name != QLatin1String(".")) {
+        return name;
+    }
+    // The root of a disk or of a protocol has no name. A place has one, and "Trash" is better than "trash:/"
+    if (!item.isLocalFile()) {
+        const KFilePlacesModel *places = DolphinPlacesModelSingleton::instance().placesModel();
+        const QModelIndex place = places->closestItem(item.url());
+        if (place.isValid() && places->url(place).matches(item.url(), QUrl::StripTrailingSlash)) {
+            return places->text(place);
+        }
+    }
+    return item.url().toDisplayString(QUrl::PreferLocalFile);
 }
 
 void VbdProperties::addBar(QVBoxLayout *layout)
@@ -786,9 +925,8 @@ void VbdProperties::addBar(QVBoxLayout *layout)
     m_barText = new QLabel(m_bar);
     m_barText->setWordWrap(true);
     line->addWidget(m_barText, 1);
-    m_barBack = new FootButton(QString(), m_bar);
+    m_barBack = createCompactButton(QString(), m_bar);
     m_barBack->setFixedHeight(30);
-    m_barBack->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     line->addWidget(m_barBack);
     m_barDanger = new DangerButton(i18nc("@action:button change the access of all files inside", "Change everything"), m_bar);
     line->addWidget(m_barDanger);
@@ -839,7 +977,7 @@ void VbdProperties::setBar(Bar bar)
     m_barSave->setEnabled(bar != Bar::Saving && !(m_sourceName && m_sourceName->text().trimmed().isEmpty()));
     m_bar->setVisible(bar != Bar::Hidden);
     if (bar == Bar::AskRecursive) {
-        m_barBack->setFocus(Qt::OtherFocusReason); // Enter goes back, not on
+        m_barBack->setFocus(Qt::OtherFocusReason); // so that Enter does not change everything by accident
     } else if (bar == Bar::AskClose) {
         m_barSave->setFocus(Qt::OtherFocusReason);
     }
@@ -852,21 +990,17 @@ void VbdProperties::updateBar()
     }
 }
 
-VbdProperties::Section &VbdProperties::section(const QString &id, const QString &title, const QString &iconName)
+VbdProperties::Section &VbdProperties::addSection(const QString &id, const QString &title, const QString &iconName)
 {
     auto *button = new NavButton(title, iconName, this);
     m_nav->addButton(button, m_sections.size());
     m_navLayout->insertWidget(m_sections.size(), button);
-    auto *area = new QScrollArea(m_stack);
-    area->setFrameShape(QFrame::NoFrame);
-    area->setWidgetResizable(true);
-    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    QScrollArea *area = createScrollArea(m_stack);
     area->setFocusPolicy(Qt::NoFocus);
-    area->viewport()->setAutoFillBackground(false);
     auto *page = new Page;
-    page->setAutoFillBackground(false);
     page->setMaximumWidth(ContentWidth);
-    auto *column = new QVBoxLayout(page); // an alignment instead of the stretch would cut the wrapped text
+    // The stretch keeps the rows at the top. An alignment of the layout would do that too, but it cuts wrapped text
+    auto *column = new QVBoxLayout(page);
     column->setContentsMargins(12, 0, 16, 12);
     column->setSpacing(0);
     auto *layout = new QVBoxLayout;
@@ -892,6 +1026,29 @@ static QLabel *addTitle(QVBoxLayout *layout, const QString &text)
     return title;
 }
 
+/** Adds \a title and \a facts, or nothing when there are no facts. */
+static void addFacts(QVBoxLayout *layout, const QString &title, const QList<Fact *> &facts)
+{
+    if (facts.isEmpty()) {
+        return;
+    }
+    addTitle(layout, title);
+    for (Fact *fact : facts) {
+        layout->addWidget(fact);
+    }
+}
+
+/** Adds a line with \a button at its beginning. The button is as wide as its text. */
+static void addButtonLine(QVBoxLayout *layout, QWidget *button, int topMargin)
+{
+    auto *place = new QWidget;
+    auto *line = new QHBoxLayout(place);
+    line->setContentsMargins(12, topMargin, 12, 4);
+    line->addWidget(button);
+    line->addStretch(1);
+    layout->addWidget(place);
+}
+
 static Caption *addHint(QVBoxLayout *layout, const QString &text)
 {
     auto *hint = new Caption(text, 12, nullptr);
@@ -911,83 +1068,39 @@ void VbdProperties::addPages()
     for (int row = 0; row < model->rowCount(); ++row) {
         KPageWidgetItem *item = model->item(model->index(row, 0));
         QWidget *page = item->widget();
-        const auto known = [item] {
-            item->setProperty("vbdKnown", true);
-        };
+        bool known = true;
         if (named<QLineEdit>(page, "fileNameLineEdit")) {
-            if (named<QLabel>(page, "typeLabel") && named<QLabel>(page, "mimeCommentLabel") && named<QLabel>(page, "magicMimeCommentLabel")
-                && named<QLabel>(page, "defaultHandlerLabel") && named<KIconButton>(page, "iconButton")
-                && named<KMessageWidget>(page, "symlinkTargetMessageWidget")
-                && hasExactly(page,
-                              {QStringLiteral("iconButton"),
-                               QStringLiteral("fileNameLineEdit"),
-                               QStringLiteral("configureMimeBtn"),
-                               QStringLiteral("calculateSizeBtn"),
-                               QStringLiteral("stopCalculateSizeBtn"),
-                               QStringLiteral("sizeDetailsBtn"),
-                               QStringLiteral("symlinkTargetEdit"),
-                               QStringLiteral("symlinkTargetOpenDir"),
-                               QStringLiteral("symlinkTargetMessageWidget")})) {
-                known();
+            known = isGeneralPage(page);
+            if (known) {
                 fillGeneral(page);
             } else {
                 addRaw(item, i18nc("@title:tab", "General"), QStringLiteral("documentinfo"));
             }
         } else if (m_accessPlugin && !m_accessRows && readAccess(page)) {
-            known();
-            fillAccess(page);
-        } else if (hasExactly(page,
-                              {QStringLiteral("lineEdit"),
-                               QStringLiteral("pasteButton"),
-                               QStringLiteral("md5Button"),
-                               QStringLiteral("md5LineEdit"),
-                               QStringLiteral("md5CopyButton"),
-                               QStringLiteral("sha1Button"),
-                               QStringLiteral("sha1LineEdit"),
-                               QStringLiteral("sha1CopyButton"),
-                               QStringLiteral("sha256Button"),
-                               QStringLiteral("sha256LineEdit"),
-                               QStringLiteral("sha256CopyButton"),
-                               QStringLiteral("sha512Button"),
-                               QStringLiteral("sha512LineEdit"),
-                               QStringLiteral("sha512CopyButton")})
-                   && named<QLabel>(page, "feedbackLabel")) {
-            known();
+            fillAccess();
+        } else if (isChecksumPage(page)) {
             fillChecksums(page);
-        } else if (hasExactly(page,
-                              {QStringLiteral("nameEdit"),
-                               QStringLiteral("genNameEdit"),
-                               QStringLiteral("commentEdit"),
-                               QStringLiteral("envarsEdit"),
-                               QStringLiteral("programEdit"),
-                               QStringLiteral("browseButton"),
-                               QStringLiteral("argumentsEdit"),
-                               QStringLiteral("pathEdit"),
-                               QStringLiteral("filetypeList"),
-                               QStringLiteral("addFiletypeButton"),
-                               QStringLiteral("delFiletypeButton"),
-                               QStringLiteral("advancedButton")})
-                   && named<QTreeWidget>(page, "filetypeList")) {
-            known();
+        } else if (isApplicationPage(page)) {
             fillApplication(page);
-        } else if (named<QLabel>(page, "Label_1") && page->findChildren<KUrlRequester *>().size() == 1) {
-            known();
+        } else if (isLinkPage(page)) {
             fillLink(page);
         } else {
+            known = false;
             addRaw(item, KLocalizedString::removeAcceleratorMarker(item->name()), QStringLiteral("description"));
         }
+        item->setProperty(KnownProperty, known);
     }
-    // a plugin may add or take away its page later, and the old list of pages then gathers all of them again
+    // A plugin may add or remove its page later. The invisible widget of KIO takes all pages back at that moment
     connect(model, &QAbstractItemModel::layoutChanged, this, &VbdProperties::syncRaw, Qt::QueuedConnection);
 }
 
 void VbdProperties::addRaw(KPageWidgetItem *item, const QString &title, const QString &iconName)
 {
-    Section &place = section({}, title, iconName);
+    Section &place = addSection({}, title, iconName);
     place.raw = item;
     auto *column = static_cast<QVBoxLayout *>(place.area->widget()->layout());
     column->setContentsMargins(24, 6, 28, 16);
-    column->setStretchFactor(place.layout, 1); // the page may want to fill the window
+    column->setStretchFactor(place.layout, 1); // the page may be made to fill the window
     place.layout->addWidget(item->widget());
     item->widget()->show();
 }
@@ -1015,7 +1128,7 @@ void VbdProperties::syncRaw()
         }
     }
     for (KPageWidgetItem *item : std::as_const(pages)) {
-        if (!item->property("vbdKnown").toBool()) {
+        if (!item->property(KnownProperty).toBool()) {
             addRaw(item, KLocalizedString::removeAcceleratorMarker(item->name()), QStringLiteral("description"));
         }
     }
@@ -1025,225 +1138,262 @@ void VbdProperties::syncRaw()
 
 void VbdProperties::fillGeneral(QWidget *page)
 {
-    QVBoxLayout *layout = section(QStringLiteral("general"), i18nc("@title:tab", "General"), QStringLiteral("documentinfo")).layout;
-    const KFileItem first = m_items.first();
-    const bool single = m_items.count() == 1;
-    const bool trash = first.url().scheme() == QLatin1String("trash");
+    QVBoxLayout *layout = addSection(QStringLiteral("general"), i18nc("@title:tab", "General"), QStringLiteral("documentinfo")).layout;
+    connectName(page);
+    connectIcon(page);
+    addTypeRows(layout, page);
+    addLocationRow(layout);
+    addLinkTargetRow(layout, page);
+    addOpenWithRow(layout, page);
+    addSizeRows(layout, page);
+    if (m_items.count() == 1) {
+        addDateRows(layout);
+        addExtraRows(layout);
+    }
+    if (m_hasFolders) {
+        fillDisk(layout);
+    }
+}
 
-    // the name
+/** Lets the user change the name in the header, if it can be changed in the invisible field of KIO. */
+void VbdProperties::connectName(QWidget *page)
+{
     m_sourceName = named<QLineEdit>(page, "fileNameLineEdit");
     if (m_sourceName->isHidden()) {
         m_sourceName = nullptr;
-    } else {
-        m_oldName = m_sourceName->text();
-        m_name->setName(m_oldName);
-        m_name->setPlaceholderText(m_sourceName->placeholderText());
-        m_name->allow();
-        const QString suffix = QStringLiteral(".desktop");
-        const bool hidden = (m_isNew ? m_dialog->defaultName() : first.name()).endsWith(suffix) && !m_oldName.endsWith(suffix);
-        const auto send = [this, suffix, hidden] {
-            QString name = m_name->name();
-            // KIO cuts the spaces at the end too. An old name that has them stays as it is until the user changes it
-            while (!name.isEmpty() && name.back().isSpace() && (m_isNew || name != m_oldName)) {
-                name.chop(1);
-            }
-            // the extension is not shown, and KIO gives it back only to programs: a link would lose it
-            const bool lost = hidden && !name.isEmpty() && !name.endsWith(suffix) && (m_isNew || name != m_oldName);
-            m_sourceName->setText(lost ? name + suffix : name);
-        };
-        connect(m_name, &QTextEdit::textChanged, this, send);
-        if (m_isNew) {
-            send();
+        return;
+    }
+    m_oldName = m_sourceName->text();
+    m_name->setName(m_oldName);
+    m_name->setPlaceholderText(m_sourceName->placeholderText());
+    m_name->allow();
+
+    const QString suffix = QStringLiteral(".desktop");
+    const QString fullName = m_isNew ? m_dialog->defaultName() : m_items.first().name();
+    const bool suffixIsHidden = fullName.endsWith(suffix) && !m_oldName.endsWith(suffix);
+    const auto passOn = [this, suffix, suffixIsHidden] {
+        QString name = m_name->name();
+        // KIO cuts the spaces at the end too. An old name that has them stays as it is until the user changes it
+        while (!name.isEmpty() && name.back().isSpace() && (m_isNew || name != m_oldName)) {
+            name.chop(1);
         }
+        // KIO adds the hidden extension again only for programs, a link would lose it
+        const bool addSuffix = suffixIsHidden && !name.isEmpty() && !name.endsWith(suffix) && (m_isNew || name != m_oldName);
+        m_sourceName->setText(addSuffix ? name + suffix : name);
+    };
+    connect(m_name, &QTextEdit::textChanged, this, passOn);
+    if (m_isNew) {
+        passOn();
     }
+}
 
-    // the icon
+/** Lets the user change the icon in the header, if KIO allows it. */
+void VbdProperties::connectIcon(QWidget *page)
+{
     m_sourceIcon = named<QWidget>(page, "iconButton");
-    if (!m_sourceIcon->isHidden()) {
-        static_cast<Picture *>(m_icon)->allow();
-        const bool folder = first.isDir();
-        connect(m_icon, &QAbstractButton::clicked, this, [this, folder] {
-            const auto choose = [this] {
-                VbdIconDialog::choose(m_dialog, static_cast<KIconButton *>(m_sourceIcon)->icon(), [this](const QString &icon) {
-                    changeIcon(icon);
-                });
-            };
-            const QString file = m_items.first().isMostLocalUrl().url.toLocalFile() + QLatin1String("/.directory");
-            if (!folder || !QFile::exists(file) || KDesktopFile(file).readIcon().isEmpty()) {
-                choose();
-                return;
-            }
-            auto *menu = new QMenu(m_icon);
-            menu->setAttribute(Qt::WA_DeleteOnClose);
-            menu->addAction(QIcon::fromTheme(QStringLiteral("document-edit")), i18nc("@action:inmenu", "Choose another icon…"), this, choose);
-            menu->addAction(QIcon::fromTheme(QStringLiteral("edit-reset")), i18nc("@action:inmenu", "Bring back the usual icon"), this, [this] {
-                changeIcon(QString());
-            });
-            menu->popup(m_icon->mapToGlobal(QPoint(0, m_icon->height() + 4)));
-        });
+    if (m_sourceIcon->isHidden()) {
+        return;
     }
+    static_cast<Picture *>(m_icon)->allow();
+    connect(m_icon, &QAbstractButton::clicked, this, [this] {
+        const auto choose = [this] {
+            VbdIconDialog::choose(m_dialog, static_cast<KIconButton *>(m_sourceIcon)->icon(), [this](const QString &icon) {
+                changeIcon(icon);
+            });
+        };
+        const KFileItem first = m_items.first();
+        const QString file = first.isMostLocalUrl().url.toLocalFile() + QLatin1String("/.directory");
+        const bool hasOwnIcon = first.isDir() && QFile::exists(file) && !KDesktopFile(file).readIcon().isEmpty();
+        if (!hasOwnIcon) {
+            choose();
+            return;
+        }
+        auto *menu = new QMenu(m_icon);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("document-edit")), i18nc("@action:inmenu", "Choose another icon…"), this, choose);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("edit-reset")), i18nc("@action:inmenu", "Bring back the usual icon"), this, [this] {
+            changeIcon(QString());
+        });
+        menu->popup(m_icon->mapToGlobal(QPoint(0, m_icon->height() + 4)));
+    });
+}
 
-    // the type
+void VbdProperties::addTypeRows(QVBoxLayout *layout, QWidget *page)
+{
+    const KFileItem first = m_items.first();
     if (!m_isBroken && !named<QLabel>(page, "typeLabel")->isHidden()) {
         auto *type = new FlowText(named<QLabel>(page, "mimeCommentLabel")->text());
         type->setToolTip(first.mimetype());
         layout->addWidget(new Fact(i18nc("@label", "Type"), type));
     }
-    if (const auto *inside = named<QLabel>(page, "magicMimeCommentLabel"); !inside->isHidden() && !first.isDesktopFile() && first.size() > 0) {
-        auto *text = new FlowText(inside->text());
+    // KIO shows this label when the contents are of another type than the name says
+    const auto *contentType = named<QLabel>(page, "magicMimeCommentLabel");
+    if (!contentType->isHidden() && !first.isDesktopFile() && first.size() > 0) {
+        auto *text = new FlowText(contentType->text());
         text->setToolTip(i18nc("@info:tooltip", "The name of the file says one thing, what is written in it says another"));
         layout->addWidget(new Fact(i18nc("@label the real type of the contents", "Inside it is"), text));
     }
+}
 
-    // where it is
-    const QString trashPlace = i18nc("@info the place of a file", "Trash");
-    if (single) {
-        const QUrl url = m_isNew ? m_dialog->currentDir() : first.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
-        const QString place = trash ? trashPlace : url.toDisplayString(QUrl::PreferLocalFile);
-        if (!place.isEmpty() && first.url().path() != QLatin1String("/")) {
-            IconButton *copy = nullptr;
-            if (!trash && !m_isNew) {
-                copy = new IconButton(QStringLiteral("edit-copy"), i18nc("@action:button", "Copy the path"));
-                connect(copy, &QAbstractButton::clicked, this, [this] {
-                    QApplication::clipboard()->setText(m_dialog->url().toDisplayString(QUrl::PreferLocalFile));
-                });
-            }
-            layout->addWidget(new Fact(i18nc("@label where the file is", "Location"), new FlowText(place), copy));
-        }
-    } else {
-        const QUrl place = first.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
-        const bool same = std::all_of(m_items.cbegin(), m_items.cend(), [&place](const KFileItem &item) {
-            return item.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) == place;
+void VbdProperties::addLocationRow(QVBoxLayout *layout)
+{
+    const KFileItem first = m_items.first();
+    const bool trash = isInTrash(first);
+    const QString trashName = i18nc("@info the place of a file", "Trash");
+    if (m_items.count() > 1) {
+        const QUrl folder = folderOf(first);
+        const bool sameFolder = std::all_of(m_items.cbegin(), m_items.cend(), [&folder](const KFileItem &item) {
+            return folderOf(item) == folder;
         });
-        layout->addWidget(new Fact(i18nc("@label where the files are", "Location"),
-                                   new FlowText(trash      ? trashPlace
-                                                    : same ? place.toDisplayString(QUrl::PreferLocalFile)
-                                                           : i18nc("@info", "Different folders"))));
+        const QString place = trash ? trashName : sameFolder ? folder.toDisplayString(QUrl::PreferLocalFile) : i18nc("@info", "Different folders");
+        layout->addWidget(new Fact(i18nc("@label where the files are", "Location"), new FlowText(place)));
+        return;
     }
 
-    // what a link leads to
-    if (auto *target = named<QLineEdit>(page, "symlinkTargetEdit"); !target->isHidden()) {
-        m_linkTarget = target;
-        m_oldLinkTarget = target->text();
-        auto *open = named<QPushButton>(page, "symlinkTargetOpenDir");
-        open->setText(i18nc("@action:button show the file a link leads to", "Show"));
-        open->setIcon(QIcon());
-        layout->addWidget(new Fact(i18nc("@label the target of a link", "Leads to"), target, open));
-        layout->addWidget(named<QWidget>(page, "symlinkTargetMessageWidget"));
-        // the page itself follows only its button "Show"
-        connect(target, &QLineEdit::textChanged, this, &VbdProperties::updateBar);
-        if (m_isBroken) {
-            addHint(layout, i18nc("@info", "There is nothing at this address any more"))->setContentsMargins(12 + LabelWidth + 12, 0, 12, 6);
+    const QUrl folder = m_isNew ? m_dialog->currentDir() : folderOf(first);
+    const QString place = trash ? trashName : folder.toDisplayString(QUrl::PreferLocalFile);
+    if (place.isEmpty() || first.url().path() == QLatin1String("/")) {
+        return;
+    }
+    IconButton *copy = nullptr;
+    if (!trash && !m_isNew) {
+        copy = new IconButton(QStringLiteral("edit-copy"), i18nc("@action:button", "Copy the path"));
+        connect(copy, &QAbstractButton::clicked, this, [this] {
+            QApplication::clipboard()->setText(m_dialog->url().toDisplayString(QUrl::PreferLocalFile));
+        });
+    }
+    layout->addWidget(new Fact(i18nc("@label where the file is", "Location"), new FlowText(place), copy));
+}
+
+void VbdProperties::addLinkTargetRow(QVBoxLayout *layout, QWidget *page)
+{
+    auto *target = named<QLineEdit>(page, "symlinkTargetEdit");
+    if (target->isHidden()) {
+        return;
+    }
+    m_linkTarget = target;
+    m_oldLinkTarget = target->text();
+    auto *open = named<QPushButton>(page, "symlinkTargetOpenDir");
+    open->setText(i18nc("@action:button show the file a link leads to", "Show"));
+    open->setIcon(QIcon());
+    layout->addWidget(new Fact(i18nc("@label the target of a link", "Leads to"), target, open));
+    layout->addWidget(named<QWidget>(page, "symlinkTargetMessageWidget"));
+    // KIO does not report a change of this field, only a click on its button
+    connect(target, &QLineEdit::textChanged, this, &VbdProperties::updateBar);
+    if (m_isBroken) {
+        addHint(layout, i18nc("@info", "There is nothing at this address any more"))->setContentsMargins(ValueIndent, 0, 12, 6);
+    }
+}
+
+/** The program for the type of the files. */
+void VbdProperties::addOpenWithRow(QVBoxLayout *layout, QWidget *page)
+{
+    const bool hasProgram = !named<QLabel>(page, "typeLabel")->isHidden() && !named<QLabel>(page, "defaultHandlerLabel")->isHidden();
+    if (!hasProgram || m_hasFolders || m_isBroken) {
+        return;
+    }
+    m_fileType = named<QPushButton>(page, "configureMimeBtn");
+    const bool allowed = !m_fileType->isHidden();
+    const QString mimeType = m_items.first().mimetype();
+    if (mimeType == QLatin1String("application/octet-stream")) { // the type is not known, so no program can be chosen for it
+        auto *create = createCompactButton(i18nc("@action:button", "Describe this type of files…"), nullptr);
+        create->setEnabled(allowed);
+        connect(create, &QAbstractButton::clicked, m_fileType, &QAbstractButton::click);
+        layout->addWidget(new Fact(i18nc("@label the program a file opens with", "Opens with"), create));
+        return;
+    }
+
+    m_openWith = new QComboBox;
+    m_openWith->setEnabled(allowed);
+    m_openWith->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_openWith->setPlaceholderText(i18nc("@item:inlistbox no program is chosen", "Not chosen"));
+    m_openWith->setAccessibleName(i18nc("@label the program a file opens with", "Opens with"));
+    fillOpenWith();
+    connect(KSycoca::self(), &KSycoca::databaseChanged, this, &VbdProperties::fillOpenWith);
+    connect(m_openWith, &QComboBox::activated, this, [this, mimeType](int index) {
+        const QString id = m_openWith->itemData(index).toString();
+        if (id == TypeSettingsId) {
+            m_fileType->click();
+        } else if (id == OtherProgramId) {
+            auto *other = new VbdOpenWithDialog({}, mimeType, m_dialog);
+            other->setAttribute(Qt::WA_DeleteOnClose);
+            connect(other, &QDialog::accepted, this, &VbdProperties::fillOpenWith);
+            other->open();
+        } else if (const KService::Ptr service = KService::serviceByStorageId(id)) {
+            KApplicationTrader::setPreferredService(mimeType, service);
+            KBuildSycocaProgressDialog::rebuildKSycoca(m_dialog);
         }
-    }
+        fillOpenWith(); // also shows the current program again when the last two lines were chosen
+    });
 
-    // the program
-    if (!named<QLabel>(page, "typeLabel")->isHidden() && !named<QLabel>(page, "defaultHandlerLabel")->isHidden() && !m_hasFolders && !m_isBroken) {
-        m_fileType = named<QPushButton>(page, "configureMimeBtn");
-        const bool allowed = !m_fileType->isHidden();
-        if (first.mimetype() == QLatin1String("application/octet-stream")) {
-            auto *create = new FootButton(i18nc("@action:button", "Describe this type of files…"), nullptr);
-            create->setEnabled(allowed);
-            create->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-            connect(create, &QAbstractButton::clicked, m_fileType, &QAbstractButton::click);
-            layout->addWidget(new Fact(i18nc("@label the program a file opens with", "Opens with"), create));
-        } else {
-            m_openWith = new QComboBox;
-            m_openWith->setEnabled(allowed);
-            m_openWith->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-            m_openWith->setPlaceholderText(i18nc("@item:inlistbox no program is chosen", "Not chosen"));
-            fillOpenWith();
-            connect(KSycoca::self(), &KSycoca::databaseChanged, this, &VbdProperties::fillOpenWith);
-            connect(m_openWith, &QComboBox::activated, this, [this, mime = first.mimetype()](int index) {
-                const QString id = m_openWith->itemData(index).toString();
-                KService::Ptr service;
-                if (id == QLatin1String("?type")) {
-                    m_fileType->click();
-                } else if (id == QLatin1String("?other")) {
-                    auto *other = new VbdOpenWithDialog({}, mime, m_dialog);
-                    other->setAttribute(Qt::WA_DeleteOnClose);
-                    connect(other, &QDialog::accepted, this, &VbdProperties::fillOpenWith);
-                    other->open();
-                } else if ((service = KService::serviceByStorageId(id))) {
-                    KApplicationTrader::setPreferredService(mime, service);
-                    KBuildSycocaProgressDialog::rebuildKSycoca(m_dialog);
-                }
-                fillOpenWith();
-            });
-            auto *box = new QWidget;
-            auto *column = new QVBoxLayout(box);
-            column->setContentsMargins(0, 0, 0, 0);
-            column->setSpacing(2);
-            column->addWidget(m_openWith);
-            column->addWidget(new Caption(i18nc("@info", "Applies to all files of this type at once"), 12, box));
-            box->setFocusProxy(m_openWith);
-            m_openWith->setAccessibleName(i18nc("@label the program a file opens with", "Opens with"));
-            box->setProperty("vbdText", true);
-            layout->addWidget(new Fact(i18nc("@label the program a file opens with", "Opens with"), box, nullptr, m_openWith));
-        }
-    }
+    auto *box = new QWidget;
+    auto *column = bareLayout<QVBoxLayout>(box);
+    column->setSpacing(2);
+    column->addWidget(m_openWith);
+    column->addWidget(new Caption(i18nc("@info", "Applies to all files of this type at once"), 12, box));
+    box->setFocusProxy(m_openWith);
+    box->setProperty(TextProperty, true);
+    layout->addWidget(new Fact(i18nc("@label the program a file opens with", "Opens with"), box, nullptr, m_openWith));
+}
 
+void VbdProperties::addSizeRows(QVBoxLayout *layout, QWidget *page)
+{
     fillSize(layout);
-    if (auto *explore = named<QPushButton>(page, "sizeDetailsBtn"); m_sizeButton && !explore->isHidden()) {
-        auto *button = new FootButton(i18nc("@action:button opens a program with a map of the disk", "What takes the space"), nullptr);
+    auto *explore = named<QPushButton>(page, "sizeDetailsBtn");
+    if (m_sizeButton && !explore->isHidden()) {
+        auto *button = createCompactButton(i18nc("@action:button opens a program with a map of the disk", "What takes the space"), nullptr);
         button->setToolTip(explore->text());
-        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         connect(button, &QAbstractButton::clicked, explore, &QAbstractButton::click);
-        static_cast<QHBoxLayout *>(m_sizeButton->parentWidget()->layout())->insertWidget(1, button);
+        m_sizeLine->insertWidget(1, button);
     }
-    // the size is counted here, twice is too much
+    // We count the size ourselves, so KIO does not have to do it too
     named<QPushButton>(page, "stopCalculateSizeBtn")->click();
+}
 
-    // the dates
-    if (single && !m_isNew) {
-        const std::pair<KFileItem::FileTimes, QString> times[] = {
-            {KFileItem::ModificationTime, i18nc("@label a date", "Changed")},
-            {KFileItem::CreationTime, i18nc("@label a date", "Created")},
-            {KFileItem::AccessTime, i18nc("@label a date", "Last opened")},
-        };
-        bool titled = false;
-        for (const auto &[kind, title] : times) {
-            const QDateTime moment = first.time(kind);
+void VbdProperties::addDateRows(QVBoxLayout *layout)
+{
+    if (m_isNew) {
+        return;
+    }
+    const std::pair<KFileItem::FileTimes, QString> times[] = {
+        {KFileItem::ModificationTime, i18nc("@label a date", "Changed")},
+        {KFileItem::CreationTime, i18nc("@label a date", "Created")},
+        {KFileItem::AccessTime, i18nc("@label a date", "Last opened")},
+    };
+    QList<Fact *> facts;
+    for (const auto &[kind, title] : times) {
+        const QDateTime moment = m_items.first().time(kind);
+        if (moment.isValid()) {
+            auto *text = new FlowText(momentText(moment));
+            text->setToolTip(QLocale().toString(moment, QLocale::LongFormat));
+            facts << new Fact(title, text);
+        }
+    }
+    addFacts(layout, i18nc("@title:group", "Dates"), facts);
+}
+
+/** What only some protocols know, for example where a file in the trash comes from. */
+void VbdProperties::addExtraRows(QVBoxLayout *layout)
+{
+    const KFileItem item = m_items.first();
+    const auto fields = KProtocolInfo::extraFields(item.url());
+    QList<Fact *> facts;
+    for (int i = 0; i < fields.count(); ++i) {
+        const auto &field = fields.at(i);
+        QString text = item.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + i);
+        if (field.type == KProtocolInfo::ExtraField::Invalid || text.isEmpty()) {
+            continue;
+        }
+        if (field.type == KProtocolInfo::ExtraField::DateTime) {
+            const QDateTime moment = QDateTime::fromString(text, Qt::ISODate);
             if (!moment.isValid()) {
                 continue;
             }
-            if (!titled) {
-                addTitle(layout, i18nc("@title:group", "Dates"));
-                titled = true;
-            }
-            auto *text = new FlowText(momentText(moment));
-            text->setToolTip(QLocale().toString(moment, QLocale::LongFormat));
-            layout->addWidget(new Fact(title, text));
+            text = momentText(moment);
         }
+        facts << new Fact(field.name, new FlowText(text));
     }
-
-    // what only this kind of place knows, for example where a file in the trash comes from
-    const auto fields = KProtocolInfo::extraFields(first.url());
-    if (single && !fields.isEmpty()) {
-        bool titled = false;
-        for (int i = 0; i < fields.count(); ++i) {
-            QString text = first.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + i);
-            if (fields.at(i).type == KProtocolInfo::ExtraField::Invalid || text.isEmpty()) {
-                continue;
-            }
-            if (fields.at(i).type == KProtocolInfo::ExtraField::DateTime) {
-                const QDateTime moment = QDateTime::fromString(text, Qt::ISODate);
-                if (!moment.isValid()) {
-                    continue;
-                }
-                text = momentText(moment);
-            }
-            if (!titled) {
-                addTitle(layout, trash ? i18nc("@title:group", "Before it was deleted") : i18nc("@title:group", "More"));
-                titled = true;
-            }
-            layout->addWidget(new Fact(fields.at(i).name, new FlowText(text)));
-        }
-    }
-
-    if (m_hasFolders) {
-        fillDisk(layout);
-    }
+    addFacts(layout, isInTrash(item) ? i18nc("@title:group", "Before it was deleted") : i18nc("@title:group", "More"), facts);
 }
 
 void VbdProperties::fillOpenWith()
@@ -1252,6 +1402,7 @@ void VbdProperties::fillOpenWith()
     const QSignalBlocker blocker(m_openWith);
     const KService::Ptr current = KApplicationTrader::preferredService(mime);
     KService::List programs = KApplicationTrader::queryByMimeType(mime);
+    // The chosen program may not be made for this type
     if (current && std::none_of(programs.cbegin(), programs.cend(), [&current](const KService::Ptr &program) {
             return program->storageId() == current->storageId();
         })) {
@@ -1264,17 +1415,16 @@ void VbdProperties::fillOpenWith()
     if (!programs.isEmpty()) {
         m_openWith->insertSeparator(m_openWith->count());
     }
-    m_openWith->addItem(i18nc("@item:inlistbox", "Another program…"), QStringLiteral("?other"));
-    m_openWith->addItem(i18nc("@item:inlistbox", "All settings of this type…"), QStringLiteral("?type"));
+    m_openWith->addItem(i18nc("@item:inlistbox", "Another program…"), OtherProgramId);
+    m_openWith->addItem(i18nc("@item:inlistbox", "All settings of this type…"), TypeSettingsId);
     m_openWith->setCurrentIndex(current ? m_openWith->findData(current->storageId()) : -1);
 }
 
 void VbdProperties::fillSize(QVBoxLayout *layout)
 {
     auto *box = new QWidget;
-    box->setProperty("vbdText", true);
-    auto *column = new QVBoxLayout(box);
-    column->setContentsMargins(0, 0, 0, 0);
+    box->setProperty(TextProperty, true);
+    auto *column = bareLayout<QVBoxLayout>(box);
     column->setSpacing(2);
     auto *size = new FlowText(QString());
     column->addWidget(size);
@@ -1283,79 +1433,75 @@ void VbdProperties::fillSize(QVBoxLayout *layout)
     column->addWidget(note);
     layout->addWidget(new Fact(i18nc("@label", "Size"), box));
 
-    FlowText *inside = nullptr;
-    Fact *insideRow = nullptr;
+    FlowText *content = nullptr;
+    Fact *contentRow = nullptr;
     if (m_hasFolders) {
-        inside = new FlowText(QString());
-        insideRow = new Fact(i18nc("@label number of files in a folder", "Contains"), inside);
-        layout->addWidget(insideRow);
+        content = new FlowText(QString());
+        contentRow = new Fact(i18nc("@label number of files in a folder", "Contains"), content);
+        layout->addWidget(contentRow);
 
         auto *buttons = new QWidget;
-        auto *line = new QHBoxLayout(buttons);
-        m_sizeLine = line;
-        line->setContentsMargins(12 + LabelWidth + 12, 4, 12, 4);
-        line->setSpacing(8);
-        m_sizeButton = new FootButton(QString(), buttons);
-        m_sizeButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_sizeLine = new QHBoxLayout(buttons);
+        m_sizeLine->setContentsMargins(ValueIndent, 4, 12, 4);
+        m_sizeLine->setSpacing(8);
+        m_sizeButton = createCompactButton(QString(), buttons);
         connect(m_sizeButton, &QAbstractButton::clicked, this, [this] {
             if (m_sizeJob) {
                 showSize(false);
                 m_sizeJob->kill();
                 m_sizeJob = nullptr;
-                m_sizeButton->setText(i18nc("@action:button", "Count again"));
-                m_sizeButton->updateGeometry();
+                setSizeButton(i18nc("@action:button", "Count again"));
             } else {
                 countSize();
             }
         });
-        line->addWidget(m_sizeButton);
-        line->addStretch(1);
+        m_sizeLine->addWidget(m_sizeButton);
+        m_sizeLine->addStretch(1);
         layout->addWidget(buttons);
     }
-    m_writeSize = [size, note, inside, insideRow](const QString &text, const QString &exact, const QString &content) {
-        size->setPlainText(text);
-        note->setText(exact);
-        note->setVisible(!exact.isEmpty());
-        if (insideRow) {
-            inside->setPlainText(content);
-            insideRow->setVisible(!content.isEmpty());
+    m_writeSize = [size, note, content, contentRow](const QString &sizeText, const QString &noteText, const QString &contentText) {
+        size->setPlainText(sizeText);
+        note->setText(noteText);
+        note->setVisible(!noteText.isEmpty());
+        if (contentRow) {
+            content->setPlainText(contentText);
+            contentRow->setVisible(!contentText.isEmpty());
         }
     };
 
-    if (m_hasFolders) {
-        // like KIO: at once, but not for a whole disk and not over the network
-        const bool now = std::all_of(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
-            const auto [url, local] = item.isMostLocalUrl();
-            return local && url.path() != QLatin1String("/");
-        });
-        if (now) {
-            countSize();
-        } else {
-            m_writeSize(i18nc("@info", "Not counted"), QString(), i18nc("@info", "Not counted"));
-            m_sizeButton->setText(i18nc("@action:button", "Count"));
-        }
-        showSubtitle();
+    if (!m_hasFolders) {
+        showFileSize();
         return;
     }
+    // KIO also counts at once only for local folders and not for a whole disk
+    const bool countNow = std::all_of(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
+        const auto [url, local] = item.isMostLocalUrl();
+        return local && url.path() != QLatin1String("/");
+    });
+    if (countNow) {
+        countSize();
+    } else {
+        m_writeSize(i18nc("@info", "Not counted"), QString(), i18nc("@info", "Not counted"));
+        m_sizeButton->setText(i18nc("@action:button", "Count"));
+    }
+    showSubtitle();
+}
 
+void VbdProperties::showFileSize()
+{
     KIO::filesize_t total = 0;
     for (const KFileItem &item : m_items) {
         total += item.size();
     }
     m_sizeText = sizeText(total);
-    const QString exact = total >= 1024 ? bytesText(total) : QString();
-    m_writeSize(m_sizeText, exact, QString());
+    m_writeSize(m_sizeText, sizeNote(total), QString());
 #if KIO_VERSION >= QT_VERSION_CHECK(6, 30, 0)
     const KFileItem first = m_items.first();
     if (m_items.count() == 1 && !first.isLink() && total > 0) {
         KIO::StatJob *job = KIO::stat(first.isMostLocalUrl().url, KIO::StatJob::SourceSide, KIO::StatSizeOnDisk, KIO::HideProgressInfo);
-        connect(job, &KJob::result, this, [this, job, exact] {
+        connect(job, &KJob::result, this, [this, job, total] {
             if (!job->error() && job->statResult().contains(KIO::UDSEntry::UDS_SIZE_ON_DISK)) {
-                const QString disk = sizeText(job->statResult().numberValue(KIO::UDSEntry::UDS_SIZE_ON_DISK));
-                m_writeSize(m_sizeText,
-                            exact.isEmpty() ? i18nc("@info", "%1 on the disk", disk)
-                                            : i18nc("@info exact size, size on the disk", "%1, %2 on the disk", exact, disk),
-                            QString());
+                m_writeSize(m_sizeText, sizeNote(total, job->statResult().numberValue(KIO::UDSEntry::UDS_SIZE_ON_DISK)), QString());
             }
         });
     }
@@ -1363,12 +1509,17 @@ void VbdProperties::fillSize(QVBoxLayout *layout)
     showSubtitle();
 }
 
+void VbdProperties::setSizeButton(const QString &text)
+{
+    m_sizeButton->setText(text);
+    m_sizeButton->updateGeometry();
+}
+
 void VbdProperties::countSize()
 {
     m_sizeJob = KIO::directorySize(m_items);
-    m_sizeButton->setText(i18nc("@action:button stop counting the size", "Stop"));
-    m_sizeButton->updateGeometry();
-    // the row with the number of files stays in its place, or the button "Stop" would jump away from the pointer
+    setSizeButton(i18nc("@action:button stop counting the size", "Stop"));
+    // An empty text would hide the row with the number of files, and the button "Stop" would move away from the pointer
     m_writeSize(i18nc("@info:status", "Counting…"), QString(), QStringLiteral("…"));
     auto *timer = new QTimer(m_sizeJob);
     connect(timer, &QTimer::timeout, this, [this] {
@@ -1384,23 +1535,23 @@ void VbdProperties::countSize()
             showSize(true);
         }
         m_sizeJob = nullptr;
-        m_sizeButton->setText(i18nc("@action:button", "Count again"));
-        m_sizeButton->updateGeometry();
+        setSizeButton(i18nc("@action:button", "Count again"));
     });
 }
 
 void VbdProperties::showSize(bool finished)
 {
     const KIO::filesize_t total = m_sizeJob->totalSize();
-    QString note = total >= 1024 ? bytesText(total) : QString();
+    std::optional<KIO::filesize_t> onDisk;
 #if KIO_VERSION >= QT_VERSION_CHECK(6, 30, 0)
-    if (const auto disk = m_sizeJob->totalSizeOnDisk(); finished && disk && total > 0) {
-        note = note.isEmpty() ? i18nc("@info", "%1 on the disk", sizeText(*disk))
-                              : i18nc("@info exact size, size on the disk", "%1, %2 on the disk", note, sizeText(*disk));
+    if (finished && total > 0) {
+        if (const auto counted = m_sizeJob->totalSizeOnDisk()) {
+            onDisk = *counted;
+        }
     }
 #endif
     m_sizeText = finished ? sizeText(total) : i18nc("@info the counting was stopped", "At least %1", sizeText(total));
-    m_writeSize(m_sizeText, note, contentText(m_sizeJob->totalFiles(), m_sizeJob->totalSubdirs()));
+    m_writeSize(m_sizeText, sizeNote(total, onDisk), contentText(m_sizeJob->totalFiles(), m_sizeJob->totalSubdirs()));
     showSubtitle();
 }
 
@@ -1414,6 +1565,26 @@ void VbdProperties::showSubtitle()
         parts << m_sizeText;
     }
     m_subtitle->setText(parts.join(QStringLiteral(" · ")));
+}
+
+/** Adds the button "More about the disk" and the rows that it shows. */
+static void addDiskDetails(QVBoxLayout *layout, const KMountPoint::Ptr &mount)
+{
+    auto *more = new LineButton(i18nc("@action:button more about the disk", "More about the disk"), QString(), nullptr);
+    more->centered = true;
+    more->setCheckable(true);
+    auto *line = new QHBoxLayout;
+    line->setContentsMargins(12, 4, 12, 4);
+    line->addWidget(more);
+    layout->addLayout(line);
+    auto *details = new QWidget;
+    auto *rows = bareLayout<QVBoxLayout>(details);
+    rows->addWidget(new Fact(i18nc("@label the device a disk is on", "Device"), new FlowText(mount->mountedFrom())));
+    rows->addWidget(new Fact(i18nc("@label the file system", "Format"), new FlowText(mount->mountType())));
+    rows->addWidget(new Fact(i18nc("@label the folder a disk is mounted on", "Opens at"), new FlowText(mount->mountPoint())));
+    details->hide();
+    layout->addWidget(details);
+    QObject::connect(more, &QAbstractButton::toggled, details, &QWidget::setVisible);
 }
 
 void VbdProperties::fillDisk(QVBoxLayout *layout)
@@ -1434,7 +1605,7 @@ void VbdProperties::fillDisk(QVBoxLayout *layout)
     KIO::FileSystemFreeSpaceJob *job = KIO::fileSystemFreeSpace(url);
     connect(job, &KJob::result, this, [job, text, bar, box, title, local] {
         if (job->error() || !job->size()) {
-            if (!local) { // the trash or the list of servers: there is no disk to speak of
+            if (!local) { // for example the trash or the list of servers, they are not on one disk
                 title->hide();
                 box->hide();
                 return;
@@ -1453,26 +1624,9 @@ void VbdProperties::fillDisk(QVBoxLayout *layout)
     });
 
     const KMountPoint::Ptr mount = local ? KMountPoint::currentMountPoints(KMountPoint::NeedMountOptions).findByPath(url.toLocalFile()) : KMountPoint::Ptr();
-    if (!mount) {
-        return;
+    if (mount) {
+        addDiskDetails(layout, mount);
     }
-    auto *more = new LineButton(i18nc("@action:button more about the disk", "More about the disk"), QString(), nullptr);
-    more->centered = true;
-    more->setCheckable(true);
-    auto *place = new QHBoxLayout;
-    place->setContentsMargins(12, 4, 12, 4);
-    place->addWidget(more);
-    layout->addLayout(place);
-    auto *details = new QWidget;
-    auto *rows = new QVBoxLayout(details);
-    rows->setContentsMargins(0, 0, 0, 0);
-    rows->setSpacing(0);
-    rows->addWidget(new Fact(i18nc("@label the device a disk is on", "Device"), new FlowText(mount->mountedFrom())));
-    rows->addWidget(new Fact(i18nc("@label the file system", "Format"), new FlowText(mount->mountType())));
-    rows->addWidget(new Fact(i18nc("@label the folder a disk is mounted on", "Opens at"), new FlowText(mount->mountPoint())));
-    details->hide();
-    layout->addWidget(details);
-    connect(more, &QAbstractButton::toggled, details, &QWidget::setVisible);
 }
 
 void VbdProperties::loadPicture()
@@ -1483,8 +1637,10 @@ void VbdProperties::loadPicture()
     const auto icon = [ratio](const KFileItem &item, int size) {
         return QIcon::fromTheme(item.iconName(), QIcon::fromTheme(QStringLiteral("unknown"))).pixmap(QSize(size, size), ratio);
     };
-    if (m_items.count() > 1) { // a pile
-        const int layers = qMin<int>(3, m_items.count()), step = 8, size = PictureSize - step * (layers - 1);
+    if (m_items.count() > 1) { // the icons of the first items lie one on another, the first one on top
+        constexpr int step = 8;
+        const int layers = qMin<int>(3, m_items.count());
+        const int size = PictureSize - step * (layers - 1);
         QPixmap pile(QSize(PictureSize, PictureSize) * ratio);
         pile.setDevicePixelRatio(ratio);
         pile.fill(Qt::transparent);
@@ -1511,15 +1667,20 @@ void VbdProperties::loadPicture()
 
 void VbdProperties::changeIcon(const QString &icon)
 {
-    if (m_items.first().isDir()) { // the folder shows it at once, there is nothing to lose
+    if (m_items.first().isDir()) { // saved at once: this can be changed back at any time
         setFolderIcon(icon);
         return;
     }
     auto *source = static_cast<KIconButton *>(m_sourceIcon);
     source->setIcon(icon);
     m_iconChanged = true;
-    static_cast<Picture *>(m_icon)->setPicture(QIcon::fromTheme(icon).pixmap(QSize(PictureSize, PictureSize), devicePixelRatioF()), false);
+    showIcon(icon);
     Q_EMIT source->iconChanged(icon);
+}
+
+void VbdProperties::showIcon(const QString &icon)
+{
+    static_cast<Picture *>(m_icon)->setPicture(QIcon::fromTheme(icon).pixmap(QSize(PictureSize, PictureSize), devicePixelRatioF()), false);
 }
 
 void VbdProperties::setFolderIcon(const QString &icon)
@@ -1527,7 +1688,7 @@ void VbdProperties::setFolderIcon(const QString &icon)
     const QUrl url = m_dialog->url();
     const QString path = m_dialog->item().isMostLocalUrl().url.toLocalFile() + QLatin1String("/.directory");
     {
-        KDesktopFile file(path); // written at the end of the block
+        KDesktopFile file(path); // saves the changes at the end of this block
         if (icon.isEmpty()) {
             file.desktopGroup().deleteEntry("Icon");
         } else {
@@ -1540,8 +1701,8 @@ void VbdProperties::setFolderIcon(const QString &icon)
     }
     KFileItem fresh(url, QStringLiteral("inode/directory"));
     const QString shown = icon.isEmpty() ? fresh.iconName() : icon;
-    static_cast<KIconButton *>(m_sourceIcon)->setIcon(shown); // without the signal: it is already saved
-    static_cast<Picture *>(m_icon)->setPicture(QIcon::fromTheme(shown).pixmap(QSize(PictureSize, PictureSize), devicePixelRatioF()), false);
+    static_cast<KIconButton *>(m_sourceIcon)->setIcon(shown); // no signal iconChanged() here, KIO would save it once more
+    showIcon(shown);
     org::kde::KDirNotify::emitFilesChanged({url});
 }
 
@@ -1573,11 +1734,11 @@ bool VbdProperties::readAccess(QWidget *page)
         }
         (row ? access.group : access.user) = item->widget();
     }
-    // nothing else may be on the page
+    // Show the page as it is if there is any other control on it
     qsizetype controls = lists.size() + boxes.size() + buttons.size() + below.size() + isControl(access.user) + isControl(access.group);
     const auto widgets = page->findChildren<QWidget *>();
     for (const QWidget *widget : widgets) {
-        const QWidget *whole = widget->parentWidget(); // a list has a field and a popup of its own
+        const QWidget *whole = widget->parentWidget(); // do not count the parts of a control, for example the list of a QComboBox
         while (whole != page && !isControl(whole)) {
             whole = whole->parentWidget();
         }
@@ -1590,6 +1751,7 @@ bool VbdProperties::readAccess(QWidget *page)
     return true;
 }
 
+/** The text of a label, a field or the chosen line of a list. */
 static QString controlText(const QWidget *widget)
 {
     if (const auto *list = qobject_cast<const QComboBox *>(widget)) {
@@ -1625,6 +1787,7 @@ QString VbdProperties::accessState() const
     return state.join(QLatin1Char('|'));
 }
 
+/** The three choices, in the order of KIO. */
 static QStringList accessNames()
 {
     return {i18nc("@option what a user may do with a file", "No access"),
@@ -1635,7 +1798,7 @@ static QStringList accessNames()
 QString VbdProperties::accessSummary() const
 {
     if (!m_access.who[0]->count()) {
-        return i18nc("@info in a list of who may do what", "as in the detailed access");
+        return i18nc("@info in a list of who may do what", "as in the detailed access"); // KIO has emptied the lists
     }
     const auto name = [this](int who) {
         const int index = m_access.who[who]->currentIndex();
@@ -1644,16 +1807,13 @@ QString VbdProperties::accessSummary() const
     return i18nc("@info who may do what", "owner – %1, group – %2, everyone else – %3", name(0), name(1), name(2));
 }
 
-void VbdProperties::fillAccess(QWidget *page)
+void VbdProperties::fillAccess()
 {
-    Q_UNUSED(page)
     QVBoxLayout *layout =
-        section(QStringLiteral("access"), i18nc("@title:tab who may read and change the file", "Access"), QStringLiteral("object-locked")).layout;
+        addSection(QStringLiteral("access"), i18nc("@title:tab who may read and change the file", "Access"), QStringLiteral("object-locked")).layout;
     m_oldAccess = accessState();
     m_accessRows = new QWidget;
-    auto *rows = new QVBoxLayout(m_accessRows);
-    rows->setContentsMargins(0, 0, 0, 0);
-    rows->setSpacing(0);
+    bareLayout<QVBoxLayout>(m_accessRows);
     layout->addWidget(m_accessRows);
     fillAccessRows();
 }
@@ -1661,141 +1821,150 @@ void VbdProperties::fillAccess(QWidget *page)
 void VbdProperties::fillAccessRows()
 {
     auto *layout = static_cast<QVBoxLayout *>(m_accessRows->layout());
-    // the controls of KIO must survive
-    for (QWidget *own : {m_access.user, m_access.group}) {
-        own->setParent(nullptr);
-    }
-    while (QLayoutItem *item = layout->takeAt(0)) {
-        delete item->widget();
-        delete item;
-    }
+    // These two are controls of KIO and must not be deleted with the old rows
+    m_access.user->setParent(nullptr);
+    m_access.group->setParent(nullptr);
+    clearLayout(layout);
 
-    const KFileItem first = m_items.first();
-    const bool links = std::all_of(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
+    const bool onlyLinks = std::all_of(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
         return item.isLink();
     });
-    const bool trash = first.url().scheme() == QLatin1String("trash");
-    const KUser me(KUser::UseEffectiveUID);
-    const QString owner = controlText(m_access.user), group = controlText(m_access.group);
-    const bool mine = me.isSuperUser() || !first.isMostLocalUrl().local || owner == me.loginName();
-    const bool detailed = !links && !m_access.who[0]->count();
-    const bool changeable = m_access.who[0]->isEnabled();
+    const bool detailed = !onlyLinks && !m_access.who[0]->count(); // KIO empties the lists when they cannot show the access
     // For KIO a link to a folder is a folder, and then its checkboxes are about folders. But KIO never changes what a link
     // leads to. So when all the folders are links the checkboxes do nothing, and they are not shown.
     const bool onlyLinkedFolders = !m_hasFolders && std::any_of(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
         return item.isDir();
     });
-    QCheckBox *const extra = onlyLinkedFolders ? nullptr : m_access.extra;
-    QCheckBox *const recursive = onlyLinkedFolders ? nullptr : m_access.recursive;
 
     addTitle(layout, i18nc("@title:group", "Who may do what"));
-    if (links) {
+    addAccessHint(layout, onlyLinks, detailed);
+    if (!onlyLinks && !detailed) {
+        addAccessChoices(layout);
+        if (m_access.extra && !onlyLinkedFolders) {
+            addExtraToggle(layout);
+        }
+    }
+    if (m_access.advanced) {
+        auto *button = createCompactButton(i18nc("@action:button", "Detailed access…"), nullptr);
+        button->setEnabled(m_access.advanced->isEnabled());
+        button->setToolTip(i18nc("@info:tooltip", "Separate marks for reading, writing and running, and access for single users"));
+        connect(button, &QAbstractButton::clicked, m_access.advanced, &QAbstractButton::click);
+        addButtonLine(layout, button, 8);
+    }
+    addOwnerRows(layout);
+    if (m_access.recursive && !onlyLinkedFolders) {
+        addRecursiveToggle(layout);
+    }
+}
+
+/** Tells why the access cannot be changed, or what the choices mean for a folder. */
+void VbdProperties::addAccessHint(QVBoxLayout *layout, bool onlyLinks, bool detailed)
+{
+    const KFileItem first = m_items.first();
+    const KUser me(KUser::UseEffectiveUID);
+    const QString owner = controlText(m_access.user);
+    const bool mine = me.isSuperUser() || !first.isMostLocalUrl().local || owner == me.loginName();
+    if (onlyLinks) {
         addHint(layout, i18nc("@info", "A link has no access of its own, it follows the file it leads to."));
-    } else if (trash) {
+    } else if (isInTrash(first)) {
         addHint(layout, i18nc("@info", "The access can be changed when the file is taken out of the trash."));
     } else if (!mine) {
         addHint(layout,
                 owner.isEmpty() ? i18nc("@info", "The files belong to different users. Only the owner can change the access.")
                                 : i18nc("@info %1 is a user", "Only the owner, %1, can change this.", owner));
-    } else if (detailed || !changeable) {
+    } else if (detailed || !m_access.who[0]->isEnabled()) {
         addHint(layout, i18nc("@info", "The access is set up in detail, three simple choices are not enough to show it. See “Detailed access” below."));
     } else if (m_hasFolders) {
         addHint(layout, i18nc("@info", "“View” opens the folder, “Edit” also adds, renames and deletes files in it."));
     }
+}
 
-    if (!links && !detailed) {
-        const QString titles[] = {owner.isEmpty()               ? i18nc("@label the owner of the files", "Owners")
-                                      : owner == me.loginName() ? i18nc("@label %1 is a user", "You (%1)", owner)
-                                                                : i18nc("@label %1 is a user", "Owner (%1)", owner),
-                                  group.isEmpty() ? i18nc("@label the group of users of the files", "Their groups")
-                                                  : i18nc("@label %1 is a group of users", "Group “%1”", group),
-                                  i18nc("@label all other users", "Everyone else")};
-        for (int who = 0; who < 3; ++who) {
-            QComboBox *source = m_access.who[who];
-            const bool varies = source->count() > 3;
-            auto *choice = new Segments(accessNames(), m_accessRows);
-            if (QAbstractButton *button = choice->group()->button(source->currentIndex())) {
-                button->setChecked(true);
-            }
-            choice->setEnabled(source->isEnabled());
-            connect(choice->group(), &QButtonGroup::idClicked, source, [source](int index) {
-                source->setCurrentIndex(index);
-                Q_EMIT source->activated(index);
-            });
-            layout->addWidget(new Row(titles[who], varies ? i18nc("@info", "Now it differs from file to file") : QString(), choice));
+/** What the owner, the group and everyone else may do. */
+void VbdProperties::addAccessChoices(QVBoxLayout *layout)
+{
+    const QString owner = controlText(m_access.user), group = controlText(m_access.group);
+    const QString titles[] = {owner.isEmpty()                                          ? i18nc("@label the owner of the files", "Owners")
+                                  : owner == KUser(KUser::UseEffectiveUID).loginName() ? i18nc("@label %1 is a user", "You (%1)", owner)
+                                                                                       : i18nc("@label %1 is a user", "Owner (%1)", owner),
+                              group.isEmpty() ? i18nc("@label the group of users of the files", "Their groups")
+                                              : i18nc("@label %1 is a group of users", "Group “%1”", group),
+                              i18nc("@label all other users", "Everyone else")};
+    for (int who = 0; who < 3; ++who) {
+        QComboBox *source = m_access.who[who];
+        const bool varies = source->count() > accessNames().size(); // KIO adds a line for it
+        auto *choice = new Segments(accessNames(), m_accessRows);
+        if (QAbstractButton *button = choice->group()->button(source->currentIndex())) {
+            button->setChecked(true);
         }
-        if (extra) {
-            const bool varies = extra->checkState() == Qt::PartiallyChecked;
-            auto *toggle = new Toggle(m_accessRows);
-            // KIO gives the right to run a file only to those who may view it, and does not tell when that is nobody
-            const auto update = [this, extra, toggle] {
-                const bool useless = nobodyMayView();
-                toggle->setChecked(extra->checkState() == Qt::Checked && !useless);
-                toggle->setEnabled(extra->isEnabled() && !useless);
-                toggle->setToolTip(useless ? i18nc("@info:tooltip", "Only those who may view a file can run it") : QString());
-            };
-            update();
-            for (const QComboBox *who : m_access.who) {
-                connect(who, &QComboBox::activated, toggle, update);
-            }
-            connect(toggle, &QAbstractButton::clicked, extra, [extra](bool on) {
-                extra->setTristate(false);
-                extra->setChecked(!on);
-                extra->click();
-            });
-            const QString hint = varies ? i18nc("@info", "Now it differs from file to file")
-                : m_hasFolders          ? i18nc("@info", "Others only add new ones")
-                                        : i18nc("@info", "Only for programs and scripts you trust");
-            layout->addWidget(
-                new Row(m_hasFolders ? i18nc("@option:check", "Only owners delete and rename their files") : i18nc("@option:check", "May be run as a program"),
-                        hint,
-                        toggle));
-        }
-    }
-
-    if (m_access.advanced) {
-        auto *place = new QWidget;
-        auto *line = new QHBoxLayout(place);
-        line->setContentsMargins(12, 8, 12, 4);
-        auto *button = new FootButton(i18nc("@action:button", "Detailed access…"), place);
-        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        button->setEnabled(m_access.advanced->isEnabled());
-        button->setToolTip(i18nc("@info:tooltip", "Separate marks for reading, writing and running, and access for single users"));
-        connect(button, &QAbstractButton::clicked, m_access.advanced, &QAbstractButton::click);
-        line->addWidget(button);
-        line->addStretch(1);
-        layout->addWidget(place);
-    }
-
-    addTitle(layout, i18nc("@title:group", "Belongs to"));
-    for (QWidget *own : {m_access.user, m_access.group}) {
-        const QString title = own == m_access.user ? i18nc("@label the owner of a file", "User") : i18nc("@label a group of users", "Group");
-        if (qobject_cast<QLabel *>(own)) {
-            const QString text = controlText(own);
-            layout->addWidget(new Fact(title, new FlowText(text.isEmpty() ? i18nc("@info the files have different owners", "Different") : text)));
-            own->setParent(m_accessRows);
-            own->hide();
-        } else {
-            own->setEnabled(!trash); // KIO forgets it
-            auto *row = new Fact(title, own);
-            layout->addWidget(row);
-            own->show();
-        }
-    }
-
-    if (recursive) {
-        addTitle(layout, i18nc("@title:group", "Files inside"));
-        auto *toggle = new Toggle(m_accessRows);
-        toggle->setChecked(recursive->isChecked());
-        toggle->setEnabled(recursive->isEnabled());
-        connect(toggle, &QAbstractButton::clicked, recursive, [recursive](bool on) {
-            recursive->setChecked(!on);
-            recursive->click();
+        choice->setEnabled(source->isEnabled());
+        connect(choice->group(), &QButtonGroup::idClicked, source, [source](int index) {
+            source->setCurrentIndex(index);
+            Q_EMIT source->activated(index); // KIO waits for this signal, which only the user causes
         });
-        layout->addWidget(new Row(i18nc("@option:check", "The same access for everything inside"),
-                                  i18nc("@info", "All files and folders in this one, however deep. You will be asked once more."),
-                                  toggle));
+        layout->addWidget(new Row(titles[who], varies ? i18nc("@info", "Now it differs from file to file") : QString(), choice));
     }
+}
+
+/** "May be run as a program" for files, "Only owners delete and rename their files" for folders. */
+void VbdProperties::addExtraToggle(QVBoxLayout *layout)
+{
+    QCheckBox *const extra = m_access.extra;
+    const bool varies = extra->checkState() == Qt::PartiallyChecked;
+    auto *toggle = new Toggle(m_accessRows);
+    // KIO gives the right to run a file only to those who may view it, and does not tell when that is nobody
+    const auto update = [this, extra, toggle] {
+        const bool useless = nobodyMayView();
+        toggle->setChecked(extra->checkState() == Qt::Checked && !useless);
+        toggle->setEnabled(extra->isEnabled() && !useless);
+        toggle->setToolTip(useless ? i18nc("@info:tooltip", "Only those who may view a file can run it") : QString());
+    };
+    update();
+    for (const QComboBox *who : m_access.who) {
+        connect(who, &QComboBox::activated, toggle, update);
+    }
+    connect(toggle, &QAbstractButton::clicked, extra, [extra](bool on) {
+        clickToSet(extra, on);
+    });
+    const QString title =
+        m_hasFolders ? i18nc("@option:check", "Only owners delete and rename their files") : i18nc("@option:check", "May be run as a program");
+    const QString hint = varies ? i18nc("@info", "Now it differs from file to file")
+        : m_hasFolders          ? i18nc("@info", "Others only add new ones")
+                                : i18nc("@info", "Only for programs and scripts you trust");
+    layout->addWidget(new Row(title, hint, toggle));
+}
+
+void VbdProperties::addOwnerRows(QVBoxLayout *layout)
+{
+    addTitle(layout, i18nc("@title:group", "Belongs to"));
+    const auto addOwner = [this, layout](const QString &title, QWidget *source) {
+        if (qobject_cast<QLabel *>(source)) { // cannot be changed
+            const QString text = controlText(source);
+            layout->addWidget(new Fact(title, new FlowText(text.isEmpty() ? i18nc("@info the files have different owners", "Different") : text)));
+            source->setParent(m_accessRows);
+            source->hide();
+        } else {
+            source->setEnabled(!isInTrash(m_items.first())); // KIO disables the other controls for a file in the trash, but not these
+            layout->addWidget(new Fact(title, source));
+            source->show();
+        }
+    };
+    addOwner(i18nc("@label the owner of a file", "User"), m_access.user);
+    addOwner(i18nc("@label a group of users", "Group"), m_access.group);
+}
+
+void VbdProperties::addRecursiveToggle(QVBoxLayout *layout)
+{
+    QCheckBox *const recursive = m_access.recursive;
+    addTitle(layout, i18nc("@title:group", "Files inside"));
+    auto *toggle = new Toggle(m_accessRows);
+    toggle->setChecked(recursive->isChecked());
+    toggle->setEnabled(recursive->isEnabled());
+    connect(toggle, &QAbstractButton::clicked, recursive, [recursive](bool on) {
+        clickToSet(recursive, on);
+    });
+    layout->addWidget(new Row(i18nc("@option:check", "The same access for everything inside"),
+                              i18nc("@info", "All files and folders in this one, however deep. You will be asked once more."),
+                              toggle));
 }
 
 void VbdProperties::dressAccessDialog(QDialog *dialog)
@@ -1821,7 +1990,7 @@ void VbdProperties::dressAccessDialog(QDialog *dialog)
         for (int row = 0; row < 3; ++row) {
             const QLayoutItem *item = grid->itemAtPosition(row + 2, 4);
             if (auto *box = item ? qobject_cast<QCheckBox *>(item->widget()) : nullptr) {
-                box->setToolTip(box->text()); // the usual name: Set UID, Set GID, Sticky
+                box->setToolTip(box->text()); // the technical name: Set UID, Set GID or Sticky
                 box->setText(rights[row]);
             }
         }
@@ -1841,7 +2010,7 @@ void VbdProperties::dressAccessDialog(QDialog *dialog)
         }
     }
     dialog->adjustSize();
-    // KIO says "changed" after any OK
+    // KIO reports a change after every OK, so we have to find out ourselves whether there is one
     connect(dialog, &QDialog::accepted, this, [this, dialog, before = contents(dialog)] {
         m_advancedChanged |= contents(dialog) != before;
     });
@@ -1860,7 +2029,7 @@ void VbdProperties::dressAccessDialog(QDialog *dialog)
 
 void VbdProperties::fillChecksums(QWidget *page)
 {
-    QVBoxLayout *layout = section(QStringLiteral("checksums"), i18nc("@title:tab compare checksums", "Verify"), QStringLiteral("dialog-ok-apply")).layout;
+    QVBoxLayout *layout = addSection(QStringLiteral("checksums"), i18nc("@title:tab compare checksums", "Verify"), QStringLiteral("dialog-ok-apply")).layout;
     auto *expected = named<QLineEdit>(page, "lineEdit");
     auto *result = named<QLabel>(page, "feedbackLabel");
     result->setContentsMargins(12, 4, 12, 4);
@@ -1894,8 +2063,7 @@ void VbdProperties::fillChecksums(QWidget *page)
     };
     for (const auto &[id, title] : kinds) {
         auto *box = new QWidget;
-        auto *line = new QHBoxLayout(box);
-        line->setContentsMargins(0, 0, 0, 0);
+        auto *line = bareLayout<QHBoxLayout>(box);
         line->setSpacing(8);
         const QByteArray prefix(id);
         auto *count = named<QPushButton>(page, QByteArray(prefix + "Button").constData());
@@ -1912,8 +2080,8 @@ void VbdProperties::fillChecksums(QWidget *page)
 
 void VbdProperties::fillApplication(QWidget *page)
 {
-    QVBoxLayout *layout = section(QStringLiteral("program"), i18nc("@title:tab", "Program"), QStringLiteral("system-run")).layout;
-    const auto field = [page, layout](const char *name, const QString &title, const QString &hint = {}, const char *button = nullptr) {
+    QVBoxLayout *layout = addSection(QStringLiteral("program"), i18nc("@title:tab", "Program"), QStringLiteral("system-run")).layout;
+    const auto addField = [page, layout](const char *name, const QString &title, const QString &hint = {}, const char *button = nullptr) {
         auto *widget = named<QWidget>(page, name);
         if (widget->isHidden()) {
             return;
@@ -1925,23 +2093,17 @@ void VbdProperties::fillApplication(QWidget *page)
         layout->addWidget(new Fact(title, widget, button ? named<QWidget>(page, button) : nullptr));
     };
     addTitle(layout, i18nc("@title:group", "In the menu"));
-    field("nameEdit", i18nc("@label:textbox name of a program", "Name"));
-    field("genNameEdit", i18nc("@label:textbox", "What it is"), i18nc("@info:placeholder", "Web browser"));
-    field("commentEdit", i18nc("@label:textbox", "Description"));
+    addField("nameEdit", i18nc("@label:textbox name of a program", "Name"));
+    addField("genNameEdit", i18nc("@label:textbox", "What it is"), i18nc("@info:placeholder", "Web browser"));
+    addField("commentEdit", i18nc("@label:textbox", "Description"));
     addTitle(layout, i18nc("@title:group", "How it starts"));
-    field("programEdit", i18nc("@label:textbox", "Program"), {}, "browseButton");
-    field("argumentsEdit", i18nc("@label:textbox", "Options"));
-    field("pathEdit", i18nc("@label:textbox", "In the folder"));
-    field("envarsEdit", i18nc("@label:textbox environment variables", "Variables"), QStringLiteral("NAME=value"));
-    auto *place = new QWidget;
-    auto *line = new QHBoxLayout(place);
-    line->setContentsMargins(12, 4, 12, 4);
-    auto *more = new FootButton(i18nc("@action:button", "Terminal, user, graphics card…"), place);
-    more->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    addField("programEdit", i18nc("@label:textbox", "Program"), {}, "browseButton");
+    addField("argumentsEdit", i18nc("@label:textbox", "Options"));
+    addField("pathEdit", i18nc("@label:textbox", "In the folder"));
+    addField("envarsEdit", i18nc("@label:textbox environment variables", "Variables"), QStringLiteral("NAME=value"));
+    auto *more = createCompactButton(i18nc("@action:button", "Terminal, user, graphics card…"), nullptr);
     connect(more, &QAbstractButton::clicked, named<QPushButton>(page, "advancedButton"), &QAbstractButton::click);
-    line->addWidget(more);
-    line->addStretch(1);
-    layout->addWidget(place);
+    addButtonLine(layout, more, 4);
 
     addTitle(layout, i18nc("@title:group", "Files it opens"));
     auto *types = named<QTreeWidget>(page, "filetypeList");
@@ -1975,7 +2137,7 @@ void VbdProperties::dressProgramDialog(QDialog *dialog)
 
 void VbdProperties::fillLink(QWidget *page)
 {
-    QVBoxLayout *layout = section(QStringLiteral("link"), i18nc("@title:tab", "Link"), QStringLiteral("insert-link")).layout;
+    QVBoxLayout *layout = addSection(QStringLiteral("link"), i18nc("@title:tab", "Link"), QStringLiteral("insert-link")).layout;
     addTitle(layout, i18nc("@title:group", "What it opens"));
     auto *address = page->findChild<KUrlRequester *>();
     layout->addWidget(new Fact(i18nc("@label:textbox a site, a folder or a file", "Address"), address));
@@ -2037,6 +2199,7 @@ bool VbdProperties::isModified() const
 {
     const bool access = m_accessRows && (m_advancedChanged || accessState() != m_oldAccess);
     const bool others = std::any_of(m_touched.cbegin(), m_touched.cend(), [this](const KPropertiesDialogPlugin *plugin) {
+        // The changes on these two pages are compared below, and a control may have its old value again
         const bool compared = (plugin == m_filePlugin && m_sourceIcon) || (plugin == m_accessPlugin && m_accessRows);
         return !compared;
     });
@@ -2067,12 +2230,12 @@ void VbdProperties::apply()
     m_accessStarted = false;
     m_savedUrl = m_dialog->url();
     for (KPropertiesDialogPlugin *plugin : {m_filePlugin, m_accessPlugin}) {
-        if (plugin) { // KIO connects them anew at every try, and then does the work twice
+        if (plugin) { // KIO connects them at every try to save, and with two connections it does everything twice
             disconnect(plugin, nullptr, m_dialog, nullptr);
         }
     }
     if (m_accessPlugin && m_accessRows && !m_advancedChanged && accessState() == m_oldAccess) {
-        m_accessPlugin->setDirty(false); // changed and changed back: KIO would wait forever
+        m_accessPlugin->setDirty(false); // changed and changed back. KIO finds nothing to do then and never goes on
     }
     static_cast<QDialog *>(m_dialog)->accept();
     checkSaving();
@@ -2129,8 +2292,8 @@ bool VbdProperties::askClose()
 void VbdProperties::resizeEvent(QResizeEvent *event)
 {
     m_navCard->setFixedWidth(width() < 600 ? NavWidth - 48 : NavWidth);
-    if (m_sizeLine) { // in a narrow window two buttons do not fit beside the column of labels
-        m_sizeLine->setContentsMargins(width() < 600 ? 12 : 12 + LabelWidth + 12, 4, 12, 4);
+    if (m_sizeLine) { // in a narrow window there is no room for two buttons beside the titles
+        m_sizeLine->setContentsMargins(width() < 600 ? 12 : ValueIndent, 4, 12, 4);
     }
     QWidget::resizeEvent(event);
 }
@@ -2139,18 +2302,7 @@ bool VbdProperties::eventFilter(QObject *object, QEvent *event)
 {
     if (object == m_dialog) {
         if (event->type() == QEvent::Enter) {
-            // A window that opens under a resting pointer gets a second Enter on the first move, and Qt forgets
-            // to tell the widget below that the pointer has gone: its highlight would stay.
-            const QPointF pointer = static_cast<QEnterEvent *>(event)->globalPosition();
-            const auto widgets = m_dialog->findChildren<QWidget *>();
-            for (QWidget *widget : widgets) {
-                if (!widget->isWindow() && widget->underMouse() && !QRectF(widget->rect()).contains(widget->mapFromGlobal(pointer))) {
-                    QEvent leave(QEvent::Leave);
-                    widget->setAttribute(Qt::WA_UnderMouse, false);
-                    QCoreApplication::sendEvent(widget, &leave);
-                    widget->update();
-                }
-            }
+            clearOldHover(static_cast<QEnterEvent *>(event)->globalPosition());
         }
         if (event->type() == QEvent::Close && m_dialog->isVisible() && !askClose()) {
             event->ignore();
@@ -2166,15 +2318,43 @@ bool VbdProperties::eventFilter(QObject *object, QEvent *event)
             }
         }
     }
-    if (object == m_checksum && event->type() == QEvent::PaletteChange) { // how KIO shows whether they match
-        const KColorScheme scheme(QPalette::Active, KColorScheme::View);
-        const QColor base = m_checksum->palette().color(QPalette::Base);
-        const auto role = base == scheme.background(KColorScheme::PositiveBackground).color() ? KColorScheme::PositiveText
-            : base == scheme.background(KColorScheme::NegativeBackground).color()             ? KColorScheme::NegativeText
-                                                                                              : KColorScheme::NormalText;
-        QPalette palette = m_checksumResult->palette();
-        palette.setColor(QPalette::WindowText, scheme.foreground(role).color());
-        m_checksumResult->setPalette(palette);
+    if (object == m_checksum && event->type() == QEvent::PaletteChange) { // KIO tells the result with the color of the field
+        updateChecksumColor();
     }
     return QWidget::eventFilter(object, event);
+}
+
+/**
+ * Takes the highlight from the widgets that are not at \a pointer.
+ *
+ * When a window opens under a pointer that does not move, it gets a second Enter event with the first move. Qt does not
+ * send a Leave event to the widget that was under the pointer before.
+ */
+void VbdProperties::clearOldHover(const QPointF &pointer)
+{
+    const auto widgets = m_dialog->findChildren<QWidget *>();
+    for (QWidget *widget : widgets) {
+        if (!widget->isWindow() && widget->underMouse() && !QRectF(widget->rect()).contains(widget->mapFromGlobal(pointer))) {
+            QEvent leave(QEvent::Leave);
+            widget->setAttribute(Qt::WA_UnderMouse, false);
+            QCoreApplication::sendEvent(widget, &leave);
+            widget->update();
+        }
+    }
+}
+
+/** Gives the text of the result the color for "match" or "no match". */
+void VbdProperties::updateChecksumColor()
+{
+    const KColorScheme scheme(QPalette::Active, KColorScheme::View);
+    const QColor base = m_checksum->palette().color(QPalette::Base);
+    KColorScheme::ForegroundRole role = KColorScheme::NormalText;
+    if (base == scheme.background(KColorScheme::PositiveBackground).color()) {
+        role = KColorScheme::PositiveText;
+    } else if (base == scheme.background(KColorScheme::NegativeBackground).color()) {
+        role = KColorScheme::NegativeText;
+    }
+    QPalette palette = m_checksumResult->palette();
+    palette.setColor(QPalette::WindowText, scheme.foreground(role).color());
+    m_checksumResult->setPalette(palette);
 }
