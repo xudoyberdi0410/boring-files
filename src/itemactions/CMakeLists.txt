@@ -14,6 +14,7 @@ target_include_directories(movetonewfolderitemaction PRIVATE .. ${CMAKE_CURRENT_
 
 target_link_libraries(movetonewfolderitemaction
     KF6::ColorScheme
+    KF6::GuiAddons
     KF6::IconWidgets
     KF6::I18n
     KF6::KIOCore

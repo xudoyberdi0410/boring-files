@@ -4,7 +4,7 @@
 #
 # Builds Boring Files and installs it for the current user, next to Dolphin. No root needed.
 #   ./install.sh                       install or update
-#   ./install.sh --theme dark|light    choose the theme (dark at first, then the last one)
+#   ./install.sh --theme system|dark|light    the colors of the desktop or our own (system at first, then the last one)
 #   ./install.sh --default             also open folders with it from other programs
 #   ./install.sh --uninstall           remove it and undo --default
 set -euo pipefail
@@ -29,7 +29,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --uninstall) ACTION=uninstall ;;
         --default) DEFAULT=1 ;;
-        --theme) THEME="${2:-}"; [[ "${THEME}" == dark || "${THEME}" == light ]] || die "Theme: dark or light"; shift ;;
+        --theme) THEME="${2:-}"; [[ "${THEME}" =~ ^(system|dark|light)$ ]] || die "Theme: system, dark or light"; shift ;;
         -h|--help) usage; exit ;;
         *) usage >&2; exit 2 ;;
     esac
@@ -199,7 +199,7 @@ python3 -c 'import PIL' 2>/dev/null || die "Pillow for Python is missing, see \"
 [[ -d /usr/share/icons/breeze ]] || die "The Breeze icons are missing, see \"Install\" in README.md"
 if [[ -e "${BIN}" && ! -L "${BIN}" ]]; then die "${BIN} is not ours, move it away first"; fi
 
-THEME="${THEME:-$(cat "${STATE}/theme" 2>/dev/null || echo dark)}"
+THEME="${THEME:-$(cat "${STATE}/theme" 2>/dev/null || echo system)}"
 NEW="${OPT}.new" WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}" "${NEW}"' EXIT
 rm -rf "${NEW}"

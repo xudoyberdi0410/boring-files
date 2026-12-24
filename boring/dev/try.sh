@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Opens the build from build/prefix in a window with a KWin of its own, without installing anything.
-#   boring/build.sh build/prefix && boring/dev/try.sh [dark|light] [CMD ARGS...]
+#   boring/build.sh build/prefix && boring/dev/try.sh [system|dark|light] [CMD ARGS...]
 # The settings live in build/profile-*. The files are your real ones, deleted files go to the trash of the profile.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 THEME=dark
-if [[ "${1:-}" == dark || "${1:-}" == light ]]; then THEME="$1"; shift; fi
+if [[ "${1:-}" =~ ^(system|dark|light)$ ]]; then THEME="$1"; shift; fi
 [[ $# -gt 0 ]] || set -- boring-files --new-window "${HOME}"
 [[ -d "${ROOT}/build/prefix" ]] || { echo "First: boring/build.sh build/prefix" >&2; exit 1; }
 P="${ROOT}/build/profile-${THEME}"
@@ -19,7 +19,8 @@ if [[ "${TRY_LOCKED:-}" != 1 ]]; then
     [[ ${code} -ne 75 ]] || echo "A window with the ${THEME} theme is already open" >&2
     exit "${code}"
 fi
-python3 "${ROOT}/boring/theme/generate.py" "${P}" --theme "${THEME}" --maximize
+python3 "${ROOT}/boring/theme/generate.py" "${P}" --theme "${THEME}" --maximize \
+    --system-colors "${XDG_CONFIG_HOME:-${HOME}/.config}/kdeglobals"
 printf '#!/usr/bin/env bash\nexec' > "${P}/run.sh"
 printf ' %q' "$@" >> "${P}/run.sh"
 chmod +x "${P}/run.sh"

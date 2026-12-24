@@ -219,13 +219,14 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         const bool dark = isDark(this), hover = isEnabled() && underMouse();
-        const QColor red = m_tone == DangerText && dark ? QColor(0xec, 0x64, 0x64) : dark ? QColor(0xc4, 0x38, 0x38) : QColor(0xc4, 0x2b, 0x1c);
+        const QColor red =
+            m_tone == DangerText ? KColorScheme(QPalette::Active, KColorScheme::Window).foreground(KColorScheme::NegativeText).color() : VbdMenu::dangerFill();
         const bool filled = isEnabled() && (m_tone == Main || m_tone == Danger);
         QColor fill = VbdMenu::tint(this, isDown() ? 0.14 : hover ? 0.1 : 0.05), ink = VbdMenu::tint(this, isEnabled() ? 1 : 0.6);
         if (filled) {
             fill = m_tone == Danger ? red : VbdMenu::styleColor("AccentFill", palette().color(QPalette::Highlight));
+            ink = VbdMenu::inkOn(fill);
             fill = isDown() ? fill.darker(115) : hover ? (dark ? fill.lighter(110) : fill.darker(108)) : fill;
-            ink = Qt::white;
         } else if (m_tone == DangerText && isEnabled()) {
             ink = red;
             if (hover) {

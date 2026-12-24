@@ -11,6 +11,7 @@ Boring Files is an unofficial fork of Dolphin, written mostly with Claude, an AI
 
 ## What is different
 
+- **The colors of your desktop.** They change together with it, also while the program is open, and the folders get its accent color. The two themes in the pictures are there too.
 - **One row on top.** The title bar, the path and the window buttons share a single row.
 - **Settings without tabs inside tabs.** Nine pages in a sidebar, a search that also knows the old names from Dolphin, and no OK or Apply: a change is saved at once.
 - **Menus with the common things first.** The view menu has the view, icon size, sorting and columns in one panel that stays open while you change them.
@@ -44,7 +45,7 @@ The script installs into `~/.local/opt/boring-files` and needs no root. Boring F
 
 | Command | |
 |---|---|
-| `./install.sh --theme light` | light theme, `dark` for the dark one |
+| `./install.sh --theme dark` | our own dark theme, `light` for the light one, `system` to go back to the colors of your desktop |
 | `./install.sh --default` | also open folders from other programs with it |
 | `./install.sh --uninstall` | remove it and undo `--default` |
 
@@ -54,7 +55,7 @@ To update, run `git pull` and `./install.sh` again. After a big update of Qt or 
 
 ### Outside of Plasma
 
-It works in other desktops too. The window buttons follow the window manager: Hyprland, for example, only gets a close button. In Plasma the single row needs the default Breeze window frame. The script adds one rule to `~/.config/breezerc` that hides the title bar of this program only. With other frames you keep a normal title bar.
+It works in other desktops too. Which window buttons there are, on which side and with which icons comes from your desktop: from KWin in Plasma, and from `button-layout` and the icon theme of GNOME elsewhere. Hyprland does not minimize windows, so there you may want `gsettings set org.gnome.desktop.wm.preferences button-layout :close`. In Plasma the single row needs the default Breeze window frame. The script adds one rule to `~/.config/breezerc` that hides the title bar of this program only. With other frames you keep a normal title bar.
 
 ## How it is built
 

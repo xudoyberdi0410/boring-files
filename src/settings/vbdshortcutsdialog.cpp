@@ -513,14 +513,15 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        QColor fill = m_danger ? QColor(0xc4, 0x38, 0x38) : VbdMenu::styleColor("AccentFill", palette().color(QPalette::Highlight));
+        QColor fill = m_danger ? VbdMenu::dangerFill() : VbdMenu::styleColor("AccentFill", palette().color(QPalette::Highlight));
+        const QColor ink = isEnabled() ? VbdMenu::inkOn(fill) : VbdMenu::tint(this, 0.6);
         if (!isEnabled()) {
             fill = VbdMenu::tint(this, 0.05);
         } else if (isDown() || underMouse()) {
             fill = isDown() ? fill.darker(112) : fill.lighter(112);
         }
         VbdMenu::plate(&painter, rect(), 6, fill);
-        painter.setPen(isEnabled() ? QColor(Qt::white) : VbdMenu::tint(this, 0.6));
+        painter.setPen(ink);
         painter.drawText(rect(), Qt::AlignCenter, text());
         paintRing(&painter, rect(), 6);
     }

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """An invisible KWin with the theme, where a script can click and type.
 
-  boring/dev/stand.py start [--theme dark|light] [--size 1400x900] [-- CMD...]   starts boring-files by default
+  boring/dev/stand.py start [--theme system|dark|light] [--size 1400x900] [-- CMD...]   starts boring-files by default
   boring/dev/stand.py do 'move 300 200; click; wait 0.4; shot /tmp/a.png'
   boring/dev/stand.py stop
 
@@ -63,6 +63,7 @@ def start(a):
     stop()
     tmp = Path(tempfile.mkdtemp(prefix="boring-stand."))
     subprocess.run([sys.executable, ROOT / "boring/theme/generate.py", tmp, "--theme", a.theme,
+                    "--system-colors", os.environ.get("KDEGLOBALS", os.path.expanduser("~/.config/kdeglobals")),
                     *(["--maximize"] if a.maximize else [])], check=True, stdout=subprocess.DEVNULL)
     fake_home(tmp / "home")
     (tmp / "run").mkdir(mode=0o700)
@@ -233,7 +234,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="op", required=True)
     s = sub.add_parser("start")
-    s.add_argument("--theme", choices=("dark", "light"), default="dark")
+    s.add_argument("--theme", choices=("system", "dark", "light"), default="dark")
     s.add_argument("--size", default="1400x900")
     s.add_argument("--maximize", action="store_true", help="main window takes the whole screen, as in try.sh")
     s.add_argument("--wait", type=float, default=3)

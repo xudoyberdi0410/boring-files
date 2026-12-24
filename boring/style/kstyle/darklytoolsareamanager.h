@@ -23,6 +23,7 @@ class AppListener : public QObject
     bool eventFilter(QObject *watched, QEvent *event) override;
 
     ToolsAreaManager *manager;
+    qint64 paletteKey = 0;
     friend class ToolsAreaManager;
 };
 

@@ -7,6 +7,8 @@
 #pragma once
 // VBD: parts for the menus of the toolbar: a row of tiles, a slider and switches. They are widget actions and not widgets,
 // because KHamburgerMenu moves the actions into a menu of its own.
+#include <KColorScheme>
+#include <KColorUtils>
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KSharedConfig>
@@ -38,10 +40,29 @@ inline QColor tint(const QWidget *widget, qreal alpha)
     return color;
 }
 
-/** A color from the settings of our style. */
+/** A color from the settings of our style. With the colors of the desktop it is not set, and \a fallback is one of those. */
 inline QColor styleColor(const char *key, const QColor &fallback)
 {
     return KSharedConfig::openConfig(QStringLiteral("darklyrc"))->group(QStringLiteral("VBD")).readEntry(key, fallback);
+}
+
+/** The fill of buttons that delete something, and of the cross of a window under the pointer. */
+inline QColor dangerFill()
+{
+    return styleColor("DangerFill", KColorScheme(QPalette::Active, KColorScheme::Window).foreground(KColorScheme::NegativeText).color());
+}
+
+/** The color for text on \a fill: white, or almost black when the desktop has a light accent. */
+inline QColor inkOn(const QColor &fill)
+{
+    return KColorUtils::contrastRatio(fill, Qt::white) >= 3 ? QColor(Qt::white) : QColor(0x1a, 0x1a, 0x1a);
+}
+
+/** The color of a bar that shows how full a disk is. \a used is between 0 and 1, \a usual is the color with enough space left. */
+inline QColor fullnessColor(qreal used, const QColor &usual)
+{
+    const KColorScheme scheme(QPalette::Active, KColorScheme::Window);
+    return used > 0.95 ? scheme.foreground(KColorScheme::NegativeText).color() : used > 0.85 ? scheme.foreground(KColorScheme::NeutralText).color() : usual;
 }
 
 /** Paints \a icon in one \a color. */
@@ -70,14 +91,11 @@ inline void plate(QPainter *painter, const QRectF &rect, qreal radius, const QCo
 /** Paints a switch. It is described in docs/02-design-system/components/03-selection-controls.md under "Toggle". */
 inline void paintSwitch(QPainter *painter, const QWidget *widget, const QRectF &track, bool on, bool hover)
 {
-    plate(painter,
-          track,
-          6,
-          on ? styleColor("AccentFill", widget->palette().color(QPalette::Highlight)) : tint(widget, 0.05),
-          on ? QColor(Qt::transparent) : tint(widget, hover ? 0.35 : 0.22));
+    const QColor accent = styleColor("AccentFill", widget->palette().color(QPalette::Highlight));
+    plate(painter, track, 6, on ? accent : tint(widget, 0.05), on ? QColor(Qt::transparent) : tint(widget, hover ? 0.35 : 0.22));
     const bool right = on != widget->isRightToLeft();
     const QRectF thumb(right ? track.right() - 15 : track.left() + 3, track.top() + 3, 12, 12);
-    plate(painter, thumb, 4, on ? QColor(Qt::white) : tint(widget, hover ? 0.9 : 0.6));
+    plate(painter, thumb, 4, on ? inkOn(accent) : tint(widget, hover ? 0.9 : 0.6));
 }
 
 /** The widget of an action in a menu. When the pointer is over it, the ordinary rows of the menu lose their highlight. */

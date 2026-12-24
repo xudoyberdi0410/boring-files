@@ -3,11 +3,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Builds the theme from tokens.json and icons/.
 
-  boring/theme/generate.py PROFILE --theme dark|light
+  boring/theme/generate.py PROFILE --theme system|dark|light
 
 PROFILE is a folder of its own (config/, data/), the real ~/.config and ~/.local are not touched.
+"system" leaves out all colors: the program then finds those of the desktop, and the terminal panel looks like Konsole.
 """
-import argparse, json, os, re, shutil
+import argparse, base64, io, json, os, re, shutil
 from pathlib import Path
 from PIL import Image
 
@@ -60,6 +61,7 @@ FOLDER_COLORS = {
     "red": (0, .95, 1), "orange": (15, 1, 1), "yellow": (29, 1, 1), "green": (92, .8, .86), "cyan": (126, .95, .92),
     "blue": (158, 1, .92), "violet": (190, .8, 1), "brown": (16, .7, .72), "grey": (150, .12, .82),
 }
+FOLDER_ACCENT = (90, 171, 236)  # the middle of its front side
 OFFICE = re.compile(r"office|opendocument|msword|ms-|vnd\.|spreadsheet|presentation|kword|kspread|kpresenter")
 ARCHIVE = re.compile(r"zip|tar|compress|rar|7z|archive|package|rpm|deb|xz|lzma|bzip|gzip|cpio|stuffit|arj|lha|ace|zstd")
 CODE = re.compile(r"^text-(x-(?!generic|readme|log|copying|authors|install|changelog|credits)|css|html|xml|rust|vnd)|"
@@ -236,7 +238,64 @@ def tinted(image, hue, saturation, value):
     return out
 
 
-def icon_theme(dst, dark):
+def without_accent(pixel):
+    """Splits a color of our blue folder into the accent and a gray over it: the opacity of the gray and how light it is."""
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    color, accent = [c / 255 for c in pixel], [c / 255 for c in FOLDER_ACCENT]
+    middle, accent_middle = sum(color) / 3, sum(accent) / 3
+    hue = [c - accent_middle for c in accent]
+    part = min(1, max(0, dot([c - middle for c in color], hue) / dot(hue, hue)))
+    gray = middle - part * accent_middle
+    if gray < 0:  # darker than any gray can make it: black
+        part, gray = min(1, dot(color, accent) / dot(accent, accent)), 0
+    elif gray > 1 - part:  # the same with white
+        light = [1 - c for c in accent]
+        part = min(1, dot([1 - c for c in color], light) / dot(light, light))
+        gray = 1 - part
+    return 1 - part, gray / (1 - part) if part < 1 else 0
+
+
+def accent_folder(image):
+    """Our folder as an SVG in the accent color of the desktop: KIconLoader puts it into the class ColorScheme-Accent, also
+    when it changes. The shape has that color, and the shadows, lights and paper are a picture over it."""
+    image = image.convert("RGBA")
+    w, h = image.size
+    pixels, known = image.load(), {}
+    over, shape = Image.new("RGBA", image.size), {}  # shape: opacity -> rows of pixels
+    for y in range(h):
+        row = []
+        for x in range(w):
+            *color, alpha = pixels[x, y]
+            color, alpha = tuple(color), alpha / 255
+            if color not in known:
+                known[color] = without_accent(color)
+            opacity, gray = known[color]
+            over.putpixel((x, y), (round(gray * 255),) * 3 + (round(opacity * alpha * 255),))
+            # together both layers are as transparent as the pixel was. 32 steps are enough for the edge
+            row.append(round(alpha * (1 - opacity) / (1 - opacity * alpha) * 32) if opacity * alpha < 1 else 32)
+        start = 0
+        for x in range(1, w + 1):
+            if x == w or row[x] != row[start]:
+                shape.setdefault(row[start], []).append(f"M{start} {y}h{x - start}v1h{start - x}z")
+                start = x
+    shape.pop(0, None)
+    png = io.BytesIO()
+    over.save(png, "PNG", optimize=True)
+    paths = "".join(f'<path fill-opacity="{step / 32:g}" d="{"".join(rows)}"/>' for step, rows in shape.items())
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" '
+            f'viewBox="0 0 {w} {h}"><style type="text/css" id="current-color-scheme">.ColorScheme-Accent{{color:#5aabec;}}</style>'
+            f'<g class="ColorScheme-Accent" fill="currentColor">{paths}</g><image width="{w}" height="{h}" '
+            f'xlink:href="data:image/png;base64,{base64.b64encode(png.getvalue()).decode()}"/></svg>')
+
+
+def system_colors(path):
+    """The colors in a kdeglobals file, for the trial windows: they do not see the settings of the desktop."""
+    groups = re.split(r"(?m)^(?=\[)", path.read_text()) if path.exists() else []
+    return "\n".join(g.strip() + "\n" for g in groups if re.match(r"\[(Colors:|ColorEffects:|WM\])", g))
+
+
+def icon_theme(dst, base, accent=False):
+    """With accent the folders have the accent color of the desktop, otherwise they are blue."""
     links = {n: src for src, names in PLACES.items() for n in names.split()}
     names = {f.stem for d in (BREEZE / "mimetypes").iterdir() for f in d.glob("*.svg") if "symbolic" not in f.stem}
     names |= {"text-plain", "text-x-generic", "text-markdown", "application-toml", "application-json"}
@@ -257,15 +316,19 @@ def icon_theme(dst, dark):
                 Image.open(ICONS / "48" / f"{src}.png").resize((s, s), Image.LANCZOS).save(real)
         for color, tone in FOLDER_COLORS.items():
             tinted(Image.open(d / "vbd-folder.png"), *tone).save(d / f"folder-{color}.png")
+        folders = {src for src in links.values() if accent and re.match("folder(-|$)", src)}
+        for src in folders:
+            (d / f"vbd-{src}.svg").write_text(accent_folder(Image.open(d / f"vbd-{src}.png")))
+            (d / f"vbd-{src}.png").unlink()
         for n, src in links.items():
-            (d / f"{n}.png").symlink_to(f"vbd-{src}.png")
+            end = "svg" if src in folders else "png"
+            (d / f"{n}.{end}").symlink_to(f"vbd-{src}.{end}")
     # the small office icons of Breeze are thin outlines, unreadable on dark: take the big colored ones
     for f in (BREEZE / "mimetypes/64").glob("*.svg"):
         if f.stem not in links and OFFICE.search(f.stem):
             for s in (16, 22, 24, 32, 48):
                 (dst / str(s) / f.name).symlink_to(f)
     lines = line_icons(dst)
-    base = "breeze-dark" if dark else "breeze"
     (dst / "index.theme").write_text(
         f"[Icon Theme]\nName=VBD\nComment=Boring Files\nInherits={base},hicolor\nFollowsColorScheme=true\n"
         f"Directories=actions-16,actions-22,{','.join(map(str, sizes))}\n\n"
@@ -283,26 +346,32 @@ def write(path, text):
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("profile", type=Path)
-    a.add_argument("--theme", choices=("dark", "light"), default="dark")
+    a.add_argument("--theme", choices=("system", "dark", "light"), default="dark")
+    a.add_argument("--system-colors", type=Path, metavar="KDEGLOBALS", help="with --theme system: copy the colors of this file")
     a.add_argument("--maximize", action="store_true")
     a = a.parse_args()
     t = json.loads((HERE / "tokens.json").read_text())
-    p, r, ty = t["themes"][a.theme], t["radius"], t["typography"]
+    p, r, ty = t["themes"].get(a.theme), t["radius"], t["typography"]  # p is None for "system"
     cfg, data = a.profile / "config", a.profile / "data"
     name = "VBD " + a.theme.capitalize()
-    colors = scheme(p, name)
-    write(data / f"color-schemes/{name.replace(' ', '')}.colors", colors)
-    n = icon_theme(data / "icons/vbd", a.theme == "dark")
+    file = name.replace(" ", "")
+    if p:
+        colors = scheme(p, name)
+        write(data / f"color-schemes/{file}.colors", colors)
+        colors = colors.split("\n", 4)[4]
+    else:
+        colors = system_colors(a.system_colors) if a.system_colors else ""
+    n = icon_theme(data / "icons/vbd", "breeze-dark" if a.theme == "dark" else "breeze", accent=not p)
 
     font = lambda px, w=400, fam=ty["fontUi"]: f"{fam},{px * 0.75:g},-1,5,{w},0,0,0,0,0,0,0,0,0,0,1"
     body, small = ty["sizesPx"]["body"], ty["sizesPx"]["caption"]
-    general = (f"[General]\nColorScheme={name.replace(' ', '')}\nfont={font(body)}\nmenuFont={font(body)}\n"
+    general = ("[General]\n" + (f"ColorScheme={file}\n" if p else "") + f"font={font(body)}\nmenuFont={font(body)}\n"
                f"toolBarFont={font(body)}\nsmallestReadableFont={font(small)}\n"
                f"fixed={font(body, fam=ty['fontMono'])}\n\n")
-    write(cfg / "kdeglobals", general + colors.split("\n", 4)[4] +
+    write(cfg / "kdeglobals", general + colors +
           "\n[KDE]\nwidgetStyle=Darkly\nShowIconsOnPushButtons=false\nSingleClick=false\nAnimationDurationFactor=0.5\n\n[Icons]\nTheme=vbd\n\n"
           "[Toolbar style]\nToolButtonStyle=NoText\nToolButtonStyleOtherToolbars=NoText\n\n"
-          f"[WM]\nactiveFont={font(body, 500)}\n")
+          + (f"[WM]\nactiveFont={font(body, 500)}\n" if p else ""))
     write(cfg / "darklyrc",
           f"[Common]\nCornerRadius={r['control']}\nShadowSize=ShadowLarge\nShadowStrength=160\nFloatingTitlebar=false\n\n"
           f"[Style]\nAnimationsDuration={t['motion']['fastMs']}\nFloatingTitlebar=false\n"
@@ -314,8 +383,8 @@ def main():
           "DrawHighlight=true\nDrawTitleBarSeparator=false\n\n"
           # one row: the style draws the window buttons in the toolbar and marks the window title with U+2800
           "[VBD]\nHeaderApps=boringfiles\n"
-          # colors for vbdcontrols.h of the style: the palette of Qt has no roles for them
-          f"AccentFill={rgb(p['accentFill'])}\nBorderFocus={rgb(p['borderFocus'])}\n"
+          # the palette of Qt has no roles for these colors. Without them the program takes the nearest ones of the desktop
+          + (f"AccentFill={rgb(p['accentFill'])}\nBorderFocus={rgb(p['borderFocus'])}\nDangerFill={rgb(p['dangerFill'])}\n" if p else "") +
           f"RadiusCard={r['card']}\nRadiusPopover={r['popover']}\n\n"
           "[Windeco Exception 0]\nEnabled=true\nExceptionType=ExceptionWindowTitle\nExceptionPattern=\u2800\n"
           "HideTitleBar=true\nMask=0\n")
@@ -323,7 +392,8 @@ def main():
           "[org.kde.kdecoration2]\nlibrary=org.kde.darkly\ntheme=Darkly\nButtonsOnLeft=\nButtonsOnRight=IAX\n"
           "BorderSizeAuto=false\nBorderSize=None\n"
           + ("\n[Plugins]\nvbd-tryEnabled=true\n" if a.maximize else ""))
-    terminal = terminal_profile(data, p, name, font(body, fam=ty["fontMono"]))
+    # without a profile of ours the terminal panel uses the one of Konsole
+    terminal = f"[Desktop Entry]\nDefaultProfile={terminal_profile(data, p, name, font(body, fam=ty['fontMono']))}.profile\n\n" if p else ""
     # thumbnails only for pictures and videos: folders, text and PDF turn into mush at 24px
     previews = ["ffmpegthumbs", "imagethumbnail", "jpegthumbnail", "rawthumbnail", "svgthumbnail"]
     write(cfg / "boringfilesrc",
@@ -334,7 +404,7 @@ def main():
           "[IconsMode]\nIconSize=64\nPreviewSize=96\n\n"
           f"[PreviewSettings]\nPlugins={','.join(previews)}\n\n"
           "[MainWindow]\nMenuBar=Disabled\nToolBarsMovable=Disabled\n\n[PlacesPanel]\nIconSize=16\n\n"
-          f"[Desktop Entry]\nDefaultProfile={terminal}.profile\n\n"  # terminal panel
+          + terminal +
           "[KFileDialog Settings]\nPlaces Icons Auto-resize=false\nPlaces Icons Static Size=16\n")
     # menu items that are only noise: five equal "folder colors", activities, tags without a file index
     off = ("setfoldericonitemaction", "kactivitymanagerd_fileitem_linking_plugin", "tagsfileitemaction", "slideshowfileitemaction")
@@ -363,9 +433,10 @@ def main():
         new = re.sub(rf'(<bookmark href="){re.escape(home)}/?("[^>]*>\s*<title>Downloads</title>)', rf"\g<1>{home}/Downloads\g<2>", old)
         if new != old:
             places.write_text(new)
-    editor_theme(data, p, name, a.theme)
-    write(cfg / "katerc", "[KTextEditor Renderer]\nAuto Color Theme Selection=false\n"
-          f"Color Theme={name}\nText Font={font(body, fam=ty['fontMono'])}\n")
+    if p:
+        editor_theme(data, p, name, a.theme)
+        write(cfg / "katerc", "[KTextEditor Renderer]\nAuto Color Theme Selection=false\n"
+              f"Color Theme={name}\nText Font={font(body, fam=ty['fontMono'])}\n")
     # in the small trial window the program takes all the space, but its dialogs do not:
     # a rule of KWin cannot tell them apart, a dialog is a normal window for it on Wayland
     (cfg / "kwinrulesrc").unlink(missing_ok=True)

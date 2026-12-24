@@ -192,9 +192,7 @@ private:
         if (option.direction == Qt::RightToLeft) {
             fill.moveRight(track.right());
         }
-        painter->setBrush(used > 0.95       ? QColor(0xec, 0x64, 0x64)
-                              : used > 0.85 ? QColor(0xd4, 0x9b, 0x27)
-                                            : option.palette.color(QPalette::Active, QPalette::Link));
+        painter->setBrush(VbdMenu::fullnessColor(used, option.palette.color(QPalette::Active, QPalette::Link)));
         painter->drawRoundedRect(fill, 2, 2);
     }
 

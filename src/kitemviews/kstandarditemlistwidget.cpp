@@ -697,11 +697,6 @@ QFont KStandardItemListWidget::customizedFont(const QFont &baseFont) const
     return baseFont;
 }
 
-bool KStandardItemListWidget::usesTranslucentSelection() const
-{
-    return style()->name() == QStringLiteral("breeze");
-}
-
 QPalette::ColorRole KStandardItemListWidget::normalTextColorRole() const
 {
     if (isPressed() || (isSelected() && !usesTranslucentSelection())) {

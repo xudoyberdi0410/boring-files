@@ -103,6 +103,14 @@ public:
     void setPressed(bool enabled);
     bool isPressed() const;
 
+    /**
+     * @return True if the selection background is drawn as a translucent tint
+     *         over the base color, in which case the normal text color remains
+     *         legible on a selected item. False if the style paints an opaque
+     *         highlight, which requires HighlightedText instead.
+     */
+    bool usesTranslucentSelection() const;
+
     void setExpansionAreaHovered(bool hover);
     bool expansionAreaHovered() const;
 

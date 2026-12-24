@@ -617,6 +617,16 @@ bool KItemListWidget::isPressed() const
     return m_clickHighlighted;
 }
 
+bool KItemListWidget::usesTranslucentSelection() const
+{
+    if (style()->name() == QStringLiteral("breeze")) {
+        return true;
+    }
+    // Boring Files: with the colors of the desktop the folders have the same accent as the selection and would disappear in it
+    static const bool ownAccent = KSharedConfig::openConfig(QStringLiteral("darklyrc"))->group(QStringLiteral("VBD")).hasKey("AccentFill");
+    return style()->name() == QStringLiteral("darkly") && !ownAccent;
+}
+
 void KItemListWidget::setPressed(bool enabled)
 {
     if (m_clickHighlighted != enabled) {
@@ -682,6 +692,12 @@ void KItemListWidget::drawItemStyleOption(QPainter *painter, QWidget *widget, QS
         if (neutralSelection) {
             viewItemOption.palette.setColor(QPalette::Inactive, QPalette::Highlight, neutralColor);
             viewItemOption.palette.setColor(QPalette::Inactive, QPalette::HighlightedText, m_styleOption.palette.color(QPalette::Text));
+        } else if (m_selected && !m_clickHighlighted && usesTranslucentSelection()) {
+            for (const auto group : {QPalette::Active, QPalette::Inactive}) {
+                QColor color = viewItemOption.palette.color(group, QPalette::Highlight);
+                color.setAlphaF(m_hovered ? 0.40 : 0.32); // as with Breeze above
+                viewItemOption.palette.setColor(group, QPalette::Highlight, color);
+            }
         }
         style()->drawPrimitive(QStyle::PE_PanelItemViewItem, &viewItemOption, painter, widget);
 

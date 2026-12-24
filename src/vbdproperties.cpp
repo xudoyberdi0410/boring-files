@@ -270,7 +270,7 @@ protected:
         if (m_used > 0) {
             const QRect part = QStyle::visualRect(layoutDirection(), rect(), QRect(0, 0, qMax(6, qRound(width() * m_used)), height()));
             const QColor accent = VbdMenu::styleColor("BorderFocus", palette().color(QPalette::Link));
-            VbdMenu::plate(&painter, part, 3, m_used > 0.95 ? QColor(0xec, 0x64, 0x64) : m_used > 0.85 ? QColor(0xd4, 0x9b, 0x27) : accent);
+            VbdMenu::plate(&painter, part, 3, VbdMenu::fullnessColor(m_used, accent));
         }
     }
 
@@ -328,10 +328,9 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        const bool dark = palette().color(QPalette::Window).lightnessF() < 0.5;
-        const QColor red = dark ? QColor(0xc4, 0x38, 0x38) : QColor(0xc4, 0x2b, 0x1c);
+        const QColor red = VbdMenu::dangerFill();
         VbdMenu::plate(&painter, rect(), 6, isDown() ? red.darker(115) : underMouse() ? red.lighter(108) : red);
-        painter.setPen(Qt::white);
+        painter.setPen(VbdMenu::inkOn(red));
         painter.drawText(rect(), Qt::AlignCenter, text());
         paintRing(&painter, rect(), 6);
     }

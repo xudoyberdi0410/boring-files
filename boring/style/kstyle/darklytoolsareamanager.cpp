@@ -1,6 +1,7 @@
 #include "darklytoolsareamanager.h"
 #include "darklypropertynames.h"
 
+#include <QApplication>
 #include <QMainWindow>
 #include <QMdiArea>
 #include <QMenuBar>
@@ -189,6 +190,14 @@ bool AppListener::eventFilter(QObject *watched, QEvent *event)
 {
     Q_ASSERT(watched);
     Q_ASSERT(event);
+
+    // VBD: the colors of the desktop have changed. KColorScheme would still answer with the old ones, so the file is read
+    // again before the first widget asks. Every widget gets this event, once for each change is enough
+    if (event->type() == QEvent::ApplicationPaletteChange && paletteKey != QApplication::palette().cacheKey()) {
+        paletteKey = QApplication::palette().cacheKey();
+        KSharedConfig::openConfig()->reparseConfiguration();
+        manager->configUpdated();
+    }
 
     if (watched != qApp) {
         return false;

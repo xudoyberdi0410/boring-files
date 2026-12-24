@@ -518,8 +518,8 @@ void Style::polish(QWidget *widget)
     if (!widget)
         return;
 
-    if (VbdWindowButtons::wanted(widget))
-        VbdWindowButtons::install(static_cast<QToolBar *>(widget));
+    if (VbdHeader::wanted(widget))
+        VbdHeader::install(static_cast<QToolBar *>(widget));
 
     // VBD: small icons and side padding in the path bar
     if (_isDolphin && widget->inherits("KUrlNavigator"))
@@ -1129,6 +1129,8 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
     // toolbars
     case PM_ToolBarHandleExtent:
+        if (VbdHeader::wanted(widget))
+            return VbdHeader::handleExtent();
         return Metrics::ToolBar_HandleExtent;
     case PM_ToolBarSeparatorExtent:
         return Metrics::ToolBar_SeparatorWidth;
@@ -5273,8 +5275,12 @@ bool Style::drawIndicatorTabTearPrimitive(const QStyleOption *option, QPainter *
 }
 
 //___________________________________________________________________________________
-bool Style::drawIndicatorToolBarHandlePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *) const
+bool Style::drawIndicatorToolBarHandlePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
+    // the window buttons are in its place
+    if (VbdHeader::wanted(widget))
+        return true;
+
     // do nothing if disabled from options
     if (!StyleConfigData::toolBarDrawItemSeparator())
         return true;
@@ -5315,7 +5321,7 @@ bool Style::drawIndicatorToolBarHandlePrimitive(const QStyleOption *option, QPai
 bool Style::drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // a line that the user has put between the buttons, the same as the one before the window buttons
-    if (const QWidget *bar = qobject_cast<const QToolBar *>(widget) ? widget : widget ? widget->parentWidget() : nullptr; VbdWindowButtons::wanted(bar)) {
+    if (const QWidget *bar = qobject_cast<const QToolBar *>(widget) ? widget : widget ? widget->parentWidget() : nullptr; VbdHeader::wanted(bar)) {
         QColor line = option->palette.color(QPalette::WindowText);
         line.setAlphaF(0.14);
         const QPoint center = option->rect.center();

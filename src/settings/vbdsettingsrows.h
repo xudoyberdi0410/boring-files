@@ -421,13 +421,21 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        const bool dark = palette().color(QPalette::Window).lightnessF() < 0.5;
+        QColor ink = VbdMenu::tint(this, 1);
         if (underMouse()) {
-            QColor red = dark ? QColor(0xc4, 0x38, 0x38) : QColor(0xc4, 0x2b, 0x1c);
+            QColor red = VbdMenu::dangerFill();
+            ink = VbdMenu::inkOn(red);
             red.setAlphaF(isDown() ? 0.8 : 1);
             VbdMenu::plate(&painter, rect(), 6, red);
+        } else if (!isActiveWindow()) {
+            painter.setOpacity(0.6);
         }
-        painter.setPen(QPen(underMouse() ? QColor(Qt::white) : VbdMenu::tint(this, isActiveWindow() ? 1 : 0.6), 1.2, Qt::SolidLine, Qt::RoundCap));
+        // The cross of the main window comes from the icon theme of the desktop, see kstyle/vbdheader.h
+        if (const auto icon = qApp->property("_vbd_close_icon").value<QIcon>(); !icon.isNull()) {
+            painter.drawPixmap(QPoint(10, 4), VbdMenu::tintedIcon(icon, QSize(16, 16), devicePixelRatio(), ink));
+            return;
+        }
+        painter.setPen(QPen(ink, 1.2, Qt::SolidLine, Qt::RoundCap));
         painter.drawLine(QPointF(13.5, 7.5), QPointF(22.5, 16.5));
         painter.drawLine(QPointF(22.5, 7.5), QPointF(13.5, 16.5));
     }

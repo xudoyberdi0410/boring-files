@@ -5,7 +5,7 @@ Everything we add to Dolphin outside of `src/` is in this folder.
 | | |
 |---|---|
 | `build.sh PREFIX [--tests]` | builds the style and the program into `PREFIX` |
-| `dev/try.sh [dark\|light]` | opens the build in a window of its own, nothing is installed |
+| `dev/try.sh [system\|dark\|light]` | opens the build in a window of its own, nothing is installed |
 | `dev/test.sh [NAME...]` | runs our tests, each in an invisible KWin |
 | `dev/stand.py` | an invisible KWin to click, type and take screenshots in |
 | `dev/check-po.py` | finds strings without a translation |
@@ -23,11 +23,15 @@ boring/dev/test.sh
 
 ## How the theme stays inside the program
 
-The program looks for its theme next to itself (`src/vbdprefix.cpp`). It answers `getenv()` with its own search paths, but does not change the environment, so programs opened from it keep their look. Colors, fonts, icons and the widget style are marked `[$i]` in `etc/xdg`, which means that `~/.config` cannot override them. The rest are ordinary defaults.
+The program looks for its theme next to itself (`src/vbdprefix.cpp`). It answers `getenv()` with its own search paths, but does not change the environment, so programs opened from it keep their look. Fonts, icons and the widget style are marked `[$i]` in `etc/xdg`, which means that `~/.config` cannot override them. The rest are ordinary defaults.
+
+The themes `dark` and `light` do the same with the colors. The theme `system`, the usual one, has no colors at all, so KConfig finds those of the desktop. Colors without a role in the palette of Qt, such as `AccentFill`, are in `darklyrc` for our themes. For `system` the code takes the nearest one of the desktop, so give `styleColor()` a fallback and paint text on it with `inkOn()`.
+
+The folders of `system` are SVG files that `generate.py` makes from our blue pictures: the shape has the class `ColorScheme-Accent`, which KIconLoader fills with the accent of the desktop, and the shadows are a picture over it. KDE takes the background of the selection as the accent, so there the selected files get a translucent background, or a folder would disappear in it.
 
 ## The single row on top
 
-The style draws the window buttons in the toolbar (`style/kstyle/vbdheader.h`) and puts an invisible character, U+2800, at the end of the window title. The window frame has a rule to hide its title bar for such titles. Dialogs have no mark and keep their title bar.
+The style draws the window buttons in the toolbar (`style/kstyle/vbdheader.h`). Their order, sides and icons come from the desktop (`style/kstyle/vbdsystembuttons.h`). It also puts an invisible character, U+2800, at the end of the window title. The window frame has a rule to hide its title bar for such titles. Dialogs have no mark and keep their title bar.
 
 ## Rounded corners
 

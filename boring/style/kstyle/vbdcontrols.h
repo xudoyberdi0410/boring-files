@@ -8,8 +8,10 @@
 // VBD: controls drawn by docs/02-design-system/components. The accent marks the main
 // button, a set check box and the focused field; hover and press are neutral.
 #include <KColorScheme>
+#include <KColorUtils>
 #include <KConfigGroup>
 #include <KSharedConfig>
+#include <QApplication>
 #include <QCursor>
 #include <QDialogButtonBox>
 #include <QEvent>
@@ -31,17 +33,35 @@ inline QColor tint(const QPalette &palette, qreal alpha)
     return color;
 }
 
-// darklyrc, [VBD]: written by kde/generate.py from the design tokens
+// darklyrc, [VBD]: written by theme/generate.py from the design tokens. With the theme "system" there is nothing in it,
+// and the color comes from the desktop. That one may change while the program runs
+inline QColor ownColor(const char *key)
+{
+    return KSharedConfig::openConfig(QStringLiteral("darklyrc"))->group(QStringLiteral("VBD")).readEntry(key, QColor());
+}
+
 inline QColor accentFill()
 {
-    static const QColor color = KSharedConfig::openConfig(QStringLiteral("darklyrc"))->group(QStringLiteral("VBD")).readEntry("AccentFill", QColor(0x25, 0x63, 0xeb));
-    return color;
+    static const QColor own = ownColor("AccentFill");
+    return own.isValid() ? own : QApplication::palette().color(QPalette::Active, QPalette::Highlight);
 }
 
 inline QColor focusBorder()
 {
-    static const QColor color = KSharedConfig::openConfig(QStringLiteral("darklyrc"))->group(QStringLiteral("VBD")).readEntry("BorderFocus", QColor(0x3a, 0x86, 0xff));
-    return color;
+    static const QColor own = ownColor("BorderFocus");
+    return own.isValid() ? own : QApplication::palette().color(QPalette::Active, QPalette::Highlight);
+}
+
+inline QColor dangerFill()
+{
+    static const QColor own = ownColor("DangerFill");
+    return own.isValid() ? own : KColorScheme(QPalette::Active, KColorScheme::Window).foreground(KColorScheme::NegativeText).color();
+}
+
+// text and marks on a filled control: white, or almost black when the desktop has a light accent
+inline QColor inkOn(const QColor &fill)
+{
+    return KColorUtils::contrastRatio(fill, Qt::white) >= 3 ? QColor(Qt::white) : QColor(0x1a, 0x1a, 0x1a);
 }
 
 // Corners. CornerRadius of Darkly is radius.control; what holds controls is rounder, by the gap between them
@@ -135,12 +155,13 @@ inline void checkBox(QPainter *painter, const QRect &rect, const QPalette &palet
     if (progress <= 0)
         return;
     QColor fill = enabled ? accentFill() : tint(palette, 0.3);
+    const QColor ink = enabled ? inkOn(fill) : QColor(Qt::white);
     fill.setAlphaF(fill.alphaF() * progress);
     box(painter, frame, 4, hover ? fill.lighter(110) : fill, QColor());
     if (partial)
-        box(painter, QRectF(center - QPointF(4, 1), QSizeF(8, 2)), 1, Qt::white, QColor());
+        box(painter, QRectF(center - QPointF(4, 1), QSizeF(8, 2)), 1, ink, QColor());
     else
-        tick(painter, center, Qt::white, progress);
+        tick(painter, center, ink, progress);
 }
 
 inline void radio(QPainter *painter, const QRect &rect, const QPalette &palette, bool hover, qreal progress, bool menu)
@@ -159,9 +180,10 @@ inline void radio(QPainter *painter, const QRect &rect, const QPalette &palette,
     if (progress <= 0)
         return;
     QColor fill = enabled ? accentFill() : tint(palette, 0.3);
+    const QColor ink = enabled ? inkOn(fill) : QColor(Qt::white);
     fill.setAlphaF(fill.alphaF() * progress);
     dot(8, hover ? fill.lighter(110) : fill);
-    dot(3 * progress, Qt::white);
+    dot(3 * progress, ink);
 }
 
 // white in both themes; the outline keeps it visible on a white window
