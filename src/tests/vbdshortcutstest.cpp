@@ -427,10 +427,10 @@ private Q_SLOTS:
         QCOMPARE(action("go_home")->shortcuts(), usual);
     }
 
+    /** The buttons are in the same file. Another window, which can be a process of its own, may have changed them. */
     void toolBarOfAnotherWindowStays()
     {
         record(QStringLiteral("Home"), Qt::Key_J, Qt::ControlModifier | Qt::AltModifier);
-        // another window can be a process of its own, it writes into the same file
         const auto read = [this] {
             QDomDocument document;
             document.setContent(KXMLGUIFactory::readConfigFile(m_window->xmlFile(), m_window->componentName()));
@@ -443,6 +443,7 @@ private Q_SLOTS:
             }
             return element;
         };
+        // the other window adds "Home" to the toolbar and calls it "House"
         QDomDocument document = read();
         QDomElement button = document.createElement(QStringLiteral("Action"));
         button.setAttribute(QStringLiteral("name"), QStringLiteral("go_home"));
@@ -466,7 +467,7 @@ private Q_SLOTS:
         m_dialog->m_resetButton->click();
         QVERIFY(stays());
         m_dialog->addSet(QStringLiteral("Mine"));
-        QVERIFY(stays()); // the names come along
+        QVERIFY(stays()); // a new set of shortcuts copies the names of the buttons too
         m_dialog->m_undoButton->click();
         QVERIFY(stays());
         m_dialog->removeSet(QStringLiteral("Mine"));

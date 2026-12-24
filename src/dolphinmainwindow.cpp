@@ -1852,7 +1852,7 @@ void DolphinMainWindow::slotKeyBindings()
 #endif
 
     if (m_toolBarDialog) {
-        m_toolBarDialog->close(); // both write one file, each shows what it has read
+        m_toolBarDialog->close(); // both windows write the same file, and neither shows the changes of the other
     }
     if (!m_shortcutsDialog) {
         m_shortcutsDialog = new VbdShortcutsDialog(this);

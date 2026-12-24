@@ -131,7 +131,7 @@ private:
         QGridLayout *grid;
         QList<QAbstractButton *> buttons;
     };
-    /** The file before and after a change. Undo takes back only the difference, see undo(). */
+    /** The whole file before and after one change. undo() takes back only the difference. */
     struct Step {
         QDomDocument before, after;
     };

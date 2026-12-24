@@ -201,22 +201,24 @@ void FoldersTabsSettingsPage::applySettings()
 
     settings->setCloseSplitViewChoice(m_closeSplitComboBox->currentIndex());
 
-    // VBD: our window saves without an OK button and may be closed before the answer comes, so the answer does
-    // not need this page. Only the last answer counts: the folder may have been changed once more meanwhile.
+    // VBD: our window saves without an OK button, so it can be closed and deleted while the folder is still being checked.
+    // The result is saved without this page then. When the folder was changed again meanwhile, only the last check counts.
     static int lastRequest = 0;
     const int request = ++lastRequest;
+    const QPointer<QWidget> page = this;
+    const QPointer<QWidget> mainWindow = window()->parentWidget();
     const QUrl url(QUrl::fromUserInput(m_homeUrl->text(), QString(), QUrl::AssumeLocalFile));
     if (url.isValid() && KProtocolManager::supportsListing(url)) {
         KIO::StatJob *job = KIO::stat(url, KIO::StatJob::SourceSide, KIO::StatDetail::StatBasic, KIO::JobFlag::HideProgressInfo);
-        connect(job, &KJob::result, settings, [page = QPointer(this), owner = QPointer(window()->parentWidget()), settings, url, request](KJob *job) {
+        connect(job, &KJob::result, settings, [page, mainWindow, settings, url, request](KJob *job) {
             if (request != lastRequest) {
                 return;
             }
             if (job->error() == 0 && qobject_cast<KIO::StatJob *>(job)->statResult().isDir()) {
                 settings->setHomeUrl(url.toDisplayString(QUrl::PreferLocalFile));
-                settings->save(); // the answer comes after the save() below
+                settings->save(); // by now the save() below is long done
             } else {
-                showSetDefaultDirectoryError(page && page->window()->isVisible() ? page.data() : owner.data());
+                showSetDefaultDirectoryError(page && page->window()->isVisible() ? page : mainWindow);
             }
         });
     } else {

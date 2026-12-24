@@ -86,7 +86,7 @@ class VbdToolBarTest : public QObject
         QVERIFY(QTest::qWaitForWindowActive(m_dialog)); // or the keys go to the main window
     }
 
-    /** Changes the file as another window does: it can be a process of its own. */
+    /** Changes the file behind the back of the dialog, as a window in another process does. */
     void changeOnDisk(const std::function<void(QDomDocument &)> &change)
     {
         QDomDocument document = m_dialog->read();
@@ -94,7 +94,7 @@ class VbdToolBarTest : public QObject
         QVERIFY(KXMLGUIFactory::saveConfigFile(document, m_window->xmlFile(), m_window->componentName()));
     }
 
-    /** What the window for the shortcuts writes in another process. */
+    /** Writes a shortcut into the file, as the window with the shortcuts in another process does. */
     void setKeysOnDisk(const QString &name, const QString &keys)
     {
         changeOnDisk([&](QDomDocument &document) {
@@ -103,6 +103,7 @@ class VbdToolBarTest : public QObject
         });
     }
 
+    /** The attribute \a key of an action in the file. */
     QString onDisk(const QString &name, const QString &key) const
     {
         QDomDocument document = m_dialog->read();
@@ -228,7 +229,7 @@ private Q_SLOTS:
         const QString keys = QStringLiteral("shortcut"), text = action("toggle_search")->iconText();
         const QString icon = action("toggle_search")->icon().name();
 
-        // the buttons
+        // undo a new button
         button(QStringLiteral("Home"))->click();
         setKeysOnDisk(QStringLiteral("go_home"), QStringLiteral("Ctrl+Alt+J"));
         m_dialog->m_undoButton->click();
@@ -236,7 +237,7 @@ private Q_SLOTS:
         QCOMPARE(onDisk(QStringLiteral("go_home"), keys), QStringLiteral("Ctrl+Alt+J"));
         QCOMPARE(action("go_home")->shortcut(), QKeySequence(QStringLiteral("Ctrl+Alt+J")));
 
-        // the name, in the same entry as the shortcut
+        // undo a new name: it is in the same entry of the file as the shortcut
         m_dialog->m_list->item(4)->setText(QStringLiteral("Look up"));
         QTRY_VERIFY(m_dialog->m_undoButton->isEnabled()); // the list is read again a little later
         setKeysOnDisk(QStringLiteral("toggle_search"), QStringLiteral("Ctrl+Alt+K"));
@@ -245,7 +246,7 @@ private Q_SLOTS:
         QCOMPARE(onDisk(QStringLiteral("toggle_search"), QStringLiteral("iconText")), QString());
         QCOMPARE(onDisk(QStringLiteral("toggle_search"), keys), QStringLiteral("Ctrl+Alt+K"));
 
-        // the reset and going back from it
+        // reset everything, then undo the reset
         m_dialog->setProperty(QStringLiteral("toggle_search"), QStringLiteral("icon"), QStringLiteral("go-home"));
         m_dialog->setProperty(QStringLiteral("go_up"), QStringLiteral("priority"), QString::number(QAction::NormalPriority));
         button(QStringLiteral("Home"))->click();

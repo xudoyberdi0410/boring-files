@@ -60,7 +60,7 @@ class VbdSettingsTest : public QObject
         return nullptr;
     }
 
-    /** Types into "Startup folder", as a user does. */
+    /** Types \a path into "Startup folder" as a user does, without leaving the field. */
     void typeFolder(const QString &path)
     {
         QVERIFY(QTest::qWaitForWindowActive(m_dialog.get()));
@@ -73,7 +73,7 @@ class VbdSettingsTest : public QObject
         QTest::keyClicks(field, path);
     }
 
-    /** Presses OK in the next modal window. */
+    /** Presses OK in the next modal window. Its text is in m_answered then. */
     void answer()
     {
         m_answered.clear();
@@ -90,7 +90,7 @@ class VbdSettingsTest : public QObject
         m_answerTimer.start(50);
     }
 
-    /** What a new process would read. */
+    /** The startup folder in the file, not the one in the memory of this process. */
     static QString savedFolder()
     {
         GeneralSettings::self()->load();
@@ -248,7 +248,7 @@ private Q_SLOTS:
         QCOMPARE(GeneralSettings::alwaysShowTabBar(), !before);
     }
 
-    // The folder is checked in the background, and the window is deleted when it closes.
+    // The folder is still being checked when the window is closed and deleted.
     void closingKeepsTheTypedFolder_data()
     {
         QTest::addColumn<bool>("escape");
@@ -306,7 +306,7 @@ private Q_SLOTS:
         typeFolder(QStringLiteral("/no/such/folder"));
         answer();
         QTest::keyClick(m_dialog->focusWidget(), Qt::Key_Return);
-        m_dialog->apply(); // the answer about the first one has not come yet
+        m_dialog->apply(); // the first folder is still being checked
         QTRY_VERIFY(!m_answered.isEmpty());
         QCOMPARE(savedFolder(), before);
     }
