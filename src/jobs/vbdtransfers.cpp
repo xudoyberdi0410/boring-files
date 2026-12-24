@@ -34,7 +34,8 @@ namespace VbdJobs
 {
 namespace
 {
-constexpr int Width = 480, RevealDelay = 500;
+constexpr int Width = 480;
+constexpr int RevealDelay = 500; // ms
 
 QString size(qulonglong bytes)
 {
@@ -69,7 +70,7 @@ QString duration(qint64 milliseconds)
     return i18nc("@info how long the copying took, hours and minutes", "%1 h %2 min", minutes / 60, minutes % 60);
 }
 
-/** "Details", opens the lower part of a card. */
+/** The button "Details" of a card. It shows and hides the lower part. */
 class Fold : public PlainButton
 {
 public:
@@ -113,13 +114,13 @@ Transfer::Transfer(KJob *job)
     : job(job)
 {
     m_clock.start();
-    // the jobs of KIO walk over their list with an iterator: while a copy shares the data with the list, the next step
-    // would detach it and the iterator would point nowhere
-    const auto own = [](const QList<QUrl> &urls) {
+    // This makes a deep copy. The jobs of KIO go through their list with an iterator, and QList shares its data between
+    // copies. With a usual copy the job would get new data at its next step, and the iterator would point to the old one
+    const auto deepCopy = [](const QList<QUrl> &urls) {
         return QList<QUrl>(urls.cbegin(), urls.cend());
     };
     if (auto *copy = qobject_cast<KIO::CopyJob *>(job)) {
-        sources = own(copy->srcUrls());
+        sources = deepCopy(copy->srcUrls());
         destination = copy->destUrl();
         kind = copy->operationMode() == KIO::CopyJob::Link ? Link : copy->operationMode() == KIO::CopyJob::Copy ? Copy : Move;
         if (kind == Move && destination.scheme() == QLatin1String("trash")) {
@@ -130,7 +131,7 @@ Transfer::Transfer(KJob *job)
         destination = file->destUrl();
         kind = Copy;
     } else if (auto *remove = qobject_cast<KIO::DeleteJob *>(job)) {
-        sources = own(remove->urls());
+        sources = deepCopy(remove->urls());
         kind = Delete;
     } else if (qobject_cast<KIO::EmptyTrashJob *>(job)) {
         kind = EmptyTrash;
@@ -202,10 +203,16 @@ QUrl Transfer::folder() const
     if (!destination.isValid() || m_folder.isValid()) {
         return m_folder;
     }
-    // asked once: the disk may be slow, and a copy of a folder under a new name becomes a folder later
+    // Find it out only once. The disk may be slow, and the answer may change: when a folder is copied under a new name, the
+    // destination does not exist at first, and later it is a folder
     const bool isFolder = destination.isLocalFile() ? QFileInfo(destination.toLocalFile()).isDir() : qobject_cast<KIO::FileCopyJob *>(job.data()) == nullptr;
     m_folder = isFolder ? destination : parentFolder(destination);
     return m_folder;
+}
+
+bool Transfer::hasDestination() const
+{
+    return kind == Copy || kind == Move || kind == Link;
 }
 
 QString Transfer::route() const
@@ -216,13 +223,12 @@ QString Transfer::route() const
     if (sources.isEmpty()) {
         return {};
     }
-    // files found by a search may come from anywhere
+    // The results of a search can be from different folders
     const QUrl from = parentFolder(sources.constFirst());
     const bool together = std::all_of(sources.cbegin(), sources.cend(), [&from](const QUrl &url) {
         return parentFolder(url) == from;
     });
-    const bool goes = kind == Copy || kind == Move || kind == Link;
-    if (!goes) {
+    if (!hasDestination()) {
         return together ? i18nc("@info the folder the files are taken from", "from %1", folderName(from)) : QString();
     }
     return together ? i18nc("@info the folders the files are copied from and to", "from %1 to %2", folderName(from), folderName(folder()))
@@ -285,7 +291,7 @@ QString Transfer::amount() const
     if (parts.isEmpty()) {
         return i18nc("@info", "Getting ready…");
     }
-    const qulonglong pace = speed ? speed : ready ? 0 : reportedSpeed;
+    const qulonglong pace = speed ? speed : ready ? 0 : reportedSpeed; // some jobs only report the speed, not the bytes
     if (!paused && pace) {
         parts << i18nc("@info speed", "%1/s", size(pace));
         if (all > ready && elapsed > 1500) {
@@ -300,7 +306,7 @@ QString Transfer::amount() const
 QList<QUrl> Transfer::results() const
 {
     QList<QUrl> urls;
-    if (kind != Copy && kind != Move && kind != Link) {
+    if (!hasDestination()) {
         return urls;
     }
     const QUrl target = folder();
@@ -309,10 +315,10 @@ QList<QUrl> Transfer::results() const
         if (target == destination) {
             url.setPath(url.path() + QLatin1Char('/') + source.adjusted(QUrl::StripTrailingSlash).fileName());
         }
-        if (!url.isLocalFile() || QFileInfo::exists(url.toLocalFile())) { // it may have got another name
+        if (!url.isLocalFile() || QFileInfo::exists(url.toLocalFile())) { // it is not there if it got another name
             urls << url;
         }
-        if (urls.size() == 100) {
+        if (urls.size() == 100) { // enough to select
             break;
         }
     }
@@ -326,6 +332,7 @@ void Transfer::measure()
         return;
     }
     elapsed += passed;
+    // The speed is an average of the last five seconds
     m_samples.emplace_back(elapsed, done[KJob::Bytes]);
     while (m_samples.size() > 2 && elapsed - m_samples.front().first > 5000) {
         m_samples.pop_front();
@@ -342,7 +349,7 @@ void Transfer::forgetSpeed()
     speed = 0;
 }
 
-/** One job in the window. */
+/** Shows one job in the window. */
 class TransferCard : public Card
 {
 public:
@@ -368,79 +375,20 @@ public:
         layout->addWidget(m_bar);
         layout->addSpacing(8);
         m_amount = new Line(this, Qt::ElideRight, 0.7);
-        QFont digits = m_amount->font();
-        digits.setFeature(QFont::Tag("tnum"), 1); // the text does not tremble
-        m_amount->setFont(digits);
+        m_amount->setFont(withEqualDigits(m_amount->font()));
         layout->addWidget(m_amount);
 
-        m_details = new QWidget(this);
-        auto *details = new QVBoxLayout(m_details);
-        details->setContentsMargins(0, 10, 0, 0);
-        details->setSpacing(0);
-        auto *grid = new QGridLayout;
-        grid->setHorizontalSpacing(16);
-        grid->setVerticalSpacing(4);
-        grid->setColumnStretch(1, 1);
-        const auto add = [this, grid](const QString &title) {
-            auto *caption = new Line(m_details, Qt::ElideRight, 0.7);
-            caption->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-            caption->setText(title);
-            auto *value = new Line(m_details);
-            grid->addWidget(caption, grid->rowCount(), 0);
-            grid->addWidget(value, grid->rowCount() - 1, 1);
-            return std::pair{caption, value};
-        };
-        m_current = add(i18nc("@label the file that is being copied now", "Now"));
-        m_from = add(i18nc("@label the folder the files are taken from", "From"));
-        m_to = add(i18nc("@label the folder the files are copied to", "To"));
-        m_counts = add(i18nc("@label how many files are copied", "Done"));
-        m_info = add(i18nc("@label a message of the job", "Note"));
-        details->addLayout(grid);
+        addDetails(layout);
         auto *keep = new Toggle(this);
         keep->setChecked(transfer->keepOpen);
         QObject::connect(keep, &QAbstractButton::toggled, this, [this](bool on) {
             this->transfer->keepOpen = on;
         });
         m_keep = new Row(i18nc("@option", "Keep this window open when it is done"), {}, keep);
-        layout->addWidget(m_details);
         outer->addSpacing(6);
         outer->addWidget(m_keep);
-
         outer->addSpacing(4);
-        auto *buttons = new QHBoxLayout;
-        buttons->setContentsMargins(4, 0, 12, 0); // the word "Details" is in line with the text above
-        buttons->setSpacing(6);
-        m_fold = new Fold(this);
-        m_fold->setChecked(transfer->details);
-        QObject::connect(m_fold, &QAbstractButton::toggled, this, [this](bool on) {
-            this->transfer->details = on;
-            m_details->setVisible(on);
-            m_window->refresh();
-        });
-        buttons->addWidget(m_fold);
-        m_openFile = new Button(i18nc("@action:button", "Open file"), Button::Quiet, this);
-        QObject::connect(m_openFile, &QAbstractButton::clicked, this, &TransferCard::openFile);
-        buttons->addWidget(m_openFile);
-        m_openFolder = new Button(i18nc("@action:button", "Open folder"), Button::Quiet, this);
-        QObject::connect(m_openFolder, &QAbstractButton::clicked, this, &TransferCard::openFolder);
-        buttons->addWidget(m_openFolder);
-        buttons->addStretch(1);
-        m_pause = new Button({}, Button::Quiet, this);
-        QObject::connect(m_pause, &QAbstractButton::clicked, this, [this] {
-            Q_EMIT m_window->pauseRequested(this->transfer->job, !this->transfer->paused);
-        });
-        buttons->addWidget(m_pause);
-        m_stop = new Button({}, Button::Quiet, this);
-        QObject::connect(m_stop, &QAbstractButton::clicked, this, [this] {
-            this->transfer->keepOpen = false;
-            if (!this->transfer->finished && this->transfer->job) {
-                Q_EMIT m_window->stopRequested(this->transfer->job);
-            } else {
-                m_window->remove(this->transfer.get());
-            }
-        });
-        buttons->addWidget(m_stop);
-        outer->addLayout(buttons);
+        addButtons(outer);
         refresh();
     }
 
@@ -455,6 +403,82 @@ public:
         m_bar->setAccessibleName(t.title(!ok));
         m_amount->setText(t.amount());
 
+        refreshDetails();
+        refreshButtons();
+    }
+
+    const std::shared_ptr<Transfer> transfer;
+
+private:
+    /** The rows "Now", "From", "To" and so on. */
+    void addDetails(QVBoxLayout *layout)
+    {
+        m_details = new QWidget(this);
+        auto *details = new QVBoxLayout(m_details);
+        details->setContentsMargins(0, 10, 0, 0);
+        details->setSpacing(0);
+        auto *grid = new QGridLayout;
+        grid->setHorizontalSpacing(16);
+        grid->setVerticalSpacing(4);
+        grid->setColumnStretch(1, 1);
+        const auto add = [this, grid](const QString &title) {
+            auto *caption = new Line(m_details, Qt::ElideRight, 0.7);
+            caption->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            caption->setText(title);
+            auto *value = new Line(m_details);
+            const int row = grid->rowCount();
+            grid->addWidget(caption, row, 0);
+            grid->addWidget(value, row, 1);
+            return std::pair{caption, value};
+        };
+        m_current = add(i18nc("@label the file that is being copied now", "Now"));
+        m_from = add(i18nc("@label the folder the files are taken from", "From"));
+        m_to = add(i18nc("@label the folder the files are copied to", "To"));
+        m_counts = add(i18nc("@label how many files are copied", "Done"));
+        m_info = add(i18nc("@label a message of the job", "Note"));
+        details->addLayout(grid);
+        layout->addWidget(m_details);
+    }
+
+    void addButtons(QVBoxLayout *layout)
+    {
+        auto *buttons = new QHBoxLayout;
+        buttons->setContentsMargins(4, 0, 12, 0); // so that the word "Details" begins where the text above does
+        buttons->setSpacing(6);
+        m_fold = new Fold(this);
+        m_fold->setChecked(transfer->details);
+        QObject::connect(m_fold, &QAbstractButton::toggled, this, [this](bool on) {
+            transfer->details = on;
+            m_details->setVisible(on);
+            m_window->refresh();
+        });
+        buttons->addWidget(m_fold);
+        const auto add = [this, buttons](const QString &text, auto slot) {
+            auto *button = new Button(text, Button::Quiet, this);
+            QObject::connect(button, &QAbstractButton::clicked, this, slot);
+            buttons->addWidget(button);
+            return button;
+        };
+        m_openFile = add(i18nc("@action:button", "Open file"), &TransferCard::openFile);
+        m_openFolder = add(i18nc("@action:button", "Open folder"), &TransferCard::openFolder);
+        buttons->addStretch(1);
+        m_pause = add({}, [this] {
+            Q_EMIT m_window->pauseRequested(transfer->job, !transfer->paused);
+        });
+        m_stop = add({}, [this] {
+            transfer->keepOpen = false;
+            if (!transfer->finished && transfer->job) {
+                Q_EMIT m_window->stopRequested(transfer->job);
+            } else {
+                m_window->remove(transfer.get());
+            }
+        });
+        layout->addLayout(buttons);
+    }
+
+    void refreshDetails()
+    {
+        const Transfer &t = *transfer;
         const auto show = [](const std::pair<Line *, Line *> &line, const QString &text, const QString &whole = {}) {
             line.second->setText(text, whole);
             line.first->setVisible(!text.isEmpty());
@@ -462,38 +486,38 @@ public:
         };
         const QUrl now = t.finished || t.kind == Transfer::Other ? QUrl() : QUrl::fromUserInput(t.sourceText);
         show(m_current, now.isEmpty() ? QString() : fileName(now), t.sourceText);
-        const bool goes = t.kind == Transfer::Copy || t.kind == Transfer::Move || t.kind == Transfer::Link;
         const QUrl from = t.sources.isEmpty() ? QUrl() : parentFolder(t.sources.constFirst());
         show(m_from, t.kind == Transfer::Other ? t.sourceText : from.isEmpty() ? QString() : shortPath(from), from.isEmpty() ? t.sourceText : fullPath(from));
-        const QUrl to = goes ? t.folder() : QUrl();
+        const QUrl to = t.hasDestination() ? t.folder() : QUrl();
         show(m_to, t.kind == Transfer::Other ? t.destinationText : to.isEmpty() ? QString() : shortPath(to), to.isEmpty() ? t.destinationText : fullPath(to));
         show(m_counts, t.counts());
         show(m_info, t.info);
-
-        const KJob *job = t.job;
         m_keep->setVisible(t.details && !t.finished);
-        m_fold->setVisible(!t.finished);
         m_details->setVisible(t.details && !t.finished);
-        const auto results = ok && goes && t.sources.size() == 1 ? t.results() : QList<QUrl>();
+    }
+
+    void refreshButtons()
+    {
+        const Transfer &t = *transfer;
+        const KJob *job = t.job;
+        m_fold->setVisible(!t.finished);
+        const auto results = t.finished && t.error.isEmpty() && t.hasDestination() && t.sources.size() == 1 ? t.results() : QList<QUrl>();
         m_openFile->setVisible(!results.isEmpty());
         if (!results.isEmpty()) {
             m_openFile->setPlainText(QFileInfo(results.constFirst().toLocalFile()).isDir() ? i18nc("@action:button opens the copied folder itself", "Open")
                                                                                            : i18nc("@action:button", "Open file"));
         }
-        m_openFolder->setVisible(goes && (t.finished || t.details));
+        m_openFolder->setVisible(t.hasDestination() && (t.finished || t.details));
         m_pause->setVisible(!t.finished && job && job->capabilities().testFlag(KJob::Suspendable));
         m_pause->setPlainText(t.paused ? i18nc("@action:button goes on with the copying", "Resume") : i18nc("@action:button", "Pause"));
         m_stop->setVisible(t.finished || (job && job->capabilities().testFlag(KJob::Killable)));
         m_stop->setPlainText(t.finished ? i18nc("@action:button", "Close") : i18nc("@action:button", "Cancel"));
-        if (t.finished && !m_closing) {
-            m_closing = true;
+        if (t.finished && !m_finishShown) {
+            m_finishShown = true;
             m_stop->setFocus();
         }
     }
 
-    const std::shared_ptr<Transfer> transfer;
-
-private:
     void openFile()
     {
         const auto results = transfer->results();
@@ -527,14 +551,15 @@ private:
     Line *m_name, *m_route, *m_amount;
     Progress *m_bar;
     QWidget *m_details;
+    // The title and the value of each row
     std::pair<Line *, Line *> m_current, m_from, m_to, m_counts, m_info;
     Row *m_keep;
     Fold *m_fold;
     Button *m_openFile, *m_openFolder, *m_pause, *m_stop;
-    bool m_closing = false; // the button "Cancel" has become "Close"
+    bool m_finishShown = false; // m_stop is "Close" now and no longer "Cancel"
 };
 
-/** Stands in the corner of the main window while the window of the copying is put away. */
+/** The small button in the corner of the main window. It takes the place of TransferWindow when the user hides that. */
 class TransferPill : public PlainButton
 {
 public:
@@ -549,9 +574,7 @@ public:
     {
         m_percent = percent;
         setText(text);
-        QFont digits = font();
-        digits.setFeature(QFont::Tag("tnum"), 1);
-        setFont(digits);
+        setFont(withEqualDigits(font()));
         resize(fontMetrics().horizontalAdvance(text) + 28, height());
         const QRect place(parentWidget()->width() - width() - 6, parentWidget()->height() - height() - 4, width(), height());
         move(QStyle::visualRect(layoutDirection(), parentWidget()->rect(), place).topLeft());
@@ -591,11 +614,9 @@ TransferWindow::TransferWindow(QWidget *host)
     : QWidget(nullptr, Qt::Dialog)
     , m_host(host)
 {
-    // not a child of the main window: the copying goes on after that window is closed
+    // This window has no parent, because the copying goes on after the main window is closed
     setAttribute(Qt::WA_ShowWithoutActivating);
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
+    auto *layout = bareLayout<QVBoxLayout>(this);
     layout->setSizeConstraint(QLayout::SetFixedSize);
 
     auto *header = new Header(this);
@@ -603,9 +624,7 @@ TransferWindow::TransferWindow(QWidget *host)
     auto *headerLayout = new QHBoxLayout(header);
     headerLayout->setContentsMargins(22, 0, 6, 0);
     m_title = new QLabel(header);
-    QFont font = pixelFont(this, 15, QFont::DemiBold);
-    font.setFeature(QFont::Tag("tnum"), 1);
-    m_title->setFont(font);
+    m_title->setFont(withEqualDigits(pixelFont(this, 15, QFont::DemiBold)));
     headerLayout->addWidget(m_title, 1);
     if (hasOwnHeader()) {
         m_hide = new HideButton(header);
@@ -616,11 +635,8 @@ TransferWindow::TransferWindow(QWidget *host)
     }
     layout->addWidget(header);
 
-    m_area = new QScrollArea(this);
-    m_area->setFrameShape(QFrame::NoFrame);
+    m_area = createScrollArea(this);
     m_area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_area->setWidgetResizable(true);
-    m_area->viewport()->setAutoFillBackground(false);
     m_area->setFixedWidth(fittingWidth(host, Width));
     m_content = new QWidget;
     m_list = new QVBoxLayout(m_content);
@@ -637,7 +653,7 @@ TransferWindow::TransferWindow(QWidget *host)
         host->installEventFilter(this);
         connect(host, &QObject::destroyed, this, [this] {
             m_putAway = false;
-            m_holds = 0; // the questions have gone with it
+            m_holds = 0; // the questions have been closed together with the main window
             if (!isEmpty()) {
                 m_reveal.start(0);
             }
@@ -670,7 +686,7 @@ void TransferWindow::add(const std::shared_ptr<Transfer> &transfer)
     auto *card = new TransferCard(transfer, this);
     m_cards << card;
     m_list->addWidget(card);
-    card->show(); // the layout is measured before the window is shown
+    card->show(); // a hidden card would not count when fit() measures the layout
     refresh();
     reveal();
 }
@@ -684,7 +700,7 @@ void TransferWindow::remove(const Transfer *transfer)
         return;
     }
     (*card)->hide();
-    (*card)->deleteLater(); // it may be in the middle of a click
+    (*card)->deleteLater(); // not at once: a click on one of its buttons may have brought us here
     m_list->removeWidget(*card);
     m_cards.erase(card);
     if (isEmpty()) {
@@ -755,7 +771,7 @@ void TransferWindow::fit()
     const int limit = qMin(460, screen->availableGeometry().height() - 90);
     const int height = m_list->sizeHint().height();
     m_area->setFixedHeight(qMin(height, limit));
-    // the scroll bar takes a part of the margin
+    // When there is a scroll bar it takes a part of the margin
     m_list->setContentsMargins(8, 0, height > limit ? 2 : 8, 8);
 }
 
@@ -768,17 +784,17 @@ void TransferWindow::reveal()
         showPill();
         return;
     }
-    // it must not lie on top of a question, and must not close an open menu
+    // Showing the window now would cover a question or close an open menu, so try again a little later
     if (QApplication::activeModalWidget() || QApplication::activePopupWidget()) {
         m_reveal.start(300);
         return;
     }
     winId();
     windowHandle()->setTransientParent(m_host ? m_host->windowHandle() : nullptr);
-    const bool working = m_host && m_host->isActiveWindow();
+    const bool hostWasActive = m_host && m_host->isActiveWindow();
     refresh();
     show();
-    if (working) {
+    if (hostWasActive) {
         m_giveBack.start();
     }
 }
@@ -793,7 +809,7 @@ void TransferWindow::hold(bool on)
             m_pill->hide();
         }
     } else if (!isEmpty()) {
-        // the next question may come at once
+        // Not at once, because the next question may follow right away
         m_reveal.start(RevealDelay);
     }
 }
@@ -829,7 +845,7 @@ void TransferWindow::closeEvent(QCloseEvent *event)
     }
     if (!isEmpty()) {
         if (!m_host) {
-            // nothing else would show that the work goes on
+            // There is no main window for the small button, and something has to show that the work goes on
             event->ignore();
             showMinimized();
             return;
@@ -850,12 +866,13 @@ bool TransferWindow::eventFilter(QObject *object, QEvent *event)
 
 void TransferWindow::changeEvent(QEvent *event)
 {
-    // The compositor makes a new window active, but the keys still belong to the list of files. It can be asked for them
-    // only after that has happened. A person who has clicked here in the meantime keeps the window.
+    // The compositor makes a new window active, but the user is still working in the list of files, so the main window has to
+    // become active again. That is only possible after this window has become active. If a mouse button is pressed or some
+    // time has passed, the user has chosen this window, and it stays active.
     if (event->type() == QEvent::ActivationChange && isActiveWindow() && m_host && m_giveBack.isValid()) {
-        const bool own = m_giveBack.elapsed() < 1000 && QGuiApplication::mouseButtons() == Qt::NoButton;
+        const bool byItself = m_giveBack.elapsed() < 1000 && QGuiApplication::mouseButtons() == Qt::NoButton;
         m_giveBack.invalidate();
-        if (own) {
+        if (byItself) {
             QTimer::singleShot(0, m_host, [host = m_host] {
                 host->activateWindow();
             });
@@ -876,7 +893,7 @@ Tracker::Tracker(KJobTrackerInterface *plasma, QObject *parent)
     s_tracker = this;
     m_tick.setInterval(200);
     connect(&m_tick, &QTimer::timeout, this, [this] {
-        if (m_transfers.isEmpty()) {
+        if (m_transfers.isEmpty()) { // the windows are refreshed for the last time
             m_tick.stop();
         }
         for (const auto &transfer : std::as_const(m_transfers)) {
@@ -927,7 +944,7 @@ QWidget *Tracker::hostOf(KJob *job)
     return widget;
 }
 
-/** The same question that KDynamicJobTracker asks. */
+/** Asks Plasma whether it shows the progress of jobs itself, in the same way as KDynamicJobTracker does. */
 bool Tracker::plasmaShowsJobs()
 {
     if (!m_plasma) {
@@ -968,7 +985,7 @@ void Tracker::registerJob(KJob *job)
     }
     m_transfers.insert(job, std::make_shared<Transfer>(job));
     KJobTrackerInterface::registerJob(job);
-    if (!job->property("kio_no_inhibit_suspend").toBool()) { // no sleep while files are copied
+    if (!job->property("kio_no_inhibit_suspend").toBool()) { // keeps the computer from going to sleep
         if (!m_inhibition) {
             m_inhibition = new KInhibitionJobTracker;
         }
@@ -988,7 +1005,8 @@ void Tracker::present(KJob *job)
     if (!transfer) {
         return;
     }
-    if (transfer->percent >= 70 && !transfer->paused && transfer->elapsed < 2000) { // a window for a blink of an eye is only noise
+    // The job is almost done. Wait a little, so that the window does not appear only for a moment
+    if (transfer->percent >= 70 && !transfer->paused && transfer->elapsed < 2000) {
         QTimer::singleShot(300, job, [this, job] {
             present(job);
         });

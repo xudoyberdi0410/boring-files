@@ -5,8 +5,8 @@
  */
 
 #pragma once
-// VBD: the window that shows how copying, moving and deleting goes, instead of KWidgetJobTracker.
-// One window for all the work of one main window.
+// VBD: the window that shows the progress of copying, moving and deleting. It replaces the one of KWidgetJobTracker.
+// Each main window has one such window for all its jobs.
 #include <KJobTrackerInterface>
 
 #include <QElapsedTimer>
@@ -34,7 +34,7 @@ namespace VbdJobs
 class TransferCard;
 class TransferPill;
 
-/** What is known about one job. Outlives the job when its card stays open. */
+/** What is known about one job. It exists longer than the job if its card stays open. */
 struct Transfer {
     enum Kind {
         Copy,
@@ -48,38 +48,56 @@ struct Transfer {
 
     explicit Transfer(KJob *job);
 
-    /** \a now is false after the work is done: "Copied" instead of "Copying" */
+    /** "Copying report.pdf", or "Copied report.pdf" when \a now is false. */
     QString title(bool now) const;
     /** The same in one word, for the title of the window. */
     QString verb() const;
     /** "from Downloads to Documents" */
     QString route() const;
+    /** The full paths, for the tooltip. */
     QString routeWithPaths() const;
-    /** "412 MB of 1.2 GB · 85 MB/s · 10 seconds left" */
+    /** "412 MB of 1.2 GB · 85 MB/s · 10 seconds left", or how it has ended. */
     QString amount() const;
     /** "120 of 350 files, 3 of 10 folders" */
     QString counts() const;
     /** What the job has made, to open or to select it. */
     QList<QUrl> results() const;
+    /** Whether the files go to a folder. The trash does not count. */
+    bool hasDestination() const;
+    /** The folder that the files go to. */
     QUrl folder() const;
+    /** Updates the time and the speed. It has to be called often. */
     void measure();
+    /** Starts to measure the speed anew, after the job has been waiting. */
     void forgetSpeed();
 
     QPointer<KJob> job;
     Kind kind = Other;
     QList<QUrl> sources;
     QUrl destination;
-    QString caption, sourceText, destinationText, info, error;
-    std::array<qulonglong, 4> total{}, done{}; // KJob::Unit
-    int percent = -1;
-    qulonglong reportedSpeed = 0, speed = 0;
-    bool paused = false, finished = false, keepOpen = false, details = false;
-    qint64 elapsed = 0; // without the pauses
+    // What the job says about itself
+    QString caption;
+    QString sourceText;
+    QString destinationText;
+    QString info;
+    QString error;
+    // The index is a KJob::Unit
+    std::array<qulonglong, 4> total{};
+    std::array<qulonglong, 4> done{};
+    int percent = -1; // not known yet
+    qulonglong reportedSpeed = 0; // by the job
+    qulonglong speed = 0; // measured by us
+    qint64 elapsed = 0; // ms, without the pauses
+    bool paused = false;
+    bool finished = false;
+    // What the user has set in the card
+    bool keepOpen = false;
+    bool details = false;
 
 private:
-    QElapsedTimer m_clock;
-    mutable QUrl m_folder;
-    std::deque<std::pair<qint64, qulonglong>> m_samples;
+    QElapsedTimer m_clock; // since the last measure()
+    mutable QUrl m_folder; // see folder()
+    std::deque<std::pair<qint64, qulonglong>> m_samples; // the elapsed time and the bytes that were done then
 };
 
 class TransferWindow : public QWidget
@@ -96,7 +114,7 @@ public:
     QWidget *pill() const;
     QWidget *host() const;
 
-    /** The window steps aside while a question about the files waits for the answer. */
+    /** Hides the window while a question about the files is open. */
     void hold(bool on);
 
 Q_SIGNALS:
@@ -110,9 +128,12 @@ protected:
 
 private:
     friend class ::VbdJobsTest;
+    /** Shows the window, or the small button if the user has hidden the window. */
     void reveal();
+    /** Makes the window as high as its cards, up to a limit. */
     void fit();
     void showPill();
+    /** Of all jobs together, -1 if it is not known. */
     int percent() const;
 
     QPointer<QWidget> m_host;
@@ -124,21 +145,24 @@ private:
     QWidget *m_content;
     QVBoxLayout *m_list;
     QTimer m_reveal;
-    QElapsedTimer m_giveBack; // since the window has appeared over the one a person works in
-    int m_holds = 0;
-    bool m_putAway = false; // by the user
+    QElapsedTimer m_giveBack; // runs since the window has appeared while the main one was active, see changeEvent()
+    int m_holds = 0; // the number of open questions
+    bool m_putAway = false; // hidden by the user
 };
 
+/** KIO tells it about every job. It gives the job to Plasma or shows it in a TransferWindow. */
 class Tracker : public KJobTrackerInterface
 {
     Q_OBJECT
 public:
-    /** \a plasma shows the jobs when a desktop shell is ready to do it */
+    /** \a plasma shows the jobs if the desktop can do it. */
     explicit Tracker(KJobTrackerInterface *plasma, QObject *parent = nullptr);
     ~Tracker() override;
 
     static Tracker *self();
+    /** The main window that \a job belongs to. */
     static QWidget *hostOf(KJob *job);
+    /** Hides the progress for \a host while a question is open. Each call with true needs one with false. */
     void hold(QWidget *host, bool on);
 
 public Q_SLOTS:
@@ -161,6 +185,7 @@ private Q_SLOTS:
 private:
     friend class ::VbdJobsTest;
     bool plasmaShowsJobs();
+    /** Shows \a job in a window if it is still running. */
     void present(KJob *job);
     TransferWindow *windowFor(QWidget *host);
 
@@ -168,9 +193,9 @@ private:
     KInhibitionJobTracker *m_inhibition = nullptr;
     QHash<KJob *, std::shared_ptr<Transfer>> m_transfers;
     QList<QPointer<TransferWindow>> m_windows;
-    QHash<QWidget *, int> m_holds;
-    QTimer m_tick;
-    int m_plasmaState = -1; // not asked yet
-    bool m_watching = false;
+    QHash<QWidget *, int> m_holds; // the number of open questions for each main window
+    QTimer m_tick; // refreshes the windows
+    int m_plasmaState = -1; // the answer of Plasma, -1 if it has not been asked yet
+    bool m_watching = false; // whether forgetPlasma() is called when the answer may have changed
 };
 }

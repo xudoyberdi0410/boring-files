@@ -33,7 +33,7 @@ inline QString fileName(const QUrl &url)
 {
     QString name = url.fileName();
     if (url.scheme() == QLatin1String("trash") && url.path().count(QLatin1Char('/')) == 1) {
-        // trash:/0-name, the number is that of the disk
+        // The trash adds the number of the disk: "trash:/0-name"
         const auto dash = name.indexOf(QLatin1Char('-'));
         bool number = false;
         name.left(dash).toInt(&number);
@@ -44,6 +44,7 @@ inline QString fileName(const QUrl &url)
     return name.isEmpty() ? url.toDisplayString(QUrl::PreferLocalFile) : name;
 }
 
+/** The folder that \a url is in. */
 inline QUrl parentFolder(const QUrl &url)
 {
     return url.adjusted(QUrl::StripTrailingSlash).adjusted(QUrl::RemoveFilename);
@@ -56,6 +57,7 @@ inline QString fullPath(const QUrl &url)
 
 inline QString folderName(const QUrl &url);
 
+/** The path for a place with little room. The home folder has a short name there: "Home/Documents". */
 inline QString shortPath(const QUrl &url)
 {
     const QUrl clean = url.adjusted(QUrl::StripTrailingSlash);
@@ -82,11 +84,14 @@ inline QString folderName(const QUrl &url)
     return clean.fileName().isEmpty() ? fullPath(clean) : clean.fileName();
 }
 
-/** Long names and paths have no spaces, a label could not break them into lines. */
+/**
+ * Adds invisible places where a line may end. Long names and paths often have no spaces, and without this a label could not
+ * break them into lines.
+ */
 inline QString breakable(const QString &text)
 {
     QString result;
-    int run = 0;
+    int run = 0; // the number of characters since the last place for a line break
     for (const QChar c : text) {
         result += c;
         run = c.isSpace() ? 0 : run + 1;
@@ -103,11 +108,11 @@ inline QString elided(const QString &name, const QFont &font, int width)
     return QFontMetrics(font).elidedText(name, Qt::ElideMiddle, width);
 }
 
-/** One shape for every date, the same as in the list of files. */
+/** The format of the list of files: "Today, 14:07", "Nov 22, 15:36", "Nov 22, 2025, 15:36". */
 inline QString shortDate(const QDateTime &moment, bool seconds = false)
 {
     const QLocale locale;
-    const QDateTime time = moment.toLocalTime(); // the jobs of KIO speak UTC
+    const QDateTime time = moment.toLocalTime(); // KIO often gives it in UTC
     const QDate date = time.date(), today = QDate::currentDate();
     QString format = locale.timeFormat(QLocale::ShortFormat);
     if (seconds && !format.contains(QLatin1Char('s'))) {
@@ -123,19 +128,30 @@ inline QString shortDate(const QDateTime &moment, bool seconds = false)
     return day + year + QLatin1String(", ") + clock;
 }
 
+/** \a font with digits of the same width. A text with a changing number does not move then. */
+inline QFont withEqualDigits(QFont font)
+{
+    font.setFeature(QFont::Tag("tnum"), 1);
+    return font;
+}
+
 inline bool isDark(const QWidget *widget)
 {
     return widget->palette().color(QPalette::Window).lightnessF() < 0.5;
 }
 
-/** What fits on the screen the window is about to appear on. */
+/** \a width, or less if the screen of \a host is narrower. */
 inline int fittingWidth(const QWidget *host, int width)
 {
     const QScreen *screen = host ? host->screen() : QGuiApplication::primaryScreen();
     return screen ? qMin(width, screen->availableGeometry().width() - 24) : width;
 }
 
-/** docs/02-design-system/components/01-buttons.md. A QPushButton, so that Enter in a dialog works as usual. */
+/**
+ * A button from docs/02-design-system/components/01-buttons.md.
+ *
+ * It is a QPushButton because only that can be the default button of a dialog, the one that Enter presses.
+ */
 class Button : public QPushButton
 {
     Q_OBJECT
@@ -143,8 +159,8 @@ public:
     enum Tone {
         Quiet,
         Main,
-        Danger, // cannot be undone
-        DangerText,
+        Danger, // red, for something that cannot be undone
+        DangerText, // only the text is red
     };
 
     Button(const QString &text, Tone tone, QWidget *parent)
@@ -172,7 +188,7 @@ public:
         return KLocalizedString::removeAcceleratorMarker(text());
     }
 
-    /** KDE adds a "&" of its own to the text, it stays while the words are the same. */
+    /** Sets the text if it is a new one. The old text may have a "&" that KDE has added, and it should not be lost. */
     void setPlainText(const QString &words)
     {
         if (plainText() != words) {
@@ -190,7 +206,8 @@ protected:
     void focusInEvent(QFocusEvent *event) override
     {
         if (event->reason() != Qt::ActiveWindowFocusReason) {
-            // the colour of the main button already says that Enter presses it, QDialog gives it the focus as if by Tab
+            // The main button needs no ring when the window opens, its color shows that Enter presses it. QDialog says then
+            // that Tab has moved the focus, but the window is not active yet
             const bool tab = event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason;
             m_ring = m_tone == Main ? tab && isActiveWindow() : tab || event->reason() == Qt::OtherFocusReason;
         }
@@ -217,7 +234,7 @@ protected:
             }
         }
         const bool ring = m_ring && hasFocus();
-        // on a coloured button the ring needs a gap, or it would not be seen
+        // On a filled button the ring could not be seen without a gap
         VbdMenu::plate(&painter, ring && filled ? QRectF(rect()).adjusted(3, 3, -3, -3) : QRectF(rect()), ring && filled ? 3 : 6, fill);
         if (ring) {
             VbdMenu::plate(&painter, rect(), 6, Qt::transparent, VbdMenu::styleColor("BorderFocus", palette().color(QPalette::Highlight)), 2);
@@ -231,10 +248,10 @@ protected:
 
 private:
     Tone m_tone;
-    bool m_ring = false;
+    bool m_ring = false; // whether to show that the button has the focus
 };
 
-/** One line that never asks for more room than it is given. The tooltip has the whole text. */
+/** A line of text that is cut when there is too little room. The tooltip shows the whole text. */
 class Line : public QWidget
 {
 public:
@@ -246,7 +263,7 @@ public:
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     }
 
-    /** \a whole is what the tooltip shows and the menu copies, for example the full path */
+    /** \a whole is for the tooltip and for "Copy" in the menu, for example the full path. */
     void setText(const QString &text, const QString &whole = {})
     {
         if (m_text == text && m_whole == whole) {
@@ -255,7 +272,7 @@ public:
         m_text = text;
         m_whole = whole;
         setAccessibleName(whole.isEmpty() ? text : whole);
-        sync();
+        updateToolTip();
         update();
     }
 
@@ -274,14 +291,14 @@ public:
 protected:
     void resizeEvent(QResizeEvent *) override
     {
-        sync();
+        updateToolTip();
     }
 
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
         painter.setPen(VbdMenu::tint(this, m_strength));
-        painter.setLayoutDirection(m_text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight); // the order of the words
+        painter.setLayoutDirection(m_text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight); // the text decides the order of the words
         painter.drawText(rect(),
                          Qt::AlignVCenter | Qt::TextSingleLine | QStyle::visualAlignment(layoutDirection(), alignment) | Qt::AlignAbsolute,
                          fontMetrics().elidedText(m_text, m_mode, width()));
@@ -301,7 +318,7 @@ protected:
     }
 
 private:
-    void sync()
+    void updateToolTip()
     {
         const bool cut = fontMetrics().horizontalAdvance(m_text) > width();
         setToolTip(m_whole.isEmpty() ? (cut ? m_text : QString()) : m_whole);
@@ -312,7 +329,7 @@ private:
     qreal m_strength;
 };
 
-/** A thin line. While the size of the work is not known, a short piece runs along it. */
+/** A thin progress bar. A short piece runs along it as long as the size of the work is not known. */
 class Progress : public QProgressBar
 {
 public:
@@ -328,7 +345,7 @@ public:
         });
     }
 
-    /** \a percent is -1 while it is not known */
+    /** \a percent is -1 if it is not known. A \a quiet bar is gray and does not move, for example during a pause. */
     void setProgress(int percent, bool quiet)
     {
         setRange(0, percent < 0 ? 0 : 100);
@@ -373,7 +390,7 @@ private:
     bool m_quiet = false;
 };
 
-/** Puts the window away, the work goes on. */
+/** The button in the header that hides the window while the work goes on. It has the place and the size of "Close". */
 class HideButton : public VbdSettings::PlainButton
 {
 public:

@@ -42,8 +42,9 @@ namespace VbdJobs
 namespace
 {
 constexpr int Margin = 20;
+constexpr KIO::filesize_t UnknownSize = KIO::filesize_t(-1);
 
-/** A short word on a plate: "Newer". */
+/** A small label with a background, for example "Newer". */
 class Tag : public QWidget
 {
 public:
@@ -70,17 +71,18 @@ private:
     QString m_text;
 };
 
-KFileItem itemOf(const Conflict::Side &side, bool folder)
+/** \a isFolder is only needed for remote files, a local one is looked at on the disk. */
+KFileItem itemOf(const Conflict::Side &side, bool isFolder)
 {
     if (side.url.isLocalFile()) {
         return KFileItem(side.url);
     }
     KIO::UDSEntry entry;
     entry.fastInsert(KIO::UDSEntry::UDS_NAME, side.url.fileName());
-    if (folder) {
+    if (isFolder) {
         entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, S_IFDIR);
     }
-    if (side.size != KIO::filesize_t(-1)) {
+    if (side.size != UnknownSize) {
         entry.fastInsert(KIO::UDSEntry::UDS_SIZE, side.size);
     }
     if (side.modified.isValid()) {
@@ -89,14 +91,53 @@ KFileItem itemOf(const Conflict::Side &side, bool folder)
     return KFileItem(entry, side.url);
 }
 
+/** What is known about one of the two files. */
+struct FileDetails {
+    KFileItem item;
+    KIO::filesize_t size;
+    QDateTime modified;
+};
+
+/** KIO does not always tell the size and the date. Then they are taken from the file itself. */
+FileDetails detailsOf(const Conflict::Side &side, bool isFolder)
+{
+    FileDetails details{itemOf(side, isFolder), side.size, side.modified};
+    if (details.size == UnknownSize && details.item.entry().contains(KIO::UDSEntry::UDS_SIZE)) {
+        details.size = details.item.size();
+    }
+    if (!details.modified.isValid()) {
+        details.modified = details.item.time(KFileItem::ModificationTime);
+    }
+    return details;
+}
+
+/** The size of a file or the number of items in a folder. Empty if it is not known. */
+QString sizeText(const FileDetails &file)
+{
+    if (!file.item.isDir()) {
+        return file.size == UnknownSize ? QString() : KFormat().formatByteSize(file.size);
+    }
+    if (!file.item.isLocalFile()) {
+        return {};
+    }
+    const auto entries = QDir(file.item.localPath()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
+    return i18ncp("@info", "%1 item", "%1 items", entries.size());
+}
+
+bool isMove(KJob *job)
+{
+    const auto *copy = qobject_cast<KIO::CopyJob *>(job);
+    return copy && copy->operationMode() == KIO::CopyJob::Move;
+}
+
 enum class Sameness {
     Unknown,
     Same,
-    LooksSame,
+    LooksSame, // only parts of the files have been compared
     Different,
 };
 
-/** Small files are read whole, of a large one the beginning, the middle and the end. */
+/** Compares two files of the same size. A large file is not read to the end, only its beginning, middle and end. */
 Sameness compare(const QUrl &one, const QUrl &two)
 {
     if (!one.isLocalFile() || !two.isLocalFile()) {
@@ -119,13 +160,13 @@ Sameness compare(const QUrl &one, const QUrl &two)
     return Sameness::LooksSame;
 }
 
-/** One of the two files: where it is, how it looks, its size and date. */
+/** Shows one of the two files: where it is, how it looks, its size and date. */
 class SideCard : public Card
 {
 public:
-    SideCard(const QString &title, const KFileItem &item, const QString &size, const QString &date, bool newer, bool larger, QWidget *parent)
+    SideCard(const QString &title, const FileDetails &file, const QString &date, bool newer, bool larger, QWidget *parent)
         : Card(parent)
-        , m_item(item)
+        , m_item(file.item)
     {
         auto *layout = new QVBoxLayout(this);
         layout->setContentsMargins(12, 10, 12, 12);
@@ -137,53 +178,61 @@ public:
         layout->addWidget(name);
         auto *place = new Line(this, Qt::ElideMiddle, 0.7);
         place->alignment = Qt::AlignHCenter;
-        place->setText(shortPath(parentFolder(item.url())), fullPath(item.url()));
+        place->setText(shortPath(parentFolder(m_item.url())), fullPath(m_item.url()));
         layout->addWidget(place);
         layout->addSpacing(8);
         m_picture = new QLabel(this);
         m_picture->setAlignment(Qt::AlignCenter);
-        m_picture->setFixedHeight(Side);
+        m_picture->setFixedHeight(PictureHeight);
         layout->addWidget(m_picture);
         layout->addSpacing(8);
-        const auto add = [this, layout](const QString &text, const QString &tag) {
-            auto *line = new QHBoxLayout;
-            line->setSpacing(6);
-            line->addStretch(1);
-            line->addWidget(new QLabel(text, this));
-            if (!tag.isEmpty()) {
-                line->addWidget(new Tag(tag, this));
-            }
-            line->addStretch(1);
-            layout->addLayout(line);
-            layout->addSpacing(2);
-        };
-        if (!size.isEmpty()) {
-            add(size, larger ? i18nc("@info this file is larger than the other one", "Larger") : QString());
+        if (const QString size = sizeText(file); !size.isEmpty()) {
+            addLine(layout, size, larger ? i18nc("@info this file is larger than the other one", "Larger") : QString());
         }
         if (!date.isEmpty()) {
-            add(date, newer ? i18nc("@info this file is newer than the other one", "Newer") : QString());
+            addLine(layout, date, newer ? i18nc("@info this file is newer than the other one", "Newer") : QString());
         }
         layout->addStretch(1);
         showIcon();
+        loadPreview();
+    }
 
-        KIO::PreviewJob *job = KIO::filePreview(KFileItemList{item}, QSize(200, Side));
+    /** Is called when the type of the file is known. It is found out together with the preview. */
+    std::function<void(const KFileItem &)> typeFound;
+
+private:
+    static constexpr int PictureHeight = 96;
+
+    /** \a tag may be empty. */
+    void addLine(QVBoxLayout *layout, const QString &text, const QString &tag)
+    {
+        auto *line = new QHBoxLayout;
+        line->setSpacing(6);
+        line->addStretch(1);
+        line->addWidget(new QLabel(text, this));
+        if (!tag.isEmpty()) {
+            line->addWidget(new Tag(tag, this));
+        }
+        line->addStretch(1);
+        layout->addLayout(line);
+        layout->addSpacing(2);
+    }
+
+    void loadPreview()
+    {
+        KIO::PreviewJob *job = KIO::filePreview(KFileItemList{m_item}, QSize(200, PictureHeight));
         job->setDevicePixelRatio(devicePixelRatioF());
         job->setScaleType(KIO::PreviewJob::Scaled);
         connect(job, &KIO::PreviewJob::gotPreview, this, [this](const KFileItem &item, const QPixmap &pixmap) {
             m_picture->setPixmap(pixmap);
-            known(item);
+            typeFound(item);
         });
         connect(job, &KIO::PreviewJob::failed, this, [this](const KFileItem &item) {
             m_item = item;
             showIcon();
-            known(item);
+            typeFound(item);
         });
     }
-
-    std::function<void(const KFileItem &)> known; // the type of the file
-
-private:
-    static constexpr int Side = 96;
 
     void showIcon()
     {
@@ -195,7 +244,12 @@ private:
     QLabel *m_picture;
 };
 
-/** The files to delete. Asks for an icon only when the row is seen, there may be thousands of them. */
+/**
+ * The files to delete.
+ *
+ * There may be thousands of them, so a file gets its icon only when its row is visible. With \a paths the rows show where
+ * each file is, not only its name.
+ */
 class FileModel : public QAbstractListModel
 {
 public:
@@ -243,9 +297,11 @@ class FileDelegate : public QStyledItemDelegate
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
 
+    static constexpr int RowHeight = 26;
+
     QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
     {
-        return QSize(10, 26);
+        return QSize(10, RowHeight); // the view makes the rows as wide as it is
     }
 
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
@@ -276,11 +332,8 @@ Question::Question(QWidget *host, KJob *job, const QString &windowTitle, int wid
         connect(job, &KJob::finished, this, &QDialog::reject);
     }
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-    layout->setSizeConstraint(QLayout::SetFixedSize); // nothing to stretch, also not over the whole screen
-
+    auto *layout = bareLayout<QVBoxLayout>(this);
+    layout->setSizeConstraint(QLayout::SetFixedSize); // nothing in the window can use more space
     auto *header = new Header(this);
     auto *headerLayout = new QHBoxLayout(header);
     headerLayout->setContentsMargins(Margin, 14, 6, 10);
@@ -289,15 +342,9 @@ Question::Question(QWidget *host, KJob *job, const QString &windowTitle, int wid
     m_title->setFont(pixelFont(this, 15, QFont::DemiBold));
     m_title->setTextFormat(Qt::PlainText);
     m_title->setWordWrap(true);
-    const bool ownHeader = hasOwnHeader();
-    m_title->setFixedWidth(m_width - Margin - 6 - (ownHeader ? 44 : 14));
+    m_title->setFixedWidth(m_width - Margin - 6 - (hasOwnHeader() ? 44 : 14)); // 44 is for the button "Close"
     headerLayout->addWidget(m_title);
-    if (ownHeader) {
-        auto *close = new CloseButton(header);
-        close->setAccessibleName(i18nc("@action:button", "Close"));
-        connect(close, &QAbstractButton::clicked, this, &QDialog::reject);
-        headerLayout->addWidget(close, 0, Qt::AlignTop);
-    }
+    addCloseButton(headerLayout, this, &QDialog::reject, Qt::AlignTop);
     layout->addWidget(header);
 
     m_body = new QVBoxLayout;
@@ -346,7 +393,7 @@ void Question::done(int result)
 
 void Question::setTitle(const QString &before, const QString &name, const QUrl &url)
 {
-    // the name takes one line, whatever its length is
+    // A long name is cut, so that it takes about one line of the title
     m_title->setText(name.isEmpty() ? before : before.arg(breakable(elided(name, m_title->font(), m_title->width() - 40))));
     m_title->setToolTip(url.isValid() && url.scheme() != QLatin1String("trash") ? fullPath(url) : QString());
 }
@@ -361,9 +408,9 @@ void Question::addText(const QString &text, bool strong)
     m_body->addWidget(label);
 }
 
-Button *Question::addButton(const QString &text, int tone, std::function<void()> action)
+Button *Question::addButton(const QString &text, Button::Tone tone, std::function<void()> action)
 {
-    auto *button = new Button(text, Button::Tone(tone), this);
+    auto *button = new Button(text, tone, this);
     connect(button, &QAbstractButton::clicked, this, std::move(action));
     m_foot->addWidget(button);
     return button;
@@ -385,198 +432,215 @@ void Question::present(QWidget *focus)
 ConflictDialog::ConflictDialog(QWidget *host, KJob *job, const Conflict &conflict)
     : Question(host, job, i18nc("@title:window", "Name Is Taken"), 560)
     , m_conflict(conflict)
+    , m_many(conflict.options & KIO::RenameDialog_MultipleItems)
+    , m_itself(conflict.options & KIO::RenameDialog_OverwriteItself)
+    , m_canResume(conflict.options & KIO::RenameDialog_Resume)
+    , m_canOverwrite((conflict.options & KIO::RenameDialog_Overwrite) && !m_itself)
+    , m_canRename(!(conflict.options & KIO::RenameDialog_NoRename))
+    , m_toFolder(conflict.options & KIO::RenameDialog_DestIsDirectory)
+    , m_isMove(isMove(job))
 {
-    const auto options = conflict.options;
-    const bool many = options & KIO::RenameDialog_MultipleItems, itself = options & KIO::RenameDialog_OverwriteItself;
-    const bool resume = options & KIO::RenameDialog_Resume, overwrite = (options & KIO::RenameDialog_Overwrite) && !itself;
-    const bool canRename = !(options & KIO::RenameDialog_NoRename), toFolder = options & KIO::RenameDialog_DestIsDirectory;
-    const QUrl &source = conflict.source.url, &destination = conflict.destination.url;
-    const QString name = fileName(destination), place = folderName(parentFolder(destination));
-
-    // the name goes in last: a "%" in it must not be taken for a place to fill
-    if (itself) {
-        setTitle(i18nc("@title a file is copied to where it already is", "%1 is already here", QStringLiteral("%1")), name, destination);
-    } else if (resume) {
-        setTitle(i18nc("@title", "%1 was not copied to the end", QStringLiteral("%1")), name, destination);
-    } else if (toFolder) {
-        setTitle(i18nc("@title %1 is the name of a folder, %2 is where it is", "The folder %1 is already in %2", QStringLiteral("%1"), place),
-                 name,
-                 destination);
-    } else {
-        setTitle(i18nc("@title %1 is a file, %2 is a folder", "%1 is already in %2", QStringLiteral("%1"), place), name, destination);
-    }
-
-    if (itself) {
+    showTitle();
+    if (m_itself) {
         addText(i18nc("@info", "It would be copied over itself. Give the copy another name."));
         m_body->addSpacing(14);
     } else {
-        const KFileItem from = itemOf(conflict.source, options & KIO::RenameDialog_SourceIsDirectory), to = itemOf(conflict.destination, toFolder);
-        const auto time = [](const Conflict::Side &side, const KFileItem &item) {
-            return side.modified.isValid() ? side.modified : item.time(KFileItem::ModificationTime);
-        };
-        const QDateTime fromTime = time(conflict.source, from), toTime = time(conflict.destination, to);
-        const auto bytes = [](const Conflict::Side &side, const KFileItem &item) {
-            return side.size != KIO::filesize_t(-1) ? side.size : item.entry().contains(KIO::UDSEntry::UDS_SIZE) ? item.size() : KIO::filesize_t(-1);
-        };
-        const KIO::filesize_t fromSize = bytes(conflict.source, from), toSize = bytes(conflict.destination, to);
-        const auto sizeText = [](const KFileItem &item, KIO::filesize_t size) {
-            if (item.isDir()) {
-                return item.isLocalFile()
-                    ? i18ncp("@info", "%1 item", "%1 items", QDir(item.localPath()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden).size())
-                    : QString();
-            }
-            return size == KIO::filesize_t(-1) ? QString() : KFormat().formatByteSize(size);
-        };
-        QString fromDate = fromTime.isValid() ? shortDate(fromTime) : QString(), toDate = toTime.isValid() ? shortDate(toTime) : QString();
-        const bool differ = fromTime.isValid() && toTime.isValid() && fromTime.toSecsSinceEpoch() != toTime.toSecsSinceEpoch();
-        if (differ && fromDate == toDate) {
-            fromDate = shortDate(fromTime, true);
-            toDate = shortDate(toTime, true);
-        }
-        const bool files = !from.isDir() && !to.isDir() && fromSize != KIO::filesize_t(-1) && toSize != KIO::filesize_t(-1);
-        auto *cards = new QHBoxLayout;
-        cards->setSpacing(8);
-        const bool moves = qobject_cast<KIO::CopyJob *>(job) && static_cast<KIO::CopyJob *>(job)->operationMode() == KIO::CopyJob::Move;
-        auto *left = new SideCard(moves ? i18nc("@title:column the file that is being moved", "Being moved")
-                                        : i18nc("@title:column the file that is being copied", "Being copied"),
-                                  from,
-                                  sizeText(from, fromSize),
-                                  fromDate,
-                                  differ && fromTime > toTime,
-                                  files && fromSize > toSize && !resume,
-                                  this);
-        auto *right =
-            new SideCard(resume ? i18nc("@title:column the part that has been copied before", "Copied so far") : i18nc("@title:column", "Already there"),
-                         to,
-                         sizeText(to, toSize),
-                         toDate,
-                         differ && toTime > fromTime,
-                         files && toSize > fromSize && !resume,
-                         this);
-        cards->addWidget(left, 1);
-        auto *arrow = new QLabel(this);
-        arrow->setPixmap(
-            QIcon::fromTheme(isRightToLeft() ? QStringLiteral("go-previous") : QStringLiteral("go-next")).pixmap(QSize(16, 16), devicePixelRatioF()));
-        cards->addWidget(arrow);
-        cards->addWidget(right, 1);
-        m_body->addLayout(cards);
-
-        const Sameness same = files && fromSize == toSize ? compare(source, destination) : Sameness::Unknown;
-        const QString verdict = same == Sameness::Same ? i18nc("@info", "The files are exactly the same.")
-            : same == Sameness::LooksSame              ? i18nc("@info", "The files look the same: their size, beginning, middle and end match.")
-            : same == Sameness::Different              ? i18nc("@info", "The size is the same, the contents differ.")
-            : from.isDir() && to.isDir() && overwrite
-            ? i18nc("@info", "Merging adds the new files to the folder. You will be asked about files with the same name.")
-            : !overwrite && !resume && canRename ? i18nc("@info", "It cannot be replaced, but both can be kept.")
-                                                 : QString();
-        if (!verdict.isEmpty()) {
-            m_body->addSpacing(10);
-            addText(verdict);
-        }
-        m_body->addSpacing(14);
-
-        // the type of the file is known when its preview is ready
-        const KService::Ptr kompare = files && same != Sameness::Same ? KService::serviceByDesktopName(QStringLiteral("org.kde.kompare")) : KService::Ptr();
-        const auto offer = [this, kompare, source, destination, found = std::make_shared<bool>(false)](const KFileItem &item) {
-            if (!kompare || *found || !item.currentMimeType().inherits(QStringLiteral("text/plain"))) {
-                return;
-            }
-            *found = true;
-            auto *button = new Button(i18nc("@action:button opens a program that shows the difference", "Compare"), Button::Quiet, this);
-            m_foot->insertWidget(0, button);
-            connect(button, &QAbstractButton::clicked, this, [this, kompare, source, destination] {
-                auto *launch = new KIO::ApplicationLauncherJob(kompare);
-                launch->setUrls({source, destination});
-                launch->setUiDelegate(new KDialogJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, this));
-                launch->start();
-            });
-        };
-        left->known = offer;
-        right->known = offer;
+        addComparison();
     }
-
-    if (canRename) {
-        const QUrl folder = destination.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
-        const QString suggested = KFileUtils::suggestName(folder, destination.fileName());
-        m_suggested = folder;
-        m_suggested.setPath(folder.path() + (folder.path().endsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/")) + suggested);
-        m_nameLine = new QWidget(this);
-        auto *line = new QHBoxLayout(m_nameLine);
-        line->setContentsMargins(0, 0, 0, 0);
-        line->setSpacing(12);
-        auto *label = new QLabel(i18nc("@label:textbox", "Name of the copy"), m_nameLine);
-        if (qobject_cast<KIO::CopyJob *>(job) && static_cast<KIO::CopyJob *>(job)->operationMode() == KIO::CopyJob::Move) {
-            label->setText(i18nc("@label:textbox", "New name"));
-        }
-        line->addWidget(label);
-        m_name = new QLineEdit(KIO::decodeFileName(suggested), m_nameLine);
-        label->setBuddy(m_name);
-        line->addWidget(m_name, 1);
-        const QString extension = QMimeDatabase().suffixForFileName(suggested);
-        m_name->setSelection(0, m_name->text().size() - (extension.isEmpty() ? 0 : extension.size() + 1));
-        connect(m_name, &QLineEdit::textChanged, this, &ConflictDialog::sync);
-        m_body->addWidget(m_nameLine);
-        m_nameHint = new Caption({}, 12, this);
-        m_nameHint->setContentsMargins(0, 4, 0, 0);
-        m_nameHint->hide();
-        m_body->addWidget(m_nameHint);
-        m_body->addSpacing(4);
+    if (m_canRename) {
+        addNameField();
     }
-
-    if (many) {
+    if (m_many) {
         m_all = new Toggle(this);
-        connect(m_all, &QAbstractButton::toggled, this, &ConflictDialog::sync);
-        m_rows->addWidget(new Row(toFolder ? i18nc("@option", "Do the same with all folders whose names are taken")
-                                           : i18nc("@option", "Do the same with all files whose names are taken"),
+        connect(m_all, &QAbstractButton::toggled, this, &ConflictDialog::updateControls);
+        m_rows->addWidget(new Row(m_toFolder ? i18nc("@option", "Do the same with all folders whose names are taken")
+                                             : i18nc("@option", "Do the same with all files whose names are taken"),
                                   {},
                                   m_all));
     }
+    QWidget *focus = addButtons();
+    updateControls();
+    present(m_itself ? m_name : focus);
+    if (m_itself) {
+        m_keepBoth->setDefault(true);
+    }
+}
 
-    addButton(i18nc("@action:button", "Cancel"), Button::Quiet, [this] {
+void ConflictDialog::showTitle()
+{
+    const QUrl &url = m_conflict.destination.url;
+    const QString name = fileName(url), place = folderName(parentFolder(url));
+    // "%1" stays in the text, and setTitle() puts the name there. If the name came first, a "%2" in it would be replaced
+    const QString nameLater = QStringLiteral("%1");
+    if (m_itself) {
+        setTitle(i18nc("@title a file is copied to where it already is", "%1 is already here", nameLater), name, url);
+    } else if (m_canResume) {
+        setTitle(i18nc("@title", "%1 was not copied to the end", nameLater), name, url);
+    } else if (m_toFolder) {
+        setTitle(i18nc("@title %1 is the name of a folder, %2 is where it is", "The folder %1 is already in %2", nameLater, place), name, url);
+    } else {
+        setTitle(i18nc("@title %1 is a file, %2 is a folder", "%1 is already in %2", nameLater, place), name, url);
+    }
+}
+
+/** Shows both files side by side and tells whether they are the same. */
+void ConflictDialog::addComparison()
+{
+    const FileDetails source = detailsOf(m_conflict.source, m_conflict.options & KIO::RenameDialog_SourceIsDirectory);
+    const FileDetails destination = detailsOf(m_conflict.destination, m_toFolder);
+    const bool sizesKnown = !source.item.isDir() && !destination.item.isDir() && source.size != UnknownSize && destination.size != UnknownSize;
+    const bool datesDiffer =
+        source.modified.isValid() && destination.modified.isValid() && source.modified.toSecsSinceEpoch() != destination.modified.toSecsSinceEpoch();
+    QString sourceDate = source.modified.isValid() ? shortDate(source.modified) : QString();
+    QString destinationDate = destination.modified.isValid() ? shortDate(destination.modified) : QString();
+    if (datesDiffer && sourceDate == destinationDate) { // the difference is less than a minute
+        sourceDate = shortDate(source.modified, true);
+        destinationDate = shortDate(destination.modified, true);
+    }
+
+    auto *cards = new QHBoxLayout;
+    cards->setSpacing(8);
+    auto *left = new SideCard(m_isMove ? i18nc("@title:column the file that is being moved", "Being moved")
+                                       : i18nc("@title:column the file that is being copied", "Being copied"),
+                              source,
+                              sourceDate,
+                              datesDiffer && source.modified > destination.modified,
+                              sizesKnown && source.size > destination.size && !m_canResume,
+                              this);
+    auto *right =
+        new SideCard(m_canResume ? i18nc("@title:column the part that has been copied before", "Copied so far") : i18nc("@title:column", "Already there"),
+                     destination,
+                     destinationDate,
+                     datesDiffer && destination.modified > source.modified,
+                     sizesKnown && destination.size > source.size && !m_canResume,
+                     this);
+    cards->addWidget(left, 1);
+    auto *arrow = new QLabel(this);
+    arrow->setPixmap(QIcon::fromTheme(isRightToLeft() ? QStringLiteral("go-previous") : QStringLiteral("go-next")).pixmap(QSize(16, 16), devicePixelRatioF()));
+    cards->addWidget(arrow);
+    cards->addWidget(right, 1);
+    m_body->addLayout(cards);
+
+    const Sameness sameness = sizesKnown && source.size == destination.size ? compare(m_conflict.source.url, m_conflict.destination.url) : Sameness::Unknown;
+    QString verdict;
+    if (sameness == Sameness::Same) {
+        verdict = i18nc("@info", "The files are exactly the same.");
+    } else if (sameness == Sameness::LooksSame) {
+        verdict = i18nc("@info", "The files look the same: their size, beginning, middle and end match.");
+    } else if (sameness == Sameness::Different) {
+        verdict = i18nc("@info", "The size is the same, the contents differ.");
+    } else if (source.item.isDir() && destination.item.isDir() && m_canOverwrite) {
+        verdict = i18nc("@info", "Merging adds the new files to the folder. You will be asked about files with the same name.");
+    } else if (!m_canOverwrite && !m_canResume && m_canRename) {
+        verdict = i18nc("@info", "It cannot be replaced, but both can be kept.");
+    }
+    if (!verdict.isEmpty()) {
+        m_body->addSpacing(10);
+        addText(verdict);
+    }
+    m_body->addSpacing(14);
+
+    // Kompare shows the difference between two texts. It is offered as soon as one of the files turns out to be a text
+    const KService::Ptr kompare =
+        sizesKnown && sameness != Sameness::Same ? KService::serviceByDesktopName(QStringLiteral("org.kde.kompare")) : KService::Ptr();
+    const auto offerKompare = [this, kompare](const KFileItem &item) {
+        if (kompare && !m_compare && item.currentMimeType().inherits(QStringLiteral("text/plain"))) {
+            addCompareButton(kompare);
+        }
+    };
+    left->typeFound = offerKompare;
+    right->typeFound = offerKompare;
+}
+
+void ConflictDialog::addCompareButton(const KService::Ptr &program)
+{
+    m_compare = new Button(i18nc("@action:button opens a program that shows the difference", "Compare"), Button::Quiet, this);
+    m_foot->insertWidget(0, m_compare);
+    connect(m_compare, &QAbstractButton::clicked, this, [this, program] {
+        auto *launch = new KIO::ApplicationLauncherJob(program);
+        launch->setUrls({m_conflict.source.url, m_conflict.destination.url});
+        launch->setUiDelegate(new KDialogJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, this));
+        launch->start();
+    });
+}
+
+void ConflictDialog::addNameField()
+{
+    const QUrl &destination = m_conflict.destination.url;
+    const QUrl folder = destination.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    const QString suggested = KFileUtils::suggestName(folder, destination.fileName());
+    m_suggested = folder;
+    m_suggested.setPath(folder.path() + (folder.path().endsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/")) + suggested);
+
+    auto *place = new QWidget(this);
+    auto *line = bareLayout<QHBoxLayout>(place);
+    line->setSpacing(12);
+    auto *label = new QLabel(m_isMove ? i18nc("@label:textbox", "New name") : i18nc("@label:textbox", "Name of the copy"), place);
+    line->addWidget(label);
+    m_name = new QLineEdit(KIO::decodeFileName(suggested), place);
+    label->setBuddy(m_name);
+    line->addWidget(m_name, 1);
+    const QString extension = QMimeDatabase().suffixForFileName(suggested);
+    m_name->setSelection(0, m_name->text().size() - (extension.isEmpty() ? 0 : extension.size() + 1));
+    connect(m_name, &QLineEdit::textChanged, this, &ConflictDialog::updateControls);
+    m_body->addWidget(place);
+
+    m_nameHint = new Caption({}, 12, this);
+    m_nameHint->setContentsMargins(0, 4, 0, 0);
+    m_nameHint->hide();
+    m_body->addWidget(m_nameHint);
+    m_body->addSpacing(4);
+}
+
+/** Returns the button that does what is most likely wanted and loses nothing. */
+QWidget *ConflictDialog::addButtons()
+{
+    auto *cancel = addButton(i18nc("@action:button", "Cancel"), Button::Quiet, [this] {
         reject();
-    })->setToolTip(many ? i18nc("@info:tooltip", "Stops here. What is already done stays") : QString());
+    });
+    cancel->setToolTip(m_many ? i18nc("@info:tooltip", "Stops here. What is already done stays") : QString());
+    QWidget *last = cancel;
     QWidget *focus = nullptr;
-    if (many && (options & KIO::RenameDialog_Skip)) {
+    if (m_many && (m_conflict.options & KIO::RenameDialog_Skip)) {
         focus = addButton(i18nc("@action:button", "Skip"), Button::Quiet, [this] {
             answer(KIO::Result_Skip, KIO::Result_AutoSkip);
         });
         focus->setToolTip(i18nc("@info:tooltip", "Leave this one and go on with the rest"));
+        last = focus;
     }
-    if (overwrite && many && !toFolder && conflict.source.modified.isValid() && conflict.destination.modified.isValid()) {
-        m_older = addButton(i18nc("@action:button", "Replace older"), Button::DangerText, [this] {
-            done(KIO::Result_OverwriteWhenOlder);
-        });
-        m_older->setToolTip(i18nc("@info:tooltip", "Replaces the files that are older than the new ones, skips the others"));
-    }
-    if (overwrite && !toFolder) {
-        auto *button = addButton(resume ? i18nc("@action:button", "Start over") : i18nc("@action:button", "Replace"), Button::DangerText, [this] {
+    if (m_canOverwrite && !m_toFolder) {
+        if (m_many && m_conflict.source.modified.isValid() && m_conflict.destination.modified.isValid()) {
+            m_older = addButton(i18nc("@action:button", "Replace older"), Button::DangerText, [this] {
+                done(KIO::Result_OverwriteWhenOlder);
+            });
+            m_older->setToolTip(i18nc("@info:tooltip", "Replaces the files that are older than the new ones, skips the others"));
+        }
+        last = addButton(m_canResume ? i18nc("@action:button", "Start over") : i18nc("@action:button", "Replace"), Button::DangerText, [this] {
             answer(KIO::Result_Overwrite, KIO::Result_OverwriteAll);
         });
-        button->setToolTip(i18nc("@info:tooltip", "The file that is already there will be lost"));
+        last->setToolTip(i18nc("@info:tooltip", "The file that is already there will be lost"));
     }
-    if (canRename) {
-        const bool main = !overwrite || !toFolder;
-        m_keepBoth =
-            addButton(itself ? i18nc("@action:button", "Make a copy") : i18nc("@action:button", "Keep both"), main ? Button::Main : Button::Quiet, [this] {
-                answer(KIO::Result_Rename, KIO::Result_AutoRename);
-            });
-        focus = main ? m_keepBoth : focus;
+    const bool canMerge = m_canOverwrite && m_toFolder;
+    if (m_canRename) {
+        m_keepBoth = addButton(m_itself ? i18nc("@action:button", "Make a copy") : i18nc("@action:button", "Keep both"),
+                               canMerge ? Button::Quiet : Button::Main,
+                               [this] {
+                                   answer(KIO::Result_Rename, KIO::Result_AutoRename);
+                               });
+        focus = canMerge ? focus : m_keepBoth;
+        last = m_keepBoth;
     }
-    if (overwrite && toFolder) {
+    if (canMerge) {
         focus = addButton(i18nc("@action:button puts the files of two folders together", "Merge"), Button::Main, [this] {
             answer(KIO::Result_Overwrite, KIO::Result_OverwriteAll);
         });
     }
-    if (resume) {
+    if (m_canResume) {
         focus = addButton(i18nc("@action:button goes on with the copying from where it has stopped", "Continue"), Button::Main, [this] {
             answer(KIO::Result_Resume, KIO::Result_ResumeAll);
         });
     }
-    sync();
-    present(itself ? m_name : focus ? focus : m_foot->itemAt(m_foot->count() - 1)->widget());
-    if (itself) {
-        m_keepBoth->setDefault(true);
-    }
+    return focus ? focus : last;
 }
 
 bool ConflictDialog::forAll() const
@@ -584,7 +648,7 @@ bool ConflictDialog::forAll() const
     return m_all && m_all->isChecked();
 }
 
-void ConflictDialog::sync()
+void ConflictDialog::updateControls()
 {
     if (m_older) {
         m_older->setVisible(forAll()); // for one file it is the same as "Replace"
@@ -618,39 +682,45 @@ void ConflictDialog::answer(KIO::RenameDialog_Result one, KIO::RenameDialog_Resu
     done(forAll() ? all : one);
 }
 
+/** The title of the error that has stopped \a job. */
+static QString errorTitle(KJob *job)
+{
+    if (qobject_cast<KIO::DeleteJob *>(job)) {
+        return i18nc("@title", "This could not be deleted");
+    }
+    if (isMove(job)) {
+        return i18nc("@title", "This could not be moved");
+    }
+    const auto *copy = qobject_cast<KIO::CopyJob *>(job);
+    if (copy && copy->operationMode() == KIO::CopyJob::Copy) {
+        return i18nc("@title", "This could not be copied");
+    }
+    return i18nc("@title", "Something went wrong");
+}
+
 SkipDialog::SkipDialog(QWidget *host, KJob *job, KIO::SkipDialog_Options options, const QString &error)
     : Question(host,
                job,
                i18nc("@title:window", "Something Went Wrong"),
-               // five buttons in a row, with the long words of some languages
+               // Then there are five buttons in a row, and their texts are long in some languages
                options & KIO::SkipDialog_MultipleItems && options & KIO::SkipDialog_Replace_Invalid_Chars ? 600 : 480)
 {
-    const bool many = options & KIO::SkipDialog_MultipleItems, characters = options & KIO::SkipDialog_Replace_Invalid_Chars;
-    const bool retry = !characters && !(options & KIO::SkipDialog_Hide_Retry);
-    const auto *copy = qobject_cast<KIO::CopyJob *>(job);
-    if (characters) {
-        setTitle(i18nc("@title", "This name cannot be used there"));
-    } else if (qobject_cast<KIO::DeleteJob *>(job)) {
-        setTitle(i18nc("@title", "This could not be deleted"));
-    } else if (copy && copy->operationMode() == KIO::CopyJob::Move) {
-        setTitle(i18nc("@title", "This could not be moved"));
-    } else if (copy && copy->operationMode() == KIO::CopyJob::Copy) {
-        setTitle(i18nc("@title", "This could not be copied"));
-    } else {
-        setTitle(i18nc("@title", "Something went wrong"));
-    }
+    const bool many = options & KIO::SkipDialog_MultipleItems;
+    const bool badCharacters = options & KIO::SkipDialog_Replace_Invalid_Chars; // the name has some that the disk does not allow
+    const bool canRetry = !badCharacters && !(options & KIO::SkipDialog_Hide_Retry);
+    setTitle(badCharacters ? i18nc("@title", "This name cannot be used there") : errorTitle(job));
     addText(error, true);
-    if (characters) {
+    if (badCharacters) {
         m_body->addSpacing(8);
         addText(i18nc("@info", "The characters that are not allowed can be replaced with “_”."));
     }
 
-    const auto add = [this](const QString &text, int tone, KIO::SkipDialog_Result result) {
+    const auto add = [this](const QString &text, Button::Tone tone, KIO::SkipDialog_Result result) {
         return addButton(text, tone, [this, result] {
             done(result);
         });
     };
-    if (!many && !retry && !characters) {
+    if (!many && !canRetry && !badCharacters) {
         present(add(i18nc("@action:button", "OK"), Button::Main, KIO::Result_Cancel));
         return;
     }
@@ -659,16 +729,16 @@ SkipDialog::SkipDialog(QWidget *host, KJob *job, KIO::SkipDialog_Options options
         focus->setToolTip(i18nc("@info:tooltip", "Stops here. What is already done stays"));
         auto *all = add(i18nc("@action:button", "Skip all"), Button::Quiet, KIO::Result_AutoSkip);
         all->setToolTip(i18nc("@info:tooltip", "Leave everything that causes an error and do not ask again"));
-        focus = add(i18nc("@action:button", "Skip"), retry || characters ? Button::Quiet : Button::Main, KIO::Result_Skip);
+        focus = add(i18nc("@action:button", "Skip"), canRetry || badCharacters ? Button::Quiet : Button::Main, KIO::Result_Skip);
         focus->setToolTip(i18nc("@info:tooltip", "Leave this one and go on with the rest"));
     }
-    if (characters) {
+    if (badCharacters) {
         if (many) {
             add(i18nc("@action:button replaces the characters in all names", "Replace all"), Button::Quiet, KIO::Result_ReplaceAllInvalidChars);
         }
         focus = add(i18nc("@action:button replaces the characters in the name", "Replace"), Button::Main, KIO::Result_ReplaceInvalidChars);
     }
-    if (retry) {
+    if (canRetry) {
         focus = add(i18nc("@action:button", "Try again"), Button::Main, KIO::Result_Retry);
     }
     present(focus);
@@ -689,58 +759,9 @@ DeleteDialog::DeleteDialog(QWidget *host, const QList<QUrl> &urls, Type type, bo
     }
 
     if (one) {
-        const QUrl &url = urls.constFirst();
-        const bool trashed = url.scheme() == QLatin1String("trash");
-        auto *card = new Card(this);
-        auto *layout = new QHBoxLayout(card);
-        layout->setContentsMargins(12, 12, 12, 12);
-        layout->setSpacing(12);
-        auto *picture = new QLabel(card);
-        picture->setPixmap(FileModel::icon(url).pixmap(QSize(32, 32), devicePixelRatioF()));
-        layout->addWidget(picture, 0, Qt::AlignTop);
-        auto *texts = new QVBoxLayout;
-        texts->setSpacing(1);
-        auto *name = new QLabel(card);
-        name->setTextFormat(Qt::PlainText);
-        name->setWordWrap(true);
-        name->setText(breakable(fileName(url)));
-        name->setFixedWidth(m_width - 2 * Margin - 24 - 32 - 12);
-        texts->addWidget(name);
-        if (!trashed) {
-            auto *place = new Line(card, Qt::ElideMiddle, 0.7);
-            place->setText(shortPath(parentFolder(url)), fullPath(url));
-            texts->addWidget(place);
-        }
-        layout->addLayout(texts, 1);
-        m_body->addWidget(card);
+        addFile(urls.constFirst());
     } else if (!empty) {
-        const QUrl folder = parentFolder(urls.constFirst());
-        const bool together = std::all_of(urls.cbegin(), urls.cend(), [&folder](const QUrl &url) {
-            return parentFolder(url) == folder;
-        });
-        const bool trashed = folder.scheme() == QLatin1String("trash");
-        if (together && !trashed) {
-            auto *place = new Line(this, Qt::ElideMiddle, 0.7);
-            place->setText(i18nc("@info the folder the files are in", "From %1", shortPath(folder)), fullPath(folder));
-            m_body->addWidget(place);
-            m_body->addSpacing(8);
-        }
-        auto *card = new Card(this);
-        auto *layout = new QVBoxLayout(card);
-        layout->setContentsMargins(0, 4, 2, 4);
-        auto *list = new QListView(card);
-        list->setFrameShape(QFrame::NoFrame);
-        list->setUniformItemSizes(true);
-        list->setSelectionMode(QAbstractItemView::NoSelection);
-        list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-        list->viewport()->setAutoFillBackground(false);
-        list->setAccessibleName(windowTitle());
-        list->setItemDelegate(new FileDelegate(list));
-        list->setModel(new FileModel(urls, !together, list));
-        list->setFixedHeight(26 * qMin<int>(8, urls.size()) + (urls.size() > 8 ? 13 : 0)); // half a row shows that there is more
-        layout->addWidget(list);
-        m_body->addWidget(card);
+        addFiles(urls);
     }
 
     if (type == Type::DeleteInsteadOfTrash) {
@@ -772,7 +793,68 @@ DeleteDialog::DeleteDialog(QWidget *host, const QList<QUrl> &urls, Type type, bo
                              [this] {
                                  this->accept();
                              });
-    present(trash ? accept : cancel); // docs/02-design-system/components/06-overlays-and-menus.md
+    // Enter must not delete anything for good, see docs/02-design-system/components/06-overlays-and-menus.md
+    present(trash ? accept : cancel);
+}
+
+/** Shows the icon, the name and the place of a single file. */
+void DeleteDialog::addFile(const QUrl &url)
+{
+    auto *card = new Card(this);
+    auto *layout = new QHBoxLayout(card);
+    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setSpacing(12);
+    auto *picture = new QLabel(card);
+    picture->setPixmap(FileModel::icon(url).pixmap(QSize(32, 32), devicePixelRatioF()));
+    layout->addWidget(picture, 0, Qt::AlignTop);
+    auto *texts = new QVBoxLayout;
+    texts->setSpacing(1);
+    auto *name = new QLabel(card);
+    name->setTextFormat(Qt::PlainText);
+    name->setWordWrap(true);
+    name->setText(breakable(fileName(url)));
+    name->setFixedWidth(m_width - 2 * Margin - 24 - 32 - 12);
+    texts->addWidget(name);
+    if (url.scheme() != QLatin1String("trash")) {
+        auto *place = new Line(card, Qt::ElideMiddle, 0.7);
+        place->setText(shortPath(parentFolder(url)), fullPath(url));
+        texts->addWidget(place);
+    }
+    layout->addLayout(texts, 1);
+    m_body->addWidget(card);
+}
+
+/** Shows a list of files. Their folder stands above the list, or in every row when the files are from different folders. */
+void DeleteDialog::addFiles(const QList<QUrl> &urls)
+{
+    const QUrl folder = parentFolder(urls.constFirst());
+    const bool sameFolder = std::all_of(urls.cbegin(), urls.cend(), [&folder](const QUrl &url) {
+        return parentFolder(url) == folder;
+    });
+    if (sameFolder && folder.scheme() != QLatin1String("trash")) {
+        auto *place = new Line(this, Qt::ElideMiddle, 0.7);
+        place->setText(i18nc("@info the folder the files are in", "From %1", shortPath(folder)), fullPath(folder));
+        m_body->addWidget(place);
+        m_body->addSpacing(8);
+    }
+    auto *card = new Card(this);
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(0, 4, 2, 4);
+    auto *list = new QListView(card);
+    list->setFrameShape(QFrame::NoFrame);
+    list->setUniformItemSizes(true);
+    list->setSelectionMode(QAbstractItemView::NoSelection);
+    list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    list->viewport()->setAutoFillBackground(false);
+    list->setAccessibleName(windowTitle());
+    list->setItemDelegate(new FileDelegate(list));
+    list->setModel(new FileModel(urls, !sameFolder, list));
+    constexpr int VisibleRows = 8;
+    const int halfRow = urls.size() > VisibleRows ? FileDelegate::RowHeight / 2 : 0; // shows that the list goes on
+    list->setFixedHeight(FileDelegate::RowHeight * qMin<int>(VisibleRows, urls.size()) + halfRow);
+    layout->addWidget(list);
+    m_body->addWidget(card);
 }
 
 bool DeleteDialog::dontAskAgain() const
@@ -792,6 +874,7 @@ void AskHandler::askUserRename(KJob *job,
                                const QDateTime &mtimeSrc,
                                const QDateTime &mtimeDest)
 {
+    // A job may ask from another thread, but windows can only be used in the main one
     const Conflict conflict{{src, sizeSrc, mtimeSrc}, {dest, sizeDest, mtimeDest}, options};
     QMetaObject::invokeMethod(qApp, [this, guard = QPointer(this), job, conflict] {
         if (!guard) {
@@ -823,7 +906,7 @@ void AskHandler::askUserSkip(KJob *job, KIO::SkipDialog_Options options, const Q
 
 void AskHandler::askUserDelete(const QList<QUrl> &urls, DeletionType deletionType, ConfirmationType confirmationType, QWidget *parent)
 {
-    // the names and the usual values are those of KIO, the page "Confirmations" of the settings has them too
+    // KIO uses the same names and default values, and so does the page "Confirmations" in our settings
     const bool forced = confirmationType == ForceConfirmation;
     const QString key = deletionType == Trash ? QStringLiteral("ConfirmTrash")
         : deletionType == EmptyTrash          ? QStringLiteral("ConfirmEmptyTrash")
@@ -856,6 +939,7 @@ void AskHandler::askUserDelete(const QList<QUrl> &urls, DeletionType deletionTyp
 
 namespace
 {
+/** Makes a job of KIO ask its questions with our windows. */
 class Delegate : public KIO::JobUiDelegate
 {
 public:
