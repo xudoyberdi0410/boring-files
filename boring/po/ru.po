@@ -3029,6 +3029,10 @@ msgctxt "@info"
 msgid "Others only add new ones"
 msgstr "Остальные могут только добавлять новые"
 
+msgctxt "@info:tooltip"
+msgid "Only those who may view a file can run it"
+msgstr "Запустить файл могут только те, кому разрешено его просматривать"
+
 msgctxt "@info"
 msgid "Only for programs and scripts you trust"
 msgstr "Только для программ и сценариев, которым доверяете"

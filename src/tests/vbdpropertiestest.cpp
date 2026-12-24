@@ -10,10 +10,15 @@
 #include "settings/vbdsettingsrows.h"
 
 #include <KFileItem>
+#include <KIO/ChmodJob>
+#include <KIO/JobTracker>
+#include <KIO/SimpleJob>
+#include <KJobTrackerInterface>
 #include <KPageWidget>
 #include <KPropertiesDialog>
 #include <KPropertiesDialogPlugin>
 
+#include <QAbstractEventDispatcher>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
@@ -44,6 +49,74 @@ public:
     }
 
     QLineEdit *field;
+};
+
+/** Calls \a during when KIO has started to change the access and nothing is done yet: there a save takes as long as it has to. */
+class SlowAccess : public KJobTrackerInterface
+{
+public:
+    explicit SlowAccess(const std::function<void()> &during)
+        : m_during(during)
+        , m_tracker(KIO::getJobTracker())
+    {
+        KIO::setJobTracker(this);
+    }
+
+    ~SlowAccess() override
+    {
+        KIO::setJobTracker(m_tracker);
+    }
+
+    void registerJob(KJob *job) override
+    {
+        if (m_during && qobject_cast<KIO::ChmodJob *>(job)) {
+            job->installEventFilter(this); // its first event is the one that starts the work
+        }
+        m_tracker->registerJob(job);
+    }
+
+    void unregisterJob(KJob *job) override
+    {
+        m_tracker->unregisterJob(job);
+    }
+
+    /** Whoever waits for a second or more has waited long enough. */
+    static void skipTime()
+    {
+        QCoreApplication::processEvents();
+        auto *dispatcher = QAbstractEventDispatcher::instance();
+        QList<QPointer<QObject>> objects; // QTimer::singleShot() keeps its timers in the dispatcher
+        for (QObject *root : {static_cast<QObject *>(dispatcher), static_cast<QObject *>(qApp)}) {
+            const auto children = root->findChildren<QObject *>();
+            for (QObject *child : children) {
+                objects << child;
+            }
+        }
+        for (const QPointer<QObject> &object : std::as_const(objects)) {
+            const auto timers = object ? dispatcher->timersForObject(object) : QList<QAbstractEventDispatcher::TimerInfoV2>();
+            for (const auto &timer : timers) {
+                if (object && timer.interval >= std::chrono::seconds(1)) {
+                    QTimerEvent event(timer.timerId);
+                    QCoreApplication::sendEvent(object, &event);
+                }
+            }
+        }
+        QCoreApplication::processEvents();
+    }
+
+protected:
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (event->type() == QEvent::MetaCall && m_during) {
+            object->removeEventFilter(this);
+            std::exchange(m_during, {})();
+        }
+        return false;
+    }
+
+private:
+    std::function<void()> m_during;
+    KJobTrackerInterface *const m_tracker;
 };
 
 class VbdPropertiesTest : public QObject
@@ -133,6 +206,24 @@ class VbdPropertiesTest : public QObject
     void setName(const QString &name)
     {
         m_own->findChild<QTextEdit *>()->setPlainText(name);
+    }
+
+    /** Sets or clears "Set GID" in the window "Detailed access". */
+    void setGroupRights(bool set)
+    {
+        QTimer::singleShot(0, this, [set] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            const auto boxes = dialog->findChildren<QCheckBox *>();
+            for (QCheckBox *box : boxes) {
+                if (box->toolTip() == QStringLiteral("Set GID")) {
+                    box->setChecked(set);
+                }
+            }
+            dialog->accept();
+        });
+        m_own->m_access.advanced->click();
+        QCoreApplication::processEvents(); // the rows are made anew
     }
 
     /** Presses OK in the next modal window. */
@@ -386,6 +477,162 @@ private Q_SLOTS:
         m_own->save(); // there is nothing to do, the window must not stay forever
         QTRY_VERIFY(!m_dialog);
         QCOMPARE(mode(program), 02755);
+    }
+
+    /** However long KIO works, the window waits: it changes the files first, and the folders only if the window is still there. */
+    void slowAccess()
+    {
+        const QString text = file(QStringLiteral("a.txt"));
+        const QString folder = path(QStringLiteral("folder"));
+        QVERIFY(QDir().mkdir(folder));
+        open({text, folder});
+        setGroupRights(true);
+        QVERIFY(m_own->m_advancedChanged);
+        bool started = false, waits = false;
+        SlowAccess slow([&] {
+            started = true;
+            SlowAccess::skipTime();
+            waits = m_dialog && m_dialog->isVisible() && m_own->m_barState == VbdProperties::Bar::Saving;
+        });
+        m_own->save();
+        QTRY_VERIFY(!m_dialog);
+        QVERIFY(started);
+        QVERIFY(waits);
+        QCOMPARE(mode(text) & 02000, 02000);
+        QCOMPARE(mode(folder) & 02000, 02000);
+    }
+
+    void slowAccessFails()
+    {
+        const QString text = file(QStringLiteral("a.txt"));
+        open({text});
+        setGroupRights(true);
+        SlowAccess slow([&] {
+            SlowAccess::skipTime();
+            QFile::remove(text);
+        });
+        QString error;
+        answer(&error);
+        m_own->save();
+        QTRY_VERIFY(!error.isEmpty());
+        QVERIFY2(error.contains(QStringLiteral("a.txt")), qPrintable(error));
+        QTRY_VERIFY(!m_dialog);
+    }
+
+    /** Then KIO has nothing to do for the access and does not say so, but the rest has to be saved. */
+    void nothingToDoForAccess()
+    {
+        const QString folder = path(QStringLiteral("folder"));
+        QVERIFY(QDir().mkdir(folder));
+        // without such an ACL KIO sees a change in any case
+        auto *job = KIO::chmod(QUrl::fromLocalFile(folder), 0755);
+        job->addMetaData(QStringLiteral("DEFAULT_ACL_STRING"), QStringLiteral("user::rwx,group::r-x,other::---"));
+        QVERIFY(job->exec());
+        const int before = mode(folder);
+        open({folder});
+        if (!m_dialog->item().defaultACL().isValid()) {
+            QSKIP("no ACL here");
+        }
+        setGroupRights(true);
+        setGroupRights(false);
+        setName(QStringLiteral("other"));
+        QVERIFY(m_own->m_advancedChanged);
+        bool started = false;
+        SlowAccess slow([&started] {
+            started = true;
+        });
+        m_own->save();
+        QTRY_VERIFY_WITH_TIMEOUT(!m_dialog, 2000);
+        QVERIFY(!started);
+        QCOMPARE(mode(path(QStringLiteral("other"))), before);
+    }
+
+    /** KIO lets only those run a file who may view it: the switch must not promise more. */
+    void nobodyViewsNobodyRuns()
+    {
+        const QString script = file(QStringLiteral("run.sh"), 0);
+        open({script});
+        auto *run = controls<VbdSettings::Toggle>().first();
+        run->click();
+        QVERIFY(!run->isEnabled());
+        QVERIFY(!run->isChecked());
+        QVERIFY(m_own->m_bar->isHidden());
+        choose(0, 1);
+        QVERIFY(run->isEnabled());
+        run->click();
+        QVERIFY(run->isChecked());
+        choose(0, 0);
+        QVERIFY(!run->isEnabled());
+        QVERIFY(!run->isChecked());
+        QVERIFY(m_own->m_bar->isHidden()); // as it was
+        choose(0, 1);
+        QVERIFY(run->isChecked());
+        m_own->save();
+        QTRY_VERIFY(!m_dialog);
+        QCOMPARE(mode(script), 0500);
+    }
+
+    /** For KIO a link to a folder is a folder, and "May be run as a program" would be its switch for folders. */
+    void linkToFolderAmongFiles()
+    {
+        const QString script = file(QStringLiteral("run.sh"));
+        const QString folder = path(QStringLiteral("folder")), link = path(QStringLiteral("link"));
+        QVERIFY(QDir().mkdir(folder));
+        QVERIFY(QFile::link(folder, link));
+        const int before = mode(folder);
+        open({script, link});
+        QCOMPARE(controls<VbdSettings::Toggle>().size(), 0);
+        choose(2, 0);
+        m_own->save();
+        QTRY_VERIFY(!m_dialog);
+        QCOMPARE(mode(script), 0640);
+        QCOMPARE(mode(folder), before);
+
+        open({script, link, folder});
+        QCOMPARE(controls<VbdSettings::Toggle>().size(), 2);
+        controls<VbdSettings::Toggle>().first()->click();
+        m_own->save();
+        QTRY_VERIFY(!m_dialog);
+        QCOMPARE(mode(script), 0640);
+        QCOMPARE(mode(folder), before | 01000);
+    }
+
+    void unusualNames_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("no-break space") << QStringLiteral("10\u00a0km.txt");
+        QTest::newRow("no-break space at the end") << QStringLiteral("10 km\u00a0");
+        QTest::newRow("line separator") << QStringLiteral("a\u2028b.txt");
+        QTest::newRow("paragraph separator") << QStringLiteral("a\u2029b.txt");
+        QTest::newRow("U+FDD0") << QStringLiteral("a\ufdd0b.txt");
+        QTest::newRow("U+FDD1") << QStringLiteral("a\ufdd1b.txt");
+        QTest::newRow("new line") << QStringLiteral("a\nb.txt");
+        QTest::newRow("carriage return") << QStringLiteral("a\rb.txt");
+        QTest::newRow("both") << QStringLiteral("a\r\nb\u2029.txt");
+    }
+
+    /** What the user has not touched stays as it was. */
+    void unusualNames()
+    {
+        QFETCH(const QString, name);
+        const QString old = file(name);
+        QVERIFY(QFile::exists(old));
+        open({old});
+        auto *field = m_own->findChild<QTextEdit *>();
+        field->moveCursor(QTextCursor::Start);
+        QTest::keyClicks(field, QStringLiteral("x"));
+        QVERIFY(m_own->m_bar->isVisible());
+        QTest::keyClick(field, Qt::Key_Backspace);
+        QCOMPARE(m_own->m_sourceName->text(), name);
+        QVERIFY(m_own->m_bar->isHidden());
+        if (name.back().isSpace() || name.contains(QChar(0xfdd0)) || name.contains(QChar(0xfdd1))) {
+            return; // KIO cuts the first from every new name, and an address cannot have the others
+        }
+        QTest::keyClicks(field, QStringLiteral("x"));
+        m_own->save();
+        QTRY_VERIFY(!m_dialog);
+        QVERIFY(!QFile::exists(old));
+        QVERIFY(QFile::exists(path(QLatin1Char('x') + name)));
     }
 
     void linkTarget()
