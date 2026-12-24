@@ -16,12 +16,16 @@
 #include "views/dolphinview.h"
 
 #include <KIO/FileUndoManager>
+#include <KIO/Job>
+#include <KIO/JobTracker>
 #include <KJob>
+#include <KJobTrackerInterface>
 
 #include <QAbstractButton>
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QDir>
+#include <QDirIterator>
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QLineEdit>
@@ -31,6 +35,40 @@
 #include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTest>
+
+/** Does something as soon as some steps of a job are done, before the next one starts. */
+class AfterSteps : public KJobTrackerInterface
+{
+public:
+    AfterSteps(int steps, const std::function<void(KJob *)> &action)
+        : m_before(KIO::getJobTracker())
+        , m_steps(steps)
+        , m_action(action)
+    {
+        KIO::setJobTracker(this);
+    }
+
+    ~AfterSteps() override
+    {
+        KIO::setJobTracker(m_before);
+    }
+
+    void registerJob(KJob *job) override
+    {
+        connect(job, &KJob::processedAmountChanged, this, [this](KJob *job, KJob::Unit, qulonglong amount) {
+            if (int(amount) == m_steps && !m_done) {
+                m_done = true; // undoing is a job too
+                m_action(job);
+            }
+        });
+    }
+
+private:
+    KJobTrackerInterface *const m_before;
+    const int m_steps;
+    const std::function<void(KJob *)> m_action;
+    bool m_done = false;
+};
 
 class VbdNamesTest : public QObject
 {
@@ -54,18 +92,29 @@ private Q_SLOTS:
     void renamesAndUndoes_data();
     void renamesAndUndoes();
     void undoesWhatWasDoneBeforeAnError();
+    void circleWithAnError_data();
+    void circleWithAnError();
+    void circleThatCannotBePutBack_data();
+    void circleThatCannotBePutBack();
+    void circleStopped_data();
+    void circleStopped();
     void renamesFolders();
+    void foldersAndWhatIsInside_data();
+    void foldersAndWhatIsInside();
     void manyFiles();
     void windowForSeveral();
     void windowRemembersTheWay();
     void windowSeesANewFile();
     void windowForOne();
     void viewShowsTheNewNames();
+    void viewShowsAFolderAndWhatIsInside();
     void placeText();
 
 private:
     KFileItemList create(const QStringList &names, bool folders = false);
     QStringList contents() const; // "name=what was written into it"
+    QStringList tree() const; // the same with the folders below, "folder/name=..."
+    void undo();
     static VbdRenameRule newName(const QString &name, int first = 1, int digits = 1);
 
     std::unique_ptr<QTemporaryDir> m_dir;
@@ -104,6 +153,26 @@ QStringList VbdNamesTest::contents() const
         result << name + QLatin1Char('=') + QString::fromUtf8(file.readAll());
     }
     return result;
+}
+
+QStringList VbdNamesTest::tree() const
+{
+    QStringList result;
+    QDirIterator files(m_dir->path(), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        QFile file(files.next());
+        [[maybe_unused]] const bool open = file.open(QIODevice::ReadOnly);
+        result << QDir(m_dir->path()).relativeFilePath(file.fileName()) + QLatin1Char('=') + QString::fromUtf8(file.readAll());
+    }
+    result.sort();
+    return result;
+}
+
+void VbdNamesTest::undo()
+{
+    QSignalSpy undone(KIO::FileUndoManager::self(), &KIO::FileUndoManager::undoJobFinished);
+    KIO::FileUndoManager::self()->undo();
+    QTRY_COMPARE(undone.size(), 1);
 }
 
 VbdRenameRule VbdNamesTest::newName(const QString &name, int first, int digits)
@@ -290,6 +359,166 @@ void VbdNamesTest::undoesWhatWasDoneBeforeAnError()
     QCOMPARE(contents(), original);
 }
 
+void VbdNamesTest::circleWithAnError_data()
+{
+    QTest::addColumn<QStringList>("before");
+    QTest::addColumn<int>("steps"); // files go and come after so many of them
+    QTest::addColumn<QStringList>("gone");
+    QTest::addColumn<QStringList>("added");
+    QTest::addColumn<QStringList>("after");
+    QTest::addColumn<QStringList>("undone"); // empty when there is nothing to undo
+
+    const QStringList two{"2.txt", "1.txt"}; // 2 → temporary, 1 → 2, temporary → 1
+    QTest::newRow("old name is free") << two << 1 << QStringList{"1.txt"} << QStringList{} << QStringList{"2.txt=2.txt"} << QStringList{};
+    QTest::newRow("old name is taken") << two << 1 << QStringList{"1.txt"} << QStringList{"2.txt"} << QStringList{"1.txt=2.txt", "2.txt=new"}
+                                       << QStringList{"2.txt=2.txt"};
+    QTest::newRow("both names are taken") << two << 1 << QStringList{} << QStringList{"2.txt"} << QStringList{"1.txt=1.txt", "2 (1).txt=2.txt", "2.txt=new"}
+                                          << QStringList{"1.txt=1.txt", "2.txt=2.txt"};
+    QTest::newRow("the next name too") << two << 1 << QStringList{} << QStringList{"2.txt", "2 (1).txt"}
+                                       << QStringList{"1.txt=1.txt", "2 (1).txt=new", "2 (2).txt=2.txt", "2.txt=new"}
+                                       << QStringList{"1.txt=1.txt", "2.txt=2.txt"};
+
+    const QStringList three{"2.txt", "3.txt", "1.txt"}; // 2 → temporary, 3 → 2, 1 → 3, temporary → 1
+    QTest::newRow("another item has the old name") << three << 1 << QStringList{"1.txt"} << QStringList{} << QStringList{"1.txt=2.txt", "2.txt=3.txt"}
+                                                   << QStringList{"2.txt=2.txt", "3.txt=3.txt"};
+    QTest::newRow("that one is gone") << three << 2 << QStringList{"1.txt", "2.txt"} << QStringList{} << QStringList{"2.txt=2.txt"} << QStringList{};
+    QTest::newRow("last step") << three << 3 << QStringList{} << QStringList{"1.txt"}
+                               << QStringList{"1.txt=new", "2 (1).txt=2.txt", "2.txt=3.txt", "3.txt=1.txt"}
+                               << QStringList{"1.txt=1.txt", "2.txt=2.txt", "3.txt=3.txt"};
+}
+
+void VbdNamesTest::circleWithAnError()
+{
+    QFETCH(QStringList, before);
+    QFETCH(int, steps);
+    QFETCH(QStringList, gone);
+    QFETCH(QStringList, added);
+    QFETCH(QStringList, after);
+    QFETCH(QStringList, undone);
+    const KFileItemList items = create(before);
+    VbdRenamePlan plan(items);
+    plan.setRule(newName("#"));
+    QCOMPARE(plan.steps().size(), items.size() + 1);
+
+    const AfterSteps change(steps, [&](KJob *) {
+        for (const QString &name : std::as_const(gone)) {
+            QVERIFY(QFile::remove(m_dir->filePath(name)));
+        }
+        for (const QString &name : std::as_const(added)) {
+            QFile file(m_dir->filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::NewOnly));
+            file.write("new");
+        }
+    });
+    auto *rename = new VbdRename(items, nullptr);
+    int error = 0;
+    connect(rename, &VbdRename::error, this, [&error](KJob *job) {
+        error = job->error();
+    });
+    QSignalSpy recording(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingStarted);
+    QSignalSpy recorded(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingFinished);
+    rename->start(plan);
+    QTRY_VERIFY(error);
+    QCOMPARE(error, int(added.isEmpty() || gone.contains("1.txt") ? KIO::ERR_DOES_NOT_EXIST : KIO::ERR_FILE_ALREADY_EXIST));
+    QCOMPARE(contents(), after);
+
+    QCOMPARE(recording.size(), undone.isEmpty() ? 0 : 1);
+    if (undone.isEmpty()) {
+        return;
+    }
+    QTRY_COMPARE(recorded.size(), 1);
+    for (const QString &name : std::as_const(added)) {
+        QVERIFY(QFile::remove(m_dir->filePath(name)));
+    }
+    undo();
+    QCOMPARE(contents(), undone);
+}
+
+void VbdNamesTest::circleThatCannotBePutBack_data()
+{
+    QTest::addColumn<bool>("stopped");
+    QTest::newRow("error") << false;
+    QTest::newRow("stopped") << true;
+}
+
+void VbdNamesTest::circleThatCannotBePutBack()
+{
+    QFETCH(bool, stopped);
+    const KFileItemList items = create({"2.txt", "1.txt"});
+    const QStringList original = contents();
+    VbdRenamePlan plan(items);
+    plan.setRule(newName("#"));
+    const QFile::Permissions permissions = QFile::permissions(m_dir->path());
+    const AfterSteps lock(1, [&](KJob *job) {
+        QVERIFY(QFile::setPermissions(m_dir->path(), QFile::ReadOwner | QFile::ExeOwner));
+        if (stopped) {
+            job->kill(KJob::EmitResult);
+        }
+    });
+    auto *rename = new VbdRename(items, nullptr);
+    QString error;
+    connect(rename, &VbdRename::error, this, [&error](KJob *job) {
+        error = job->errorString();
+    });
+    QSignalSpy recorded(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingFinished);
+    rename->start(plan);
+    QTRY_VERIFY(!error.isEmpty());
+    QVERIFY(QFile::setPermissions(m_dir->path(), permissions));
+    const QStringList hidden = QDir(m_dir->path()).entryList({".rename-*"}, QDir::Files | QDir::Hidden);
+    QCOMPARE(hidden.size(), 1);
+    QVERIFY2(error.contains(m_dir->filePath(hidden.first())), qPrintable(error));
+    QVERIFY2(error.startsWith(KIO::buildErrorString(KIO::ERR_WRITE_ACCESS_DENIED, m_dir->path() + QLatin1Char('/'))), qPrintable(error));
+    QTRY_COMPARE(recorded.size(), 1);
+    undo();
+    QCOMPARE(contents(), original);
+}
+
+void VbdNamesTest::circleStopped_data()
+{
+    QTest::addColumn<int>("steps");
+    QTest::addColumn<bool>("whileRunning"); // the next step has begun
+    QTest::addColumn<QStringList>("after");
+
+    // 2 → temporary, 3 → 2, 1 → 3, temporary → 1
+    QTest::newRow("old name is free") << 1 << false << QStringList{"1.txt=1.txt", "2.txt=2.txt", "3.txt=3.txt"};
+    QTest::newRow("both names are taken") << 1 << true << QStringList{"1.txt=1.txt", "2 (1).txt=2.txt", "2.txt=3.txt"};
+    QTest::newRow("new name is free") << 3 << false << QStringList{"1.txt=2.txt", "2.txt=3.txt", "3.txt=1.txt"};
+}
+
+void VbdNamesTest::circleStopped()
+{
+    QFETCH(int, steps);
+    QFETCH(bool, whileRunning);
+    QFETCH(QStringList, after);
+    const KFileItemList items = create({"2.txt", "3.txt", "1.txt"});
+    const QStringList original = contents();
+    VbdRenamePlan plan(items);
+    plan.setRule(newName("#"));
+    const AfterSteps stop(steps, [whileRunning](KJob *job) {
+        const auto kill = [job] {
+            job->kill(KJob::EmitResult);
+        };
+        QMetaObject::invokeMethod(job, kill, whileRunning ? Qt::QueuedConnection : Qt::DirectConnection);
+    });
+    auto *rename = new VbdRename(items, nullptr);
+    QSignalSpy finished(rename, &VbdRename::renamingFinished);
+    QSignalSpy failed(rename, &VbdRename::error);
+    QSignalSpy gone(rename, &QObject::destroyed);
+    QSignalSpy recording(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingStarted);
+    QSignalSpy recorded(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingFinished);
+    rename->start(plan);
+    QTRY_COMPARE(gone.size(), 1);
+    QCOMPARE(finished.size(), 0);
+    QCOMPARE(failed.size(), 0);
+    QCOMPARE(contents(), after);
+    QCOMPARE(recording.size(), after == original ? 0 : 1);
+    if (after != original) {
+        QTRY_COMPARE(recorded.size(), 1);
+        undo();
+        QCOMPARE(contents(), original);
+    }
+}
+
 void VbdNamesTest::renamesFolders()
 {
     const KFileItemList items = create({"Vol.1.zip", "Vol.2.zip"}, true);
@@ -305,6 +534,58 @@ void VbdNamesTest::renamesFolders()
     rename->start(plan);
     QTRY_COMPARE(finished.size(), 1);
     QCOMPARE(QDir(m_dir->path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot), (QStringList{"Vol.1.zip new", "Vol.2.zip new"}));
+}
+
+void VbdNamesTest::foldersAndWhatIsInside_data()
+{
+    QTest::addColumn<QStringList>("folders");
+    QTest::addColumn<QStringList>("files");
+    QTest::addColumn<VbdRenameRule>("rule");
+    QTest::addColumn<QStringList>("after");
+
+    VbdRenameRule add;
+    add.way = VbdRenameRule::AddText;
+    add.text = "n ";
+    QTest::newRow("two levels") << QStringList{"a", "a/in"} << QStringList{"a/in/x.txt", "a/y.txt", "z.txt"} << add
+                                << QStringList{"n a/n in/n x.txt=a/in/x.txt", "n a/n y.txt=a/y.txt", "n z.txt=z.txt"};
+    QTest::newRow("circles") << QStringList{"2", "1"} << QStringList{"2/4.txt", "2/3.txt", "1/x.txt"} << newName("#")
+                             << QStringList{"1/3.txt=2/4.txt", "1/4.txt=2/3.txt", "2/5.txt=1/x.txt"};
+}
+
+void VbdNamesTest::foldersAndWhatIsInside()
+{
+    QFETCH(QStringList, folders);
+    QFETCH(QStringList, files);
+    QFETCH(VbdRenameRule, rule);
+    QFETCH(QStringList, after);
+    const KFileItemList items = create(folders, true) + create(files);
+    const QStringList original = tree();
+    VbdRenamePlan plan(items);
+    plan.setRule(rule);
+    QCOMPARE(plan.problems(), 0);
+
+    auto *rename = new VbdRename(items, nullptr);
+    QSignalSpy finished(rename, &VbdRename::renamingFinished);
+    QSignalSpy failed(rename, &VbdRename::error);
+    QSignalSpy recorded(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingFinished);
+    rename->start(plan);
+    QTRY_COMPARE(finished.size() + failed.size(), 1);
+    QCOMPARE(tree(), after);
+    QCOMPARE(finished.size(), 1);
+    const auto urls = finished.first().first().value<QList<QUrl>>();
+    QCOMPARE(urls.size(), items.size());
+    for (int i = 0; i < urls.size(); ++i) {
+        const QString path = QDir(m_dir->path()).relativeFilePath(urls.at(i).toLocalFile());
+        if (i < folders.size()) {
+            QVERIFY2(QFileInfo(urls.at(i).toLocalFile()).isDir(), qPrintable(path));
+        } else {
+            QVERIFY2(after.contains(path + QLatin1Char('=') + files.at(i - folders.size())), qPrintable(path));
+        }
+    }
+
+    QTRY_COMPARE(recorded.size(), 1);
+    undo();
+    QCOMPARE(tree(), original);
 }
 
 void VbdNamesTest::manyFiles()
@@ -441,6 +722,42 @@ void VbdNamesTest::viewShowsTheNewNames()
     };
     QTRY_COMPARE(shown(), (QStringList{"2.txt", "3.txt", "4.txt"}));
     QCOMPARE(contents(), (QStringList{"2.txt=1.txt", "3.txt=2.txt", "4.txt=3.txt"}));
+}
+
+void VbdNamesTest::viewShowsAFolderAndWhatIsInside()
+{
+    create({"a"}, true);
+    create({"a/1.txt", "a/2.txt"});
+    struct View : DolphinView {
+        using DolphinView::DolphinView;
+        using DolphinView::setViewMode;
+    } view(QUrl::fromLocalFile(m_dir->path()), nullptr);
+    view.setViewMode(DolphinView::DetailsView);
+    QSignalSpy loaded(&view, &DolphinView::directoryLoadingCompleted);
+    view.resize(600, 400);
+    view.show();
+    QVERIFY(loaded.wait());
+    auto *model = view.findChild<KItemListContainer *>()->controller()->model();
+    QVERIFY(model->setExpanded(0, true));
+    QTRY_COMPARE(model->count(), 3);
+    view.selectAll();
+    view.renameSelectedItems();
+    auto *dialog = view.findChild<VbdRenameDialog *>();
+    QVERIFY(dialog);
+    dialog->m_way->button(VbdRenameRule::AddText)->click();
+    dialog->m_text->setText("n ");
+    dialog->m_place->button(0)->click();
+    dialog->accept();
+    const auto shown = [model] {
+        QStringList names;
+        for (int i = 0; i < model->count(); ++i) {
+            names << model->data(i).value("url").toUrl().path().section('/', -2) + QLatin1Char('=') + model->data(i).value("text").toString();
+        }
+        return names;
+    };
+    const QString top = QFileInfo(m_dir->path()).fileName();
+    QTRY_COMPARE(shown(), (QStringList{top + "/n a=n a", "n a/n 1.txt=n 1.txt", "n a/n 2.txt=n 2.txt"}));
+    QCOMPARE(tree(), (QStringList{"n a/n 1.txt=a/1.txt", "n a/n 2.txt=a/2.txt"}));
 }
 
 void VbdNamesTest::placeText()

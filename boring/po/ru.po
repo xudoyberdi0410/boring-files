@@ -3421,6 +3421,10 @@ msgctxt "@label the new name of a file"
 msgid "To"
 msgstr "Стало"
 
+msgctxt "@info %1 is the old name of a file, %2 is where it is now"
+msgid "“%1” could not get its name back. It is here now: %2"
+msgstr "Не удалось вернуть имя «%1». Сейчас файл здесь: %2"
+
 msgctxt "@info what is wrong with a new name"
 msgid "empty name"
 msgstr "пустое имя"
