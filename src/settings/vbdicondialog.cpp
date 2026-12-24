@@ -31,13 +31,16 @@ using namespace VbdSettings;
 
 namespace
 {
-constexpr int CellWidth = 88, CellHeight = 88, IconSize = 32, MaxRecent = 24, GridWidth = 960;
-constexpr int AllIcons = -2; // the page All, known to the thread
+constexpr int CellWidth = 88, CellHeight = 88, IconSize = 32;
+constexpr int GridWidth = 960;
+constexpr int MaxRecent = 24;
+constexpr int AllIcons = -2; // the same as VbdIconDialog::All, which is private
 constexpr QLatin1String Symbolic("-symbolic");
 enum Role {
     PathRole = Qt::UserRole,
-    IconRole // what is given to the caller
+    IconRole // what the caller of the window gets, see VbdIconModel::Item::icon()
 };
+/** The ids of the buttons that choose the kind of icons. */
 enum Kind {
     AnyKind,
     Regular,
@@ -63,10 +66,12 @@ void sortByName(QStringList &paths)
     }
 }
 
+/** What the thread needs to read the icons. */
 using Themes = std::vector<std::shared_ptr<const KIconTheme>>;
+/** The paths of the icons for each page. */
 using Pages = QHash<int, QStringList>;
 
-/** The theme, then those it stands on, in the order KIconLoader looks through them. */
+/** The current icon theme and the ones it inherits from, in the order in which KIconLoader looks through them. */
 Themes usedThemes()
 {
     Themes result;
@@ -96,11 +101,16 @@ Themes usedThemes()
     return result;
 }
 
-/** Works in a thread: KIconLoader does the same for seconds, and it may be used only from the main one. */
+/**
+ * Finds the icons of all pages.
+ *
+ * This runs in a thread because it can take long. KIconLoader could do the same, but only in the main thread, and the
+ * program would not react for some seconds.
+ */
 Pages readThemes(const Themes &themes)
 {
     Pages pages;
-    QHash<QString, QString> used;
+    // Returns the path of each icon by its name. The first theme that has the icon wins
     const auto read = [&themes](KIconLoader::Context context) {
         QHash<QString, QString> found;
         for (const auto &theme : themes) {
@@ -114,7 +124,7 @@ Pages readThemes(const Themes &themes)
         }
         return found;
     };
-    used = read(KIconLoader::Any);
+    const QHash<QString, QString> used = read(KIconLoader::Any);
     pages[AllIcons] = used.values();
     for (const auto context : {KIconLoader::MimeType,
                                KIconLoader::Device,
@@ -127,7 +137,8 @@ Pages readThemes(const Themes &themes)
                                KIconLoader::Place}) {
         QStringList names = read(context).keys();
         if (context == KIconLoader::Place) {
-            // A theme may keep all its icons in this context, the themes below it know better
+            // Some themes have all their icons in this context. Leave out those that belong to another page in the themes
+            // they inherit from
             QSet<QString> elsewhere;
             for (const int other : {KIconLoader::MimeType, KIconLoader::Device, KIconLoader::Application}) {
                 for (const QString &path : std::as_const(pages[other])) {
@@ -138,7 +149,7 @@ Pages readThemes(const Themes &themes)
                 return elsewhere.contains(name);
             });
         }
-        // the picture is of the theme that is really used, whatever context it has there
+        // Show the icon that KDE really uses for this name, even if its theme has it in another context
         for (QString &name : names) {
             name = used.value(name);
         }
@@ -150,7 +161,7 @@ Pages readThemes(const Themes &themes)
     return pages;
 }
 
-/** What has been read, until the icons change. */
+/** What readThemes() has found. It stays until the icons change. */
 struct Cache {
     Themes themes;
     Pages pages;
@@ -158,7 +169,7 @@ struct Cache {
 Q_GLOBAL_STATIC(Cache, cache)
 }
 
-/** The names are many, so a picture is loaded when it is seen and not all of them at once. */
+/** The icons of a page. There are thousands of them, so a picture is loaded only when it becomes visible. */
 class VbdIconModel : public QAbstractListModel
 {
 public:
@@ -167,7 +178,13 @@ public:
     struct Item {
         QString name;
         QString path;
-        bool file; // a picture and not an icon of the theme
+        bool isFile; // a picture from the disk and not an icon of the theme
+
+        /** The name of an icon or the path of a picture. */
+        QString icon() const
+        {
+            return isFile ? path : name;
+        }
     };
 
     void setItems(const QList<Item> &items)
@@ -191,11 +208,11 @@ public:
         case Qt::AccessibleTextRole:
             return item.name;
         case Qt::ToolTipRole:
-            return item.file ? item.path : item.name;
+            return item.icon();
         case PathRole:
             return item.path;
         case IconRole:
-            return item.file ? item.path : item.name;
+            return item.icon();
         default:
             return {};
         }
@@ -204,14 +221,14 @@ public:
     int rowOf(const QString &icon) const
     {
         for (int i = 0; i < m_items.size(); ++i) {
-            if ((m_items.at(i).file ? m_items.at(i).path : m_items.at(i).name) == icon) {
+            if (m_items.at(i).icon() == icon) {
                 return i;
             }
         }
         return -1;
     }
 
-    /** Null until it is loaded, then dataChanged() comes. */
+    /** Returns a null picture while it is not loaded yet. The model sends dataChanged() when it is. */
     QPixmap picture(int row, qreal ratio)
     {
         const QString &path = m_items.at(row).path;
@@ -238,12 +255,13 @@ public:
     }
 
 private:
+    /** Loads what is wanted in small parts, so that the window can react in between. */
     void load()
     {
         QElapsedTimer time;
         time.start();
-        while (!m_wanted.isEmpty() && time.elapsed() < 10) {
-            const int row = m_wanted.takeLast(); // what has come into sight last is still there
+        while (!m_wanted.isEmpty() && time.elapsed() < 10 /* ms */) {
+            const int row = m_wanted.takeLast(); // the last one is most likely still visible
             const QString path = m_items.at(row).path;
             QPixmap picture =
                 KIconLoader::global()
@@ -253,7 +271,7 @@ private:
             Q_EMIT dataChanged(index(row), index(row));
         }
         if (m_wanted.size() > 200) {
-            m_wanted.remove(0, m_wanted.size() - 200); // scrolled away, painting asks for them again
+            m_wanted.remove(0, m_wanted.size() - 200); // these are no longer visible. If they are, paint() asks for them again
         }
         if (!m_wanted.isEmpty()) {
             QTimer::singleShot(0, this, &VbdIconModel::load);
@@ -262,12 +280,15 @@ private:
 
     QList<Item> m_items;
     QHash<QString, QPixmap> m_pictures;
-    QList<int> m_wanted;
+    QList<int> m_wanted; // the rows whose pictures have to be loaded
     qreal m_ratio = 1;
 };
 
 namespace
 {
+/** The property of the view that says whether to show the focus. It is only shown to those who use the keyboard. */
+constexpr char RingProperty[] = "_vbd_ring";
+
 class IconDelegate : public QStyledItemDelegate
 {
 public:
@@ -301,24 +322,7 @@ public:
         }
         painter->setFont(pixelFont(m_view, 11));
         painter->setPen(VbdMenu::tint(m_view, current || hover ? 1 : 0.7));
-        // The names are long and differ at the end: two lines, and only then dots
-        const int width = cell.width() - 8;
-        const QString name = index.data().toString();
-        QTextLayout text(name, painter->font());
-        QTextOption wrap(Qt::AlignHCenter);
-        wrap.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        text.setTextOption(wrap);
-        text.beginLayout();
-        QTextLine first = text.createLine();
-        first.setLineWidth(width);
-        const int length = first.textLength();
-        text.endLayout();
-        QRect line(cell.left() + 4, cell.top() + 10 + IconSize + 6, width, 15);
-        painter->drawText(line, Qt::AlignCenter, name.left(length));
-        if (length < name.size()) {
-            line.translate(0, 14);
-            painter->drawText(line, Qt::AlignCenter, painter->fontMetrics().elidedText(name.mid(length), Qt::ElideMiddle, width));
-        }
+        paintName(painter, QRect(cell.left() + 4, cell.top() + 10 + IconSize + 6, cell.width() - 8, 15), index.data().toString());
         if (current) {
             QPixmap mark = QIcon::fromTheme(QStringLiteral("dialog-ok")).pixmap(QSize(16, 16), m_view->devicePixelRatioF());
             QPainter ink(&mark);
@@ -327,18 +331,41 @@ public:
             ink.end();
             painter->drawPixmap(QStyle::visualRect(option.direction, cell, QRect(cell.right() - 19, cell.top() + 4, 16, 16)).topLeft(), mark);
         }
-        if (m_view->property("_vbd_ring").toBool() && m_view->hasFocus() && index == m_view->currentIndex()) {
+        if (m_view->property(RingProperty).toBool() && m_view->hasFocus() && index == m_view->currentIndex()) {
             VbdMenu::plate(painter, cell, 6, Qt::transparent, VbdMenu::styleColor("BorderFocus", m_view->palette().color(QPalette::Highlight)), 2);
         }
         painter->restore();
     }
 
 private:
+    /**
+     * Paints \a name in two lines, the first one at \a line. Only the second line is shortened, in the middle: many names are
+     * long and differ only at the end.
+     */
+    static void paintName(QPainter *painter, QRect line, const QString &name)
+    {
+        QTextLayout text(name, painter->font());
+        QTextOption wrap(Qt::AlignHCenter);
+        wrap.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        text.setTextOption(wrap);
+        text.beginLayout();
+        QTextLine first = text.createLine();
+        first.setLineWidth(line.width());
+        const int length = first.textLength();
+        text.endLayout();
+        painter->drawText(line, Qt::AlignCenter, name.left(length));
+        if (length < name.size()) {
+            line.translate(0, 14);
+            painter->drawText(line, Qt::AlignCenter, painter->fontMetrics().elidedText(name.mid(length), Qt::ElideMiddle, line.width()));
+        }
+    }
+
     QListView *m_view;
     VbdIconModel *m_model;
     const QString m_current;
 };
 
+/** Where the size of the window and the recent icons are saved. */
 KConfigGroup state()
 {
     return KConfigGroup(KSharedConfig::openStateConfig(), QStringLiteral("IconWindow"));
@@ -365,30 +392,49 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
     , m_nav(new QButtonGroup(this))
     , m_model(new VbdIconModel(this))
 {
-    const bool ownHeader = hasOwnHeader();
     setWindowTitle(markedTitle(i18nc("@title:window", "Choose an Icon")));
     if (QFileInfo(m_current).isAbsolute()) {
         m_recent.removeAll(m_current);
-        m_recent.prepend(m_current); // or it could not be seen anywhere
+        m_recent.prepend(m_current); // no other page shows a picture from the disk
     }
     m_recent.removeIf([](const QString &icon) {
         return QFileInfo(icon).isAbsolute() && !QFileInfo::exists(icon);
     });
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
+    KIconLoader::global()->iconPath(QStringLiteral("folder"), -IconSize, true); // KIconLoader loads the themes at the first question
+    auto *layout = bareLayout<QVBoxLayout>(this);
+    addHeader(layout);
+    auto *body = new QHBoxLayout;
+    body->setContentsMargins(8, 0, 8, 8);
+    body->setSpacing(8);
+    addSidebar(body, reset);
+    addIcons(body);
+    layout->addLayout(body, 1);
 
+    connect(m_nav, &QButtonGroup::idClicked, this, &VbdIconDialog::showPage);
+    connect(m_kinds->group(), &QButtonGroup::idClicked, this, &VbdIconDialog::fill);
+    connect(m_search, &QLineEdit::textChanged, this, &VbdIconDialog::fill);
+    connect(m_view, &QAbstractItemView::clicked, this, [this](const QModelIndex &index) {
+        take(index.data(IconRole).toString());
+    });
+
+    setMinimumSize(520, 420);
+    resize(820, 620);
+    create();
+    KWindowConfig::restoreWindowSize(windowHandle(), state());
+    resize(windowHandle()->size());
+    m_search->setFocus();
+    readIcons();
+}
+
+void VbdIconDialog::addHeader(QVBoxLayout *layout)
+{
     auto *header = new Header(this);
     header->setFixedHeight(46);
     auto *headerLayout = new QHBoxLayout(header);
     headerLayout->setContentsMargins(8, 0, 6, 0);
     headerLayout->setSpacing(0);
-    m_search = new QLineEdit(header);
-    m_search->setPlaceholderText(i18nc("@info:placeholder", "Search icons"));
-    m_search->setAccessibleName(m_search->placeholderText());
-    m_search->setClearButtonEnabled(true);
-    m_search->addAction(QIcon::fromTheme(QStringLiteral("search")), QLineEdit::LeadingPosition);
+    m_search = createSearchField(i18nc("@info:placeholder", "Search icons"), header);
     m_search->setFixedWidth(SidebarWidth);
     m_search->installEventFilter(this);
     headerLayout->addWidget(m_search);
@@ -396,33 +442,28 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
     m_title = new QLabel(header);
     m_title->setFont(pixelFont(this, 15, QFont::DemiBold));
     headerLayout->addWidget(m_title, 1);
-    if (ownHeader) {
-        auto *close = new CloseButton(header);
-        close->setAccessibleName(i18nc("@action:button", "Close"));
-        connect(close, &QAbstractButton::clicked, this, &QWidget::close);
-        headerLayout->addWidget(close);
-    }
+    addCloseButton(headerLayout, this, &QWidget::close);
     layout->addWidget(header);
+}
 
-    auto *body = new QHBoxLayout;
-    body->setContentsMargins(8, 0, 8, 8);
-    body->setSpacing(8);
+/** The list of pages and the buttons below it. */
+void VbdIconDialog::addSidebar(QHBoxLayout *body, const std::function<void()> &reset)
+{
     auto *card = new Card(this);
     card->setFixedWidth(SidebarWidth);
     auto *cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(4, 4, 4, 4);
     cardLayout->setSpacing(0);
-    const auto page = [&](int id, const QString &title, const char *icon) {
+    const auto addPage = [&](int id, const QString &title, const char *icon) {
         auto *button = new NavButton(title, QLatin1String(icon), card);
         m_nav->addButton(button);
         m_nav->setId(button, id);
         cardLayout->addWidget(button);
     };
-    KIconLoader::global()->iconPath(QStringLiteral("folder"), -IconSize, true); // it knows no themes before the first question
     if (!m_recent.isEmpty()) {
-        page(Recent, i18nc("@title:group of icons", "Recent"), "document-open-recent");
+        addPage(Recent, i18nc("@title:group of icons", "Recent"), "document-open-recent");
     }
-    page(All, i18nc("@title:group of icons", "All icons"), "view-list-icons");
+    addPage(All, i18nc("@title:group of icons", "All icons"), "view-list-icons");
     const struct {
         KIconLoader::Context context;
         QString title;
@@ -438,11 +479,11 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
                  {KIconLoader::Emote, i18nc("@title:group of icons", "Faces"), "help-donate"}};
     for (const auto &context : contexts) {
         if (KIconLoader::global()->hasContext(context.context)) {
-            page(context.context, context.title, context.icon);
+            addPage(context.context, context.title, context.icon);
         }
     }
     if (!paths(Other).isEmpty()) {
-        page(Other, i18nc("@title:group of icons", "Other"), "view-more-horizontal-symbolic");
+        addPage(Other, i18nc("@title:group of icons", "Other"), "view-more-horizontal-symbolic");
     }
     cardLayout->addStretch(1);
     if (reset) {
@@ -456,12 +497,16 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
         cardLayout->addWidget(usual);
         cardLayout->addSpacing(4);
     }
-    auto *own = new FootButton(i18nc("@action:button choose a file", "Browse…"), card);
-    own->setToolTip(i18nc("@info:tooltip", "Take a picture from the disk"));
-    connect(own, &QAbstractButton::clicked, this, &VbdIconDialog::browse);
-    cardLayout->addWidget(own);
+    auto *browseButton = new FootButton(i18nc("@action:button choose a file", "Browse…"), card);
+    browseButton->setToolTip(i18nc("@info:tooltip", "Take a picture from the disk"));
+    connect(browseButton, &QAbstractButton::clicked, this, &VbdIconDialog::browse);
+    cardLayout->addWidget(browseButton);
     body->addWidget(card);
+}
 
+/** The icons of the current page and the choice of their kind above them. */
+void VbdIconDialog::addIcons(QHBoxLayout *body)
+{
     auto *content = new QWidget(this);
     content->setMaximumWidth(GridWidth);
     auto *contentLayout = new QVBoxLayout(content);
@@ -476,7 +521,7 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
     m_kinds->group()->button(AnyKind)->setChecked(true);
     m_kinds->setAccessibleName(i18nc("@label", "Kind of icons"));
     QSizePolicy policy = m_kinds->sizePolicy();
-    policy.setRetainSizeWhenHidden(true); // the grid does not jump
+    policy.setRetainSizeWhenHidden(true); // or the icons would move up when it is hidden
     policy.setHorizontalPolicy(QSizePolicy::Fixed);
     m_kinds->setSizePolicy(policy);
     top->addWidget(m_kinds);
@@ -497,7 +542,7 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
     m_view->setSelectionMode(QAbstractItemView::SingleSelection);
     m_view->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_view->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn); // the width of the cells does not depend on their number
+    m_view->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn); // so that the cells are equally wide on every page
     m_view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_view->setMouseTracking(true);
     m_view->setAccessibleName(i18nc("@label", "Icons"));
@@ -507,29 +552,17 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
     m_view->viewport()->installEventFilter(this);
     contentLayout->addWidget(m_view, 1);
     body->addWidget(content, 1000);
-    body->addStretch(1); // in a wide window the rest is empty, not shared
-    layout->addLayout(body, 1);
+    body->addStretch(1); // takes the rest of a wide window
+}
 
-    connect(m_nav, &QButtonGroup::idClicked, this, &VbdIconDialog::showPage);
-    connect(m_kinds->group(), &QButtonGroup::idClicked, this, &VbdIconDialog::fill);
-    connect(m_search, &QLineEdit::textChanged, this, &VbdIconDialog::fill);
-    connect(m_view, &QAbstractItemView::clicked, this, [this](const QModelIndex &index) {
-        take(index.data(IconRole).toString());
-    });
-
-    setMinimumSize(520, 420);
-    resize(820, 620);
-    create();
-    KWindowConfig::restoreWindowSize(windowHandle(), state());
-    resize(windowHandle()->size());
-    m_search->setFocus();
-
+void VbdIconDialog::readIcons()
+{
     if (!cache->pages.isEmpty()) {
         showFirst();
         return;
     }
     if (m_recent.contains(m_current)) {
-        showPage(Recent);
+        showPage(Recent); // this page does not need the themes
     }
     connect(KIconLoader::global(), &KIconLoader::iconChanged, qApp, [] {
         cache->pages.clear();
@@ -538,7 +571,8 @@ VbdIconDialog::VbdIconDialog(QWidget *parent, const QString &current, std::funct
     QtConcurrent::run(readThemes, cache->themes).then(this, [this](const Pages &pages) {
         cache->pages = pages;
         m_paths.clear();
-        if (m_nav->checkedId() == -1 && m_search->text().isEmpty()) {
+        const bool untouched = m_nav->checkedId() == -1 && m_search->text().isEmpty();
+        if (untouched) {
             showFirst();
         } else {
             fill();
@@ -585,7 +619,7 @@ const QStringList &VbdIconDialog::paths(int page)
             }
         }
     } else if (page == Other) {
-        // pictures that lie next to the themes, without a context
+        // Some programs put their pictures beside the themes, and these have no context
         const auto places = KIconLoader::global()->searchPaths();
         for (const QString &place : places) {
             const auto dirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, place, QStandardPaths::LocateDirectory);
@@ -617,14 +651,14 @@ void VbdIconDialog::showPage(int page)
 void VbdIconDialog::fill()
 {
     const QStringList words = m_search->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    QList<VbdIconModel::Item> items, begin;
+    QList<VbdIconModel::Item> items;
+    QList<VbdIconModel::Item> bestItems; // their names begin with the first word, so they come first
     bool regular = false, oneColor = false;
     const int kind = m_kinds->group()->checkedId();
     const auto collect = [&](int page) {
         for (const QString &path : paths(page)) {
-            // the theme gives the name, any other picture is known by its place
-            const bool file = page == Other || (page == Recent && m_recent.contains(path));
-            const VbdIconModel::Item item{baseName(path), path, file};
+            const bool isFile = page == Other || (page == Recent && m_recent.contains(path));
+            const VbdIconModel::Item item{baseName(path), path, isFile};
             if (!std::all_of(words.cbegin(), words.cend(), [&item](const QString &word) {
                     return item.name.contains(word, Qt::CaseInsensitive);
                 })) {
@@ -635,7 +669,7 @@ void VbdIconDialog::fill()
             if ((kind == Regular && symbolic) || (kind == OneColor && !symbolic)) {
                 continue;
             }
-            (!words.isEmpty() && item.name.startsWith(words.first(), Qt::CaseInsensitive) ? begin : items) << item;
+            (!words.isEmpty() && item.name.startsWith(words.first(), Qt::CaseInsensitive) ? bestItems : items) << item;
         }
     };
     if (words.isEmpty()) {
@@ -646,18 +680,20 @@ void VbdIconDialog::fill()
         collect(Other);
         m_title->setText(i18nc("@title", "Search"));
     }
-    if (kind != AnyKind && !(regular && oneColor) && begin.isEmpty() && items.isEmpty() && (regular || oneColor)) {
-        m_kinds->group()->button(AnyKind)->setChecked(true); // the switch is hidden here, it must not hide the icons
+    if (regular != oneColor && bestItems.isEmpty() && items.isEmpty()) {
+        // All icons here are of the kind that is not chosen. The buttons for the kind will be hidden, so the user could not
+        // find out why there are no icons
+        m_kinds->group()->button(AnyKind)->setChecked(true);
         fill();
         return;
     }
     m_kinds->setVisible(regular && oneColor);
-    // clicking the page once more leaves the search
+    // During a search no page is marked. A click on the last one leads back to it
     m_nav->setExclusive(false);
     m_nav->button(m_page)->setChecked(words.isEmpty());
     m_nav->setExclusive(true);
-    m_model->setItems(begin + items);
-    m_nothing->setVisible(m_model->rowCount() == 0 && !cache->pages.isEmpty()); // or they are still being read
+    m_model->setItems(bestItems + items);
+    m_nothing->setVisible(m_model->rowCount() == 0 && !cache->pages.isEmpty()); // without the pages the icons are still being read
     const int row = words.isEmpty() ? m_model->rowOf(m_current) : -1;
     if (row >= 0) {
         m_view->setCurrentIndex(m_model->index(row));
@@ -706,7 +742,7 @@ void VbdIconDialog::keyPressEvent(QKeyEvent *event)
         return;
     }
     if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-        return; // QDialog would press the first button it finds
+        return; // or QDialog would click some button
     }
     QDialog::keyPressEvent(event);
 }
@@ -714,24 +750,10 @@ void VbdIconDialog::keyPressEvent(QKeyEvent *event)
 bool VbdIconDialog::eventFilter(QObject *object, QEvent *event)
 {
     if (object == m_view->viewport() && event->type() == QEvent::Resize) {
-        // the cells share the whole width
-        const int width = m_view->viewport()->width() - 1;
-        const QSize cell(width / qMax(1, width / CellWidth), CellHeight);
-        if (cell != m_view->gridSize()) {
-            // the rows are different ones now, what was in sight stays there
-            const QModelIndex current = m_view->currentIndex();
-            const bool seen = current.isValid() && m_view->viewport()->rect().intersects(m_view->visualRect(current));
-            const QPersistentModelIndex keep = seen ? current : m_view->indexAt(QPoint(m_view->viewport()->width() / 2, CellHeight / 2));
-            m_view->setGridSize(cell);
-            QTimer::singleShot(0, m_view, [this, keep, seen] {
-                if (keep.isValid()) {
-                    m_view->scrollTo(keep, seen ? QAbstractItemView::PositionAtCenter : QAbstractItemView::PositionAtTop);
-                }
-            });
-        }
+        fitCells();
     } else if (object == m_view && event->type() == QEvent::FocusIn) {
         const auto reason = static_cast<QFocusEvent *>(event)->reason();
-        m_view->setProperty("_vbd_ring", reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason);
+        m_view->setProperty(RingProperty, reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason);
         if (!m_view->currentIndex().isValid() && m_model->rowCount()) {
             m_view->setCurrentIndex(m_model->index(0));
         }
@@ -740,7 +762,7 @@ bool VbdIconDialog::eventFilter(QObject *object, QEvent *event)
         const int key = static_cast<QKeyEvent *>(event)->key();
         const bool enter = key == Qt::Key_Return || key == Qt::Key_Enter;
         if (object == m_view) {
-            m_view->setProperty("_vbd_ring", true);
+            m_view->setProperty(RingProperty, true);
             if (enter || key == Qt::Key_Space) {
                 take(m_view->currentIndex().data(IconRole).toString());
                 return true;
@@ -759,6 +781,27 @@ bool VbdIconDialog::eventFilter(QObject *object, QEvent *event)
         }
     }
     return QDialog::eventFilter(object, event);
+}
+
+/** Makes the cells a little wider, so that they fill the whole width. */
+void VbdIconDialog::fitCells()
+{
+    const int width = m_view->viewport()->width() - 1;
+    const QSize cell(width / qMax(1, width / CellWidth), CellHeight);
+    if (cell == m_view->gridSize()) {
+        return;
+    }
+    // With another number of icons in a row they all move. Scroll so that the current icon, or the one that was at the top,
+    // stays visible
+    const QModelIndex current = m_view->currentIndex();
+    const bool currentIsVisible = current.isValid() && m_view->viewport()->rect().intersects(m_view->visualRect(current));
+    const QPersistentModelIndex keep = currentIsVisible ? current : m_view->indexAt(QPoint(m_view->viewport()->width() / 2, CellHeight / 2));
+    m_view->setGridSize(cell);
+    QTimer::singleShot(0, m_view, [this, keep, currentIsVisible] {
+        if (keep.isValid()) {
+            m_view->scrollTo(keep, currentIsVisible ? QAbstractItemView::PositionAtCenter : QAbstractItemView::PositionAtTop);
+        }
+    });
 }
 
 #include "moc_vbdicondialog.cpp"
