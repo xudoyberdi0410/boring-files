@@ -574,6 +574,16 @@ inline void shareMarginWithScrollBar(QScrollArea *area, QLayout *layout)
     });
 }
 
+/** Adds \a column to \a layout. In a window wider than the maximum width of the column it stays in the middle. */
+inline void addCentered(QVBoxLayout *layout, QWidget *column)
+{
+    auto *line = new QHBoxLayout;
+    line->addStretch(1);
+    line->addWidget(column, 1000);
+    line->addStretch(1);
+    layout->addLayout(line, 1);
+}
+
 /** Deletes everything in \a layout. */
 inline void clearLayout(QLayout *layout)
 {

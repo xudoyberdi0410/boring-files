@@ -7,6 +7,7 @@
 #include "vbdopenwith.h"
 
 #include "settings/vbdsettingsrows.h"
+#include "settings/vbdwindowsize.h"
 
 #include <KApplicationTrader>
 #include <KAuthorized>
@@ -24,7 +25,6 @@
 #include <KSqueezedTextLabel>
 #include <KUrlCompletion>
 #include <KUrlRequester>
-#include <KWindowConfig>
 
 #include <QApplication>
 #include <QCollator>
@@ -32,7 +32,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QHelpEvent>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMimeDatabase>
@@ -47,19 +46,22 @@ using namespace VbdSettings;
 
 namespace
 {
-constexpr int AppHeight = 36, TitleHeight = 32, ColumnWidth = 640;
+constexpr int AppHeight = 36, TitleHeight = 32; // of the rows in the list
+constexpr int ColumnWidth = 640;
 enum Role {
     AppRole = Qt::UserRole,
-    NoteRole,
-    CommandRole
+    NoteRole, // the text at the end of the row
+    CommandRole // for the row that runs a command instead of an app
 };
 
+/** \a name may also be the path of a picture. */
 QIcon appIcon(const QString &name)
 {
     const QIcon icon = QDir::isAbsolutePath(name) ? QIcon(name) : QIcon::fromTheme(name);
     return icon.isNull() ? QIcon::fromTheme(QStringLiteral("application-x-executable")) : icon;
 }
 
+/** Paints the apps and the titles above them. The titles are the rows that cannot be selected. */
 class AppDelegate : public QStyledItemDelegate
 {
 public:
@@ -115,16 +117,11 @@ public:
         painter->restore();
     }
 
-    bool helpEvent(QHelpEvent *event, QAbstractItemView *view, const QStyleOptionViewItem &option, const QModelIndex &index) override
-    {
-        return QStyledItemDelegate::helpEvent(event, view, option, index);
-    }
-
 private:
     QListWidget *m_list;
 };
 
-/** How well an app fits the words: 0 is the best, -1 is not at all. */
+/** How well \a app fits the search. 0 is the best, 3 the worst, and -1 means that it does not fit. */
 int rank(const KService::Ptr &app, const QString &words)
 {
     const QString name = app->name();
@@ -148,8 +145,10 @@ int rank(const KService::Ptr &app, const QString &words)
 }
 
 /**
- * A type of its own for a file of no known type, or the app would open every such file.
- * KIO has the same code, but not in its public headers; the file is the one that KIO and GLib write.
+ * Creates a type for files with \a extension and returns its name, or an empty name and an \a error.
+ *
+ * All files of an unknown type share one type. If an app was chosen for that one, it would open all of them. KIO has the same
+ * code, but not in its public headers. The file is the same as the one that KIO and GLib write.
  */
 QString createType(const QString &extension, QString *error)
 {
@@ -182,7 +181,7 @@ QString createType(const QString &extension, QString *error)
     return type;
 }
 
-/** "PNG image" and the like, for the switch that remembers the choice */
+/** The text of the switch that saves the choice, for example "Always use it for this type: PNG image". */
 QString rememberText(const QString &mimeType, const QString &extension)
 {
     if (mimeType.isEmpty()) {
@@ -210,7 +209,46 @@ VbdOpenWithDialog::VbdOpenWithDialog(const QList<QUrl> &urls, const QString &mim
     setModal(true);
     setWindowTitle(markedTitle(i18nc("@title:window", "Open With")));
 
-    if (m_mimeType.isEmpty()) { // the same type for all the files, or none
+    findType(urls);
+    findApps();
+
+    auto *layout = bareLayout<QVBoxLayout>(this);
+    addHeader(layout, urls);
+    auto *column = new QWidget(this);
+    column->setMaximumWidth(ColumnWidth);
+    auto *columnLayout = new QVBoxLayout(column);
+    columnLayout->setContentsMargins(8, 0, 8, 12);
+    columnLayout->setSpacing(8);
+    addCentered(layout, column);
+
+    m_search = createSearchField(i18nc("@info:placeholder", "Search apps"), column);
+    m_search->installEventFilter(this);
+    connect(m_search, &QLineEdit::textChanged, this, &VbdOpenWithDialog::fill);
+    columnLayout->addWidget(m_search);
+    addList(columnLayout);
+    addRows(columnLayout, urls.isEmpty());
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Open | QDialogButtonBox::Cancel, column);
+    m_open = buttons->button(QDialogButtonBox::Open);
+    m_open->setText(urls.isEmpty() ? i18nc("@action:button an app", "Choose") : i18nc("@action:button", "Open"));
+    m_open->setDefault(true);
+    connect(buttons, &QDialogButtonBox::accepted, this, &VbdOpenWithDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    columnLayout->addWidget(buttons);
+
+    fill();
+    m_search->setFocus();
+
+    setMinimumSize(400, 480);
+    resize(520, 640);
+    create();
+    restoreWindowSize(this, QStringLiteral("OpenWithWindow"));
+}
+
+/** Finds out the type of the files. It stays empty when they have different types or when it is not known. */
+void VbdOpenWithDialog::findType(const QList<QUrl> &urls)
+{
+    if (m_mimeType.isEmpty()) {
         for (const QUrl &url : urls) {
             const QString type = QMimeDatabase().mimeTypeForUrl(url).name();
             if (!m_mimeType.isEmpty() && type != m_mimeType) {
@@ -228,15 +266,23 @@ VbdOpenWithDialog::VbdOpenWithDialog(const QList<QUrl> &urls, const QString &mim
             m_extension = extension;
         }
     }
+}
+
+void VbdOpenWithDialog::findApps()
+{
     if (!m_mimeType.isEmpty()) {
         m_suggested = KApplicationTrader::queryByMimeType(m_mimeType, [](const KService::Ptr &app) {
             return !app->exec().isEmpty();
         });
-        // Okular and others have a hidden entry for each kind of file, all with one name
+        // Some apps, for example Okular, have a hidden entry for each type of file, and all entries have the same name
         QSet<QString> seen;
         m_suggested.removeIf([&seen](const KService::Ptr &app) {
             const QString key = app->name() + QLatin1Char('\n') + KIO::DesktopExecParser::executableName(app->exec());
-            return std::exchange(seen, seen + QSet<QString>{key}).contains(key);
+            if (seen.contains(key)) {
+                return true;
+            }
+            seen.insert(key);
+            return false;
         });
     }
     m_others = KApplicationTrader::query([this](const KService::Ptr &app) {
@@ -249,11 +295,10 @@ VbdOpenWithDialog::VbdOpenWithDialog(const QList<QUrl> &urls, const QString &mim
     std::sort(m_others.begin(), m_others.end(), [&collator](const KService::Ptr &a, const KService::Ptr &b) {
         return collator.compare(a->name(), b->name()) < 0;
     });
+}
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-
+void VbdOpenWithDialog::addHeader(QVBoxLayout *layout, const QList<QUrl> &urls)
+{
     auto *header = new Header(this);
     header->setFixedHeight(46);
     auto *headerLayout = new QHBoxLayout(header);
@@ -261,43 +306,23 @@ VbdOpenWithDialog::VbdOpenWithDialog(const QList<QUrl> &urls, const QString &mim
     auto *title = new KSqueezedTextLabel(header);
     title->setTextElideMode(Qt::ElideMiddle);
     title->setFont(pixelFont(this, 15, QFont::DemiBold));
-    title->setText(
-        urls.count() == 1
-            ? i18nc("@title %1 is a file name", "Open “%1” with", urls.first().fileName().isEmpty() ? urls.first().toDisplayString() : urls.first().fileName())
-            : urls.isEmpty() ? i18nc("@title", "Choose an app")
-                             : i18ncp("@title", "Open %1 file with", "Open %1 files with", urls.count()));
+    if (urls.isEmpty()) {
+        title->setText(i18nc("@title", "Choose an app"));
+    } else if (urls.count() == 1) {
+        const QString name = urls.first().fileName();
+        title->setText(i18nc("@title %1 is a file name", "Open “%1” with", name.isEmpty() ? urls.first().toDisplayString() : name));
+    } else {
+        title->setText(i18ncp("@title", "Open %1 file with", "Open %1 files with", urls.count()));
+    }
     title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     headerLayout->addWidget(title, 1);
-    if (hasOwnHeader()) {
-        auto *close = new CloseButton(header);
-        close->setAccessibleName(i18nc("@action:button", "Close"));
-        connect(close, &QAbstractButton::clicked, this, &QDialog::reject);
-        headerLayout->addWidget(close);
-    }
+    addCloseButton(headerLayout, this, &QDialog::reject);
     layout->addWidget(header);
+}
 
-    // in a wide window the contents stay in a column
-    auto *column = new QWidget(this);
-    column->setMaximumWidth(ColumnWidth);
-    auto *columnLayout = new QVBoxLayout(column);
-    columnLayout->setContentsMargins(8, 0, 8, 12);
-    columnLayout->setSpacing(8);
-    auto *center = new QHBoxLayout;
-    center->addStretch(1);
-    center->addWidget(column, 1000);
-    center->addStretch(1);
-    layout->addLayout(center, 1);
-
-    m_search = new QLineEdit(column);
-    m_search->setPlaceholderText(i18nc("@info:placeholder", "Search apps"));
-    m_search->setAccessibleName(m_search->placeholderText());
-    m_search->setClearButtonEnabled(true);
-    m_search->addAction(QIcon::fromTheme(QStringLiteral("search")), QLineEdit::LeadingPosition);
-    m_search->installEventFilter(this);
-    connect(m_search, &QLineEdit::textChanged, this, &VbdOpenWithDialog::fill);
-    columnLayout->addWidget(m_search);
-
-    auto *card = new Card(column);
+void VbdOpenWithDialog::addList(QVBoxLayout *layout)
+{
+    auto *card = new Card(this);
     auto *cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(4, 4, 4, 4);
     cardLayout->setSpacing(0);
@@ -323,71 +348,49 @@ VbdOpenWithDialog::VbdOpenWithDialog(const QList<QUrl> &urls, const QString &mim
     m_nothing = nothing;
     cardLayout->addWidget(m_nothing, 1);
     cardLayout->addWidget(m_list, 1);
-    columnLayout->addWidget(card, 1);
+    layout->addWidget(card, 1);
+}
 
+/** Adds the switch that saves the choice, and the options. With \a onlyChoose there is no file to open, so it is always saved. */
+void VbdOpenWithDialog::addRows(QVBoxLayout *layout, bool onlyChoose)
+{
     auto *rows = new QVBoxLayout;
     rows->setSpacing(0);
     if (!m_mimeType.isEmpty() || !m_extension.isEmpty()) {
-        m_remember = new Toggle(column);
+        m_remember = new Toggle(this);
         auto *row = new Row(rememberText(m_mimeType, m_extension), {}, m_remember);
         rows->addWidget(row);
-        if (urls.isEmpty()) { // nothing to open, the choice is all that is wanted
+        if (onlyChoose) {
             m_remember->setChecked(true);
             row->hide();
         }
     }
-    m_options = createOptions();
-    if (m_options) {
-        m_options->hide();
-        rows->addWidget(m_options);
-        m_more = new LineButton(i18nc("@action:button", "More options"), {}, column);
-        m_more->centered = true;
-        m_more->setCheckable(true);
-        connect(m_more, &QAbstractButton::toggled, this, [this](bool on) {
-            m_more->setText(on ? i18nc("@action:button", "Fewer options") : i18nc("@action:button", "More options"));
-            m_options->setVisible(on);
-        });
+    if (QWidget *options = createOptions()) {
+        options->hide();
+        rows->addWidget(options);
+        auto *more = createMoreButton(i18nc("@action:button", "More options"), i18nc("@action:button", "Fewer options"), this);
+        connect(more, &QAbstractButton::toggled, options, &QWidget::setVisible);
         rows->addSpacing(4);
-        rows->addWidget(m_more);
+        rows->addWidget(more);
     }
-    columnLayout->addLayout(rows);
-
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Open | QDialogButtonBox::Cancel, column);
-    m_open = buttons->button(QDialogButtonBox::Open);
-    m_open->setText(urls.isEmpty() ? i18nc("@action:button an app", "Choose") : i18nc("@action:button", "Open"));
-    m_open->setDefault(true);
-    connect(buttons, &QDialogButtonBox::accepted, this, &VbdOpenWithDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    columnLayout->addWidget(buttons);
-
-    fill();
-    m_search->setFocus();
-
-    setMinimumSize(400, 480);
-    resize(520, 640);
-    create();
-    KWindowConfig::restoreWindowSize(windowHandle(), KConfigGroup(KSharedConfig::openStateConfig(), QStringLiteral("OpenWithWindow")));
-    resize(windowHandle()->size());
+    layout->addLayout(rows);
 }
 
 VbdOpenWithDialog::~VbdOpenWithDialog()
 {
-    KConfigGroup size(KSharedConfig::openStateConfig(), QStringLiteral("OpenWithWindow"));
-    KWindowConfig::saveWindowSize(windowHandle(), size);
+    saveWindowSize(this, QStringLiteral("OpenWithWindow"));
 }
 
 QWidget *VbdOpenWithDialog::createOptions()
 {
-    const bool shell = KAuthorized::authorize(KAuthorized::SHELL_ACCESS);
-    const bool discover = !m_mimeType.isEmpty() && KService::serviceByDesktopName(QStringLiteral("org.kde.discover"));
-    if (!shell && !discover) {
+    const bool canRunCommands = KAuthorized::authorize(KAuthorized::SHELL_ACCESS);
+    const bool hasDiscover = !m_mimeType.isEmpty() && KService::serviceByDesktopName(QStringLiteral("org.kde.discover"));
+    if (!canRunCommands && !hasDiscover) {
         return nullptr;
     }
     auto *options = new QWidget(this);
-    auto *layout = new QVBoxLayout(options);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-    if (shell) {
+    auto *layout = bareLayout<QVBoxLayout>(options);
+    if (canRunCommands) {
         m_command = new KHistoryComboBox;
         m_command->setMaxCount(15);
         m_command->setDuplicatesEnabled(false);
@@ -403,7 +406,7 @@ QWidget *VbdOpenWithDialog::createOptions()
                                     "The file is added at the end. To put it elsewhere, write %f for one file, %F for several files,\n"
                                     "%u or %U for addresses, %d or %D for the folder."));
         connect(m_requester, &KUrlRequester::textChanged, this, [this](const QString &text) {
-            if (!text.isEmpty()) { // the command is used instead of an app
+            if (!text.isEmpty()) { // either a command or an app is used, never both
                 m_list->setCurrentItem(nullptr);
             }
             updateButton();
@@ -418,7 +421,7 @@ QWidget *VbdOpenWithDialog::createOptions()
         connect(m_terminal, &QAbstractButton::clicked, this, [this] {
             m_terminalTouched = true;
         });
-        // other terminals have no such option that we know of
+        // This option is only known for Konsole
         const KConfigGroup general(KSharedConfig::openConfig(), QStringLiteral("General"));
         if (general.readPathEntry("TerminalApplication", QStringLiteral("konsole")) == QLatin1String("konsole")) {
             m_keepOpen = new Toggle(options);
@@ -428,7 +431,7 @@ QWidget *VbdOpenWithDialog::createOptions()
             connect(m_terminal, &QAbstractButton::toggled, m_keepOpenRow, &QWidget::setVisible);
         }
     }
-    if (discover) {
+    if (hasDiscover) {
         auto *find = new LineButton(i18nc("@action:button", "Find more apps"), i18nc("@info the app store", "in Discover"), options);
         connect(find, &QAbstractButton::clicked, this, [this] {
             auto *job = new KIO::CommandLauncherJob(QStringLiteral("plasma-discover"), {QStringLiteral("--mime"), m_mimeType});
@@ -496,27 +499,38 @@ void VbdOpenWithDialog::fill()
                 item->setData(CommandRole, words);
             }
         }
-        int row = -1;
-        for (int i = 0; i < m_list->count() && before && words.isEmpty(); ++i) {
-            if (m_list->item(i)->data(AppRole).value<KService::Ptr>() == before) {
-                row = i;
-            }
-        }
-        const bool own = m_requester && !m_requester->text().isEmpty();
-        // nothing is chosen for the user when no app is known to open the file
-        for (int i = 0; i < m_list->count() && row < 0 && (words.isEmpty() ? !m_suggested.isEmpty() && !own : true); ++i) {
-            if (m_list->item(i)->flags() & Qt::ItemIsSelectable) {
-                row = i;
-            }
-        }
+        const int row = rowToSelect(words.isEmpty() ? before : KService::Ptr());
         m_list->setCurrentRow(row);
         if (row >= 0) {
-            m_list->scrollToItem(m_list->item(row <= 1 ? 0 : row));
+            m_list->scrollToItem(m_list->item(row <= 1 ? 0 : row)); // the title above the first app should be visible too
         }
     }
     m_nothing->setVisible(m_list->count() == 0);
     m_list->setVisible(m_list->count() > 0);
     slotCurrentChanged();
+}
+
+/** The row of \a previous, the app that was selected before, or else the first app. Returns -1 if nothing should be selected. */
+int VbdOpenWithDialog::rowToSelect(const KService::Ptr &previous) const
+{
+    for (int i = m_list->count() - 1; previous && i >= 0; --i) {
+        if (m_list->item(i)->data(AppRole).value<KService::Ptr>() == previous) {
+            return i;
+        }
+    }
+    if (m_search->text().trimmed().isEmpty()) {
+        // The first app is a good choice only if it is known to open the file, and if there is no command yet
+        const bool hasCommand = m_requester && !m_requester->text().isEmpty();
+        if (m_suggested.isEmpty() || hasCommand) {
+            return -1;
+        }
+    }
+    for (int i = 0; i < m_list->count(); ++i) {
+        if (m_list->item(i)->flags() & Qt::ItemIsSelectable) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 void VbdOpenWithDialog::step(int by)
@@ -536,7 +550,7 @@ void VbdOpenWithDialog::step(int by)
     if (row >= 0) {
         m_list->setCurrentRow(row);
         if (row <= 1) {
-            m_list->scrollToTop(); // together with the heading
+            m_list->scrollToTop(); // so that the title above the first app is visible too
         }
     }
 }
@@ -643,7 +657,7 @@ void VbdOpenWithHandler::promptUserForApplication(KJob *job, const QList<QUrl> &
 {
     QWidget *window = job ? KJobWidgets::window(job) : nullptr;
     if (auto *delegate = job ? qobject_cast<KDialogJobUiDelegate *>(job->uiDelegate()) : nullptr; delegate && !window) {
-        window = delegate->window(); // a window given to the constructor of the delegate only
+        window = delegate->window(); // KJobWidgets does not know the window if only the delegate got it
     }
     auto *dialog = new VbdOpenWithDialog(urls, mimeType, window ? window : QApplication::activeWindow());
     dialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -656,6 +670,7 @@ void VbdOpenWithHandler::promptUserForApplication(KJob *job, const QList<QUrl> &
 
 namespace
 {
+/** Makes delegates with \a base and gives them our handler. */
 class Factory : public KIO::JobUiDelegateFactory
 {
 public:
@@ -678,7 +693,8 @@ private:
     static KJobUiDelegate *withHandler(KJobUiDelegate *delegate)
     {
         auto *handler = new VbdOpenWithHandler;
-        // KIO takes the first handler among the children. The usual one goes below ours, not away: the delegate keeps a pointer to it
+        // KIO uses the first handler among the children of the delegate, so the usual one must not be a direct child any more.
+        // It cannot be deleted, because the delegate still has a pointer to it
         const auto usual = delegate->findChildren<KIO::OpenWithHandlerInterface *>(Qt::FindDirectChildrenOnly);
         for (auto *other : usual) {
             other->setParent(handler);
