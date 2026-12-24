@@ -70,18 +70,30 @@ PY
     busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
 }
 
-# folders take|forget: --default and its undo in mimeapps.list. We go in front of the earlier default in the same line
-# (ours.desktop;earlier.desktop), so taking us out again leaves exactly what was there, or what was chosen since.
-# Not with xdg-mime: it drops the earlier default, cannot remove an entry, and in Plasma may replace a symlink by a file.
+# folders take|forget: makes us the default program for folders in mimeapps.list, or takes that back.
+#
+# We go in front of the earlier default in the same line (ours.desktop;earlier.desktop). Taking us out again leaves
+# exactly what was there before, or what the user has chosen since.
+#
+# xdg-mime cannot do that: it drops the earlier default, has no way to remove an entry, and in Plasma it may replace a
+# symlink by a file.
 folders() {
     python3 - "$1" "${CONFIG}" "${DATA}/applications" "${ID}.desktop" "${STATE}" <<'PY'
 import os, re, sys
 from pathlib import Path
-action, config, data, ours, state = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], Path(sys.argv[5])
-main, header = config / "mimeapps.list", "[Default Applications]"
-added = state / "default-added"  # exists when we had to add the header (section) or the whole file (file)
-before = state / "default-before"  # written by older versions of this script, which replaced the line
-line = re.compile(r"(?m)^(inode/directory[ \t]*=[ \t]*)(.*)(\n|\Z)")
+
+action, ours = sys.argv[1], sys.argv[4]
+config, data, state = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[5])
+
+SECTION = "[Default Applications]"
+# Three groups: "inode/directory=", the programs, the end of the line
+FOLDER_LINE = re.compile(r"(?m)^(inode/directory[ \t]*=[ \t]*)(.*)(\n|\Z)")
+
+common_list = config / "mimeapps.list"
+# What we had to add to the common list: "section", or "file" when there was no list at all
+added = state / "default-added"
+# The earlier default, from older versions of this script: they replaced the line
+replaced = state / "default-before"
 
 def read(path):
     return path.read_bytes().decode(errors="surrogateescape") if path.exists() else ""
@@ -90,35 +102,50 @@ def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode(errors="surrogateescape"))  # keeps a symlink
 
-def defaults(text, change):
-    parts = re.split(r"(?m)^(?=\[)", text)
-    return "".join(change(p) if p.startswith(header) else p for p in parts)
+def sections(text):
+    return re.split(r"(?m)^(?=\[)", text)
 
-def without(m):
-    apps = m[2].split(";")
-    left = [a for a in apps if a.strip() != ours]
-    if left == apps:
-        return m[0]
-    return m[1] + ";".join(left) + m[3] if "".join(left).strip() else ""
+def change_defaults(text, change):
+    return "".join(change(s) if s.startswith(SECTION) else s for s in sections(text))
 
-def in_front(m):
-    return m[1] + ours + (";" + m[2] if m[2].strip() else "") + m[3]
+def without_us(line):
+    start, programs, end = line.groups()
+    before = programs.split(";")
+    after = [p for p in before if p.strip() != ours]
+    if after == before:
+        return line[0]
+    return start + ";".join(after) + end if "".join(after).strip() else ""
+
+def with_us_first(line):
+    start, programs, end = line.groups()
+    return start + ours + (";" + programs if programs.strip() else "") + end
+
+def without_empty_section(section):
+    content = section.removeprefix(SECTION)
+    return section if content.strip() else content.removeprefix("\n")
+
+def undo_older_version(text):
+    earlier = replaced.read_text().strip()
+    # xdg-mime has made the whole file: the earlier default came from the system and needs no line
+    made_by_xdg_mime = text == f"\n{SECTION}\ninode/directory={ours}\n"
+    if earlier and earlier != ours and not made_by_xdg_mime:
+        put_back = lambda line: line[0].replace(ours, earlier)
+        text = change_defaults(text, lambda section: FOLDER_LINE.sub(put_back, section))
+    elif ours in text:
+        # That version did not write down what it had added, so this is a guess: an empty file is of no use
+        added.write_text("section" if common_list.is_symlink() else "file")
+    replaced.unlink()
+    return text
 
 def forget(path):
     old = text = read(path)
-    if path == main and before.exists():
-        earlier = before.read_text().strip()
-        fresh = f"\n{header}\ninode/directory={ours}\n"  # xdg-mime found no file: the earlier default is one of the system
-        if earlier and earlier != ours and text != fresh:
-            text = defaults(text, lambda p: line.sub(lambda m: m[0].replace(ours, earlier), p))
-        elif ours in text:
-            added.write_text("section" if path.is_symlink() else "file")  # a guess, an empty file is of no use
-        before.unlink()
-    text = line.sub(without, text)
+    if path == common_list and replaced.exists():
+        text = undo_older_version(text)
+    text = FOLDER_LINE.sub(without_us, text)
     if text == old:
         return
-    if path == main and added.exists():
-        text = defaults(text, lambda p: p if p[len(header):].strip() else p[len(header):].removeprefix("\n"))
+    if path == common_list and added.exists():
+        text = change_defaults(text, without_empty_section)
         if added.read_text() == "file" and not text.strip():
             path.resolve().unlink()
             return
@@ -126,13 +153,14 @@ def forget(path):
 
 def take(path):
     text = read(path)
-    if any(line.search(p) for p in re.split(r"(?m)^(?=\[)", text) if p.startswith(header)):
-        write(path, defaults(text, lambda p: line.sub(in_front, p)))
-    elif path == main:
+    if any(FOLDER_LINE.search(s) for s in sections(text) if s.startswith(SECTION)):
+        write(path, change_defaults(text, lambda section: FOLDER_LINE.sub(with_us_first, section)))
+    elif path == common_list:  # a list for one desktop only is left alone when it says nothing about folders
         if not re.search(r"(?m)^\[Default Applications\]", text):
             added.write_text("section" if path.exists() else "file")
-            text = f"{header}\n{text}"
-        write(path, re.sub(r"(?m)^\[Default Applications\].*", lambda m: f"{m[0]}\ninode/directory={ours}", text, count=1))
+            text = f"{SECTION}\n{text}"
+        add_line = lambda header: f"{header[0]}\ninode/directory={ours}"
+        write(path, re.sub(r"(?m)^\[Default Applications\].*", add_line, text, count=1))
 
 try:
     for path in [*config.glob("*mimeapps.list"), *data.glob("*mimeapps.list")]:
@@ -141,7 +169,7 @@ try:
         # A list for this desktop only, such as hyprland-mimeapps.list, wins over the common one
         for desktop in filter(None, os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")):
             take(config / f"{desktop}-mimeapps.list")
-        take(main)
+        take(common_list)
 except OSError as error:
     print(f"   The default program for folders could not be changed: {error}", file=sys.stderr)
 PY
@@ -219,12 +247,12 @@ rm -rf "${OPT}.old"
 echo "${THEME}" > "${STATE}/theme"
 
 ln -sfn "${OPT}/boring-files" "${BIN}"
-# A program in the home folder that names inode/directory comes before those of the system and becomes the default by
-# itself where nothing else is set, in Hyprland for example. So it is only named after --default. Until then Open With has
-# us in the list of all programs. Setting the old program as the default instead would also override the one of Plasma.
-mime=()
-if [[ -z "${DEFAULT}" && ! -e "${SERVICE}" ]]; then mime=(-e '/^MimeType=/d'); fi
-sed -e "s|^Exec=boring-files|Exec=${OPT}/boring-files|" "${mime[@]}" "${OPT}/share/applications/${ID}.desktop" > "${DESKTOP}"
+# Without --default the menu entry does not say that it opens folders. Programs in the home folder come before those of the
+# system, so where no default is set (in Hyprland, for example) we would become it unasked. "Open With" still has us in the
+# list of all programs. Setting the old program as the default would not help: that also overrides the one of Plasma.
+hide_mime=()
+if [[ -z "${DEFAULT}" && ! -e "${SERVICE}" ]]; then hide_mime=(-e '/^MimeType=/d'); fi
+sed -e "s|^Exec=boring-files|Exec=${OPT}/boring-files|" "${hide_mime[@]}" "${OPT}/share/applications/${ID}.desktop" > "${DESKTOP}"
 for icon in "${OPT}"/share/icons/hicolor/*/apps/"${ID}.png"; do
     install -Dm644 "${icon}" "${DATA}/icons/${icon#"${OPT}/share/icons/"}"
 done
