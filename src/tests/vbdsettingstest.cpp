@@ -12,6 +12,7 @@
 #include "settings/dolphinsettingsdialog.h"
 #include "settings/vbdsettingsrows.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QLineEdit>
@@ -25,7 +26,9 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 using namespace VbdSettings;
 
@@ -33,6 +36,8 @@ class VbdSettingsTest : public QObject
 {
     Q_OBJECT
     std::unique_ptr<DolphinSettingsDialog> m_dialog;
+    QTimer m_answerTimer;
+    QString m_answered;
 
     Row *row(const QString &title) const
     {
@@ -53,6 +58,43 @@ class VbdSettingsTest : public QObject
             }
         }
         return nullptr;
+    }
+
+    /** Types into "Startup folder", as a user does. */
+    void typeFolder(const QString &path)
+    {
+        QVERIFY(QTest::qWaitForWindowActive(m_dialog.get()));
+        row(QStringLiteral("Open Boring Files with"))->findChild<QButtonGroup *>()->button(1)->click();
+        auto *field = row(QStringLiteral("Startup folder"))->findChild<QLineEdit *>();
+        m_dialog->showPage(row(QStringLiteral("Startup folder"))->page);
+        field->setFocus();
+        QTRY_VERIFY(field->hasFocus());
+        field->selectAll();
+        QTest::keyClicks(field, path);
+    }
+
+    /** Presses OK in the next modal window. */
+    void answer()
+    {
+        m_answered.clear();
+        m_answerTimer.callOnTimeout(this, [this] {
+            if (auto *box = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+                const auto labels = box->findChildren<QLabel *>();
+                for (const QLabel *label : labels) {
+                    m_answered += label->text();
+                }
+                m_answerTimer.stop();
+                box->accept();
+            }
+        });
+        m_answerTimer.start(50);
+    }
+
+    /** What a new process would read. */
+    static QString savedFolder()
+    {
+        GeneralSettings::self()->load();
+        return GeneralSettings::homeUrl();
     }
 
 private Q_SLOTS:
@@ -206,8 +248,73 @@ private Q_SLOTS:
         QCOMPARE(GeneralSettings::alwaysShowTabBar(), !before);
     }
 
+    // The folder is checked in the background, and the window is deleted when it closes.
+    void closingKeepsTheTypedFolder_data()
+    {
+        QTest::addColumn<bool>("escape");
+        QTest::newRow("Esc") << true;
+        QTest::newRow("cross") << false;
+    }
+
+    void closingKeepsTheTypedFolder()
+    {
+        QFETCH(bool, escape);
+        QTemporaryDir dir;
+        QVERIFY(savedFolder() != dir.path());
+        typeFolder(dir.path());
+        if (escape) {
+            QTest::keyClick(m_dialog->focusWidget(), Qt::Key_Escape);
+        } else {
+            m_dialog->close();
+        }
+        QVERIFY(!m_dialog->isVisible());
+        m_dialog.reset();
+        QTRY_COMPARE(savedFolder(), dir.path());
+        QCOMPARE(GeneralSettings::rememberOpenedTabs(), false);
+    }
+
+    void wrongFolderIsReported_data()
+    {
+        QTest::addColumn<bool>("close");
+        QTest::newRow("open") << false;
+        QTest::newRow("closed") << true;
+    }
+
+    void wrongFolderIsReported()
+    {
+        QFETCH(bool, close);
+        const QString before = savedFolder();
+        typeFolder(QStringLiteral("/no/such/folder"));
+        answer();
+        if (close) {
+            m_dialog->close();
+            m_dialog.reset();
+        } else {
+            QTest::keyClick(m_dialog->focusWidget(), Qt::Key_Return);
+        }
+        QTRY_VERIFY(m_answered.contains(QStringLiteral("will not be applied")));
+        QCOMPARE(savedFolder(), before);
+    }
+
+    void onlyTheLastFolderCounts()
+    {
+        const QString before = savedFolder();
+        QTemporaryDir dir;
+        typeFolder(dir.path());
+        QTest::keyClick(m_dialog->focusWidget(), Qt::Key_Return);
+        m_dialog->apply();
+        typeFolder(QStringLiteral("/no/such/folder"));
+        answer();
+        QTest::keyClick(m_dialog->focusWidget(), Qt::Key_Return);
+        m_dialog->apply(); // the answer about the first one has not come yet
+        QTRY_VERIFY(!m_answered.isEmpty());
+        QCOMPARE(savedFolder(), before);
+    }
+
     void cleanup()
     {
+        m_answerTimer.stop();
+        m_answerTimer.disconnect();
         m_dialog.reset();
     }
 };

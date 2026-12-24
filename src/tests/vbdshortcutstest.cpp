@@ -19,6 +19,7 @@
 #include <KXMLGUIFactory>
 
 #include <QDir>
+#include <QDomDocument>
 #include <QLineEdit>
 #include <QMenu>
 #include <QScrollArea>
@@ -424,6 +425,52 @@ private Q_SLOTS:
         QVERIFY(!m_dialog->m_setButton->isVisible());
         m_dialog->m_resetButton->click();
         QCOMPARE(action("go_home")->shortcuts(), usual);
+    }
+
+    void toolBarOfAnotherWindowStays()
+    {
+        record(QStringLiteral("Home"), Qt::Key_J, Qt::ControlModifier | Qt::AltModifier);
+        // another window can be a process of its own, it writes into the same file
+        const auto read = [this] {
+            QDomDocument document;
+            document.setContent(KXMLGUIFactory::readConfigFile(m_window->xmlFile(), m_window->componentName()));
+            return document;
+        };
+        const auto bar = [](const QDomDocument &document) {
+            QDomElement element = document.documentElement().firstChildElement(QStringLiteral("ToolBar"));
+            while (!element.isNull() && element.attribute(QStringLiteral("name")) != QLatin1String("mainToolBar")) {
+                element = element.nextSiblingElement(QStringLiteral("ToolBar"));
+            }
+            return element;
+        };
+        QDomDocument document = read();
+        QDomElement button = document.createElement(QStringLiteral("Action"));
+        button.setAttribute(QStringLiteral("name"), QStringLiteral("go_home"));
+        QVERIFY(!bar(document).isNull());
+        bar(document).appendChild(button);
+        QDomElement properties = KXMLGUIFactory::actionPropertiesElement(document);
+        KXMLGUIFactory::findActionByName(properties, QStringLiteral("go_home"), true).setAttribute(QStringLiteral("iconText"), QStringLiteral("House"));
+        QVERIFY(KXMLGUIFactory::saveConfigFile(document, m_window->xmlFile(), m_window->componentName()));
+
+        const auto stays = [&] {
+            QDomDocument now = read();
+            QDomElement looks = KXMLGUIFactory::actionPropertiesElement(now);
+            return bar(now).lastChildElement().attribute(QStringLiteral("name")) == QLatin1String("go_home")
+                && KXMLGUIFactory::findActionByName(looks, QStringLiteral("go_home"), false).attribute(QStringLiteral("iconText")) == QLatin1String("House");
+        };
+        QVERIFY(stays());
+        m_dialog->m_undoButton->click();
+        QVERIFY(stays());
+        record(QStringLiteral("Home"), Qt::Key_K, Qt::ControlModifier | Qt::AltModifier);
+        QVERIFY(stays());
+        m_dialog->m_resetButton->click();
+        QVERIFY(stays());
+        m_dialog->addSet(QStringLiteral("Mine"));
+        QVERIFY(stays()); // the names come along
+        m_dialog->m_undoButton->click();
+        QVERIFY(stays());
+        m_dialog->removeSet(QStringLiteral("Mine"));
+        QVERIFY(stays());
     }
 
     void files()

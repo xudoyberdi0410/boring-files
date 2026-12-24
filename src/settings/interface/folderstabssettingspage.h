@@ -50,7 +50,7 @@ private Q_SLOTS:
 
 private:
     void loadSettings();
-    void showSetDefaultDirectoryError();
+    static void showSetDefaultDirectoryError(QWidget *parent); // VBD: static, the page may be gone
 
 private:
     QUrl m_url;

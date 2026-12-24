@@ -37,11 +37,24 @@ namespace
 constexpr int BarWidth = 232;
 constexpr int NameRole = Qt::UserRole, ElementRole = Qt::UserRole + 1;
 const QString Separator = QStringLiteral("Separator"), Spacer = QStringLiteral("Spacer");
+/** What this window changes in "ActionProperties". The shortcuts are there too. */
+constexpr const char *LookKeys[] = {"icon", "iconText", "priority"};
 
 /** The entry of an action in "ActionProperties", may be null. */
 QDomElement entryOf(QDomElement properties, const QString &action)
 {
     return KXMLGUIFactory::findActionByName(properties, action, false);
+}
+
+QSet<QString> actionNames(const QDomElement &one, const QDomElement &other)
+{
+    QSet<QString> names;
+    for (const QDomElement &properties : {one, other}) {
+        for (QDomElement child = properties.firstChildElement(); !child.isNull(); child = child.nextSiblingElement()) {
+            names << child.attribute(QStringLiteral("name"));
+        }
+    }
+    return names;
 }
 
 QIcon rowIcon(const QString &name, const QAction *action)
@@ -874,8 +887,7 @@ QDomElement VbdToolBarDialog::bar(const QDomDocument &document)
     return element;
 }
 
-/** What is seen on the toolbar. The file has the shortcuts in it too. */
-QStringList VbdToolBarDialog::signature(QDomDocument document)
+QStringList VbdToolBarDialog::buttons(const QDomDocument &document)
 {
     QStringList result;
     for (QDomElement child = bar(document).firstChildElement(); !child.isNull(); child = child.nextSiblingElement()) {
@@ -884,10 +896,16 @@ QStringList VbdToolBarDialog::signature(QDomDocument document)
             result << (tag == Separator || tag == Spacer ? tag : child.attribute(QStringLiteral("name")));
         }
     }
+    return result;
+}
+
+/** What is seen on the toolbar. The file has the shortcuts in it too. */
+QStringList VbdToolBarDialog::signature(QDomDocument document)
+{
     QStringList looks;
     const QDomElement properties = KXMLGUIFactory::actionPropertiesElement(document);
     for (QDomElement child = properties.firstChildElement(); !child.isNull(); child = child.nextSiblingElement()) {
-        for (const char *key : {"icon", "iconText", "priority"}) {
+        for (const char *key : LookKeys) {
             const QString value = child.attribute(QLatin1String(key));
             if (!value.isEmpty() && !(key == QByteArray("priority") && value.toInt() == QAction::NormalPriority)) {
                 looks << child.attribute(QStringLiteral("name")) + QLatin1Char(' ') + QLatin1String(key) + QLatin1Char('=') + value;
@@ -895,7 +913,7 @@ QStringList VbdToolBarDialog::signature(QDomDocument document)
         }
     }
     looks.sort();
-    return result + looks;
+    return buttons(document) + looks;
 }
 
 void VbdToolBarDialog::load(const QString &select)
@@ -974,7 +992,7 @@ void VbdToolBarDialog::store()
 
 void VbdToolBarDialog::write(const QDomDocument &document, bool rebuild)
 {
-    m_undo << read().toString();
+    m_undo << Step{read(), document};
     KXMLGUIFactory::saveConfigFile(document, m_window->xmlFile(), m_window->componentName());
     if (rebuild) {
         Q_EMIT layoutChanged();
@@ -985,14 +1003,9 @@ void VbdToolBarDialog::write(const QDomDocument &document, bool rebuild)
 void VbdToolBarDialog::applyLooks(QDomDocument before, QDomDocument after)
 {
     const QDomElement old = KXMLGUIFactory::actionPropertiesElement(before), now = KXMLGUIFactory::actionPropertiesElement(after);
-    QSet<QString> names;
-    for (const QDomElement &properties : {old, now}) {
-        for (QDomElement child = properties.firstChildElement(); !child.isNull(); child = child.nextSiblingElement()) {
-            names << child.attribute(QStringLiteral("name"));
-        }
-    }
+    const QSet<QString> names = actionNames(old, now);
     const QString icon = QStringLiteral("icon"), text = QStringLiteral("iconText"), priority = QStringLiteral("priority");
-    for (const QString &name : std::as_const(names)) {
+    for (const QString &name : names) {
         QAction *own = action(name);
         if (!own) {
             continue;
@@ -1138,7 +1151,8 @@ void VbdToolBarDialog::showMenu(int row, const QPoint &globalPos)
                 setProperty(name, QStringLiteral("iconText"), {});
                 setProperty(name, QStringLiteral("icon"), {});
                 if (m_undo.size() > before + 1) {
-                    m_undo.removeLast(); // one step back for both
+                    const Step last = m_undo.takeLast(); // one step back for both
+                    m_undo.last().after = last.after;
                 }
                 load();
             });
@@ -1186,9 +1200,30 @@ void VbdToolBarDialog::undo()
     if (m_undo.isEmpty()) {
         return;
     }
+    // The file may have changed since: every window can be a process of its own and has a window for the shortcuts,
+    // which are in this file too. So only what the step has changed goes back.
+    Step step = m_undo.takeLast();
     const QDomDocument before = read();
-    QDomDocument document;
-    document.setContent(m_undo.takeLast());
+    QDomDocument document = before.cloneNode().toDocument();
+    if (buttons(step.before) != buttons(step.after)) {
+        document.documentElement().replaceChild(document.importNode(bar(step.before), true), bar(document));
+    }
+    QDomElement properties = KXMLGUIFactory::actionPropertiesElement(document);
+    const QDomElement old = KXMLGUIFactory::actionPropertiesElement(step.before), changed = KXMLGUIFactory::actionPropertiesElement(step.after);
+    const QSet<QString> names = actionNames(old, changed);
+    for (const QString &name : names) {
+        for (const char *key : LookKeys) {
+            const QString value = entryOf(old, name).attribute(QLatin1String(key));
+            if (value == entryOf(changed, name).attribute(QLatin1String(key))) {
+                continue;
+            }
+            if (value.isEmpty()) {
+                entryOf(properties, name).removeAttribute(QLatin1String(key));
+            } else {
+                KXMLGUIFactory::findActionByName(properties, name, true).setAttribute(QLatin1String(key), value);
+            }
+        }
+    }
     KXMLGUIFactory::saveConfigFile(document, m_window->xmlFile(), m_window->componentName());
     applyLooks(before, document);
     Q_EMIT layoutChanged();
@@ -1205,7 +1240,7 @@ void VbdToolBarDialog::reset()
     const QDomElement usualProperties = KXMLGUIFactory::actionPropertiesElement(usual);
     for (QDomElement child = properties.firstChildElement(); !child.isNull(); child = child.nextSiblingElement()) {
         // the shortcuts of the user stay
-        for (const char *key : {"icon", "iconText", "priority"}) {
+        for (const char *key : LookKeys) {
             const QString value = entryOf(usualProperties, child.attribute(QStringLiteral("name"))).attribute(QLatin1String(key));
             if (value.isEmpty()) {
                 child.removeAttribute(QLatin1String(key));

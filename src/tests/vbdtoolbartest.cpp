@@ -14,6 +14,7 @@
 #include <KToolBar>
 #include <KXMLGUIFactory>
 
+#include <QDomDocument>
 #include <QElapsedTimer>
 #include <QLineEdit>
 #include <QMenu>
@@ -83,6 +84,30 @@ class VbdToolBarTest : public QObject
         action("options_configure_toolbars")->trigger();
         QTRY_VERIFY(m_dialog = m_window->findChild<VbdToolBarDialog *>());
         QVERIFY(QTest::qWaitForWindowActive(m_dialog)); // or the keys go to the main window
+    }
+
+    /** Changes the file as another window does: it can be a process of its own. */
+    void changeOnDisk(const std::function<void(QDomDocument &)> &change)
+    {
+        QDomDocument document = m_dialog->read();
+        change(document);
+        QVERIFY(KXMLGUIFactory::saveConfigFile(document, m_window->xmlFile(), m_window->componentName()));
+    }
+
+    /** What the window for the shortcuts writes in another process. */
+    void setKeysOnDisk(const QString &name, const QString &keys)
+    {
+        changeOnDisk([&](QDomDocument &document) {
+            QDomElement properties = KXMLGUIFactory::actionPropertiesElement(document);
+            KXMLGUIFactory::findActionByName(properties, name, true).setAttribute(QStringLiteral("shortcut"), keys);
+        });
+    }
+
+    QString onDisk(const QString &name, const QString &key) const
+    {
+        QDomDocument document = m_dialog->read();
+        QDomElement properties = KXMLGUIFactory::actionPropertiesElement(document);
+        return KXMLGUIFactory::findActionByName(properties, name, false).attribute(key);
     }
 
     static const inline QStringList Usual{QStringLiteral("go_back"),
@@ -196,6 +221,64 @@ private Q_SLOTS:
         }
         QVERIFY(!m_dialog->m_undoButton->isEnabled());
         QCOMPARE(shown(), Usual);
+    }
+
+    void undoLeavesTheRestOfTheFile()
+    {
+        const QString keys = QStringLiteral("shortcut"), text = action("toggle_search")->iconText();
+        const QString icon = action("toggle_search")->icon().name();
+
+        // the buttons
+        button(QStringLiteral("Home"))->click();
+        setKeysOnDisk(QStringLiteral("go_home"), QStringLiteral("Ctrl+Alt+J"));
+        m_dialog->m_undoButton->click();
+        QCOMPARE(shown(), Usual);
+        QCOMPARE(onDisk(QStringLiteral("go_home"), keys), QStringLiteral("Ctrl+Alt+J"));
+        QCOMPARE(action("go_home")->shortcut(), QKeySequence(QStringLiteral("Ctrl+Alt+J")));
+
+        // the name, in the same entry as the shortcut
+        m_dialog->m_list->item(4)->setText(QStringLiteral("Look up"));
+        QTRY_VERIFY(m_dialog->m_undoButton->isEnabled()); // the list is read again a little later
+        setKeysOnDisk(QStringLiteral("toggle_search"), QStringLiteral("Ctrl+Alt+K"));
+        m_dialog->m_undoButton->click();
+        QCOMPARE(action("toggle_search")->iconText(), text);
+        QCOMPARE(onDisk(QStringLiteral("toggle_search"), QStringLiteral("iconText")), QString());
+        QCOMPARE(onDisk(QStringLiteral("toggle_search"), keys), QStringLiteral("Ctrl+Alt+K"));
+
+        // the reset and going back from it
+        m_dialog->setProperty(QStringLiteral("toggle_search"), QStringLiteral("icon"), QStringLiteral("go-home"));
+        m_dialog->setProperty(QStringLiteral("go_up"), QStringLiteral("priority"), QString::number(QAction::NormalPriority));
+        button(QStringLiteral("Home"))->click();
+        const QStringList before = shown();
+        setKeysOnDisk(QStringLiteral("go_up"), QStringLiteral("Ctrl+Alt+L"));
+        m_dialog->m_resetButton->click();
+        QCOMPARE(shown(), Usual);
+        QCOMPARE(action("toggle_search")->icon().name(), icon);
+        QCOMPARE(action("go_up")->priority(), QAction::LowPriority);
+        QCOMPARE(onDisk(QStringLiteral("go_up"), keys), QStringLiteral("Ctrl+Alt+L"));
+        setKeysOnDisk(QStringLiteral("go_up"), QStringLiteral("Ctrl+Alt+M"));
+        m_dialog->m_undoButton->click();
+        QCOMPARE(shown(), before);
+        QCOMPARE(action("toggle_search")->icon().name(), QStringLiteral("go-home"));
+        QCOMPARE(action("go_up")->priority(), QAction::NormalPriority);
+        QCOMPARE(onDisk(QStringLiteral("go_up"), keys), QStringLiteral("Ctrl+Alt+M"));
+        for (const char *name : {"go_home", "toggle_search"}) {
+            QVERIFY(!onDisk(QLatin1String(name), keys).isEmpty());
+        }
+    }
+
+    void undoOfANameLeavesTheButtons()
+    {
+        m_dialog->m_list->item(4)->setText(QStringLiteral("Look up"));
+        QTRY_VERIFY(m_dialog->m_undoButton->isEnabled()); // the list is read again a little later
+        changeOnDisk([](QDomDocument &document) {
+            QDomElement home = document.createElement(QStringLiteral("Action"));
+            home.setAttribute(QStringLiteral("name"), QStringLiteral("go_home"));
+            VbdToolBarDialog::bar(document).appendChild(home);
+        });
+        m_dialog->m_undoButton->click();
+        QCOMPARE(shown(), Usual + QStringList{QStringLiteral("go_home")});
+        QVERIFY(listed().at(4) != QStringLiteral("Look up"));
     }
 
     void nameIconAndText()

@@ -25,6 +25,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSpacerItem>
@@ -200,19 +201,26 @@ void FoldersTabsSettingsPage::applySettings()
 
     settings->setCloseSplitViewChoice(m_closeSplitComboBox->currentIndex());
 
+    // VBD: our window saves without an OK button and may be closed before the answer comes, so the answer does
+    // not need this page. Only the last answer counts: the folder may have been changed once more meanwhile.
+    static int lastRequest = 0;
+    const int request = ++lastRequest;
     const QUrl url(QUrl::fromUserInput(m_homeUrl->text(), QString(), QUrl::AssumeLocalFile));
     if (url.isValid() && KProtocolManager::supportsListing(url)) {
         KIO::StatJob *job = KIO::stat(url, KIO::StatJob::SourceSide, KIO::StatDetail::StatBasic, KIO::JobFlag::HideProgressInfo);
-        connect(job, &KJob::result, this, [this, settings, url](KJob *job) {
+        connect(job, &KJob::result, settings, [page = QPointer(this), owner = QPointer(window()->parentWidget()), settings, url, request](KJob *job) {
+            if (request != lastRequest) {
+                return;
+            }
             if (job->error() == 0 && qobject_cast<KIO::StatJob *>(job)->statResult().isDir()) {
                 settings->setHomeUrl(url.toDisplayString(QUrl::PreferLocalFile));
                 settings->save(); // the answer comes after the save() below
             } else {
-                showSetDefaultDirectoryError();
+                showSetDefaultDirectoryError(page && page->window()->isVisible() ? page.data() : owner.data());
             }
         });
     } else {
-        showSetDefaultDirectoryError();
+        showSetDefaultDirectoryError(this);
     }
 
     // Remove saved state if "remember open tabs" has been turned off
@@ -329,9 +337,9 @@ void FoldersTabsSettingsPage::loadSettings()
     m_tabStyleFullWidth->setChecked(GeneralSettings::tabStyle() == GeneralSettings::EnumTabStyle::FullWidth);
 }
 
-void FoldersTabsSettingsPage::showSetDefaultDirectoryError()
+void FoldersTabsSettingsPage::showSetDefaultDirectoryError(QWidget *parent)
 {
-    KMessageBox::error(this, i18nc("@info", "The location for the home folder is invalid or does not exist, it will not be applied."));
+    KMessageBox::error(parent, i18nc("@info", "The location for the home folder is invalid or does not exist, it will not be applied."));
 }
 
 #include "moc_folderstabssettingspage.cpp"

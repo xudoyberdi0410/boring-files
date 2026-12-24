@@ -131,12 +131,17 @@ private:
         QGridLayout *grid;
         QList<QAbstractButton *> buttons;
     };
+    /** The file before and after a change. Undo takes back only the difference, see undo(). */
+    struct Step {
+        QDomDocument before, after;
+    };
 
     QAction *action(const QString &name) const;
     QString title(const QString &name) const;
     QDomDocument read() const;
     QDomDocument standard() const;
     static QDomElement bar(const QDomDocument &document);
+    static QStringList buttons(const QDomDocument &document);
     static QStringList signature(QDomDocument document);
 
     void addSections();
@@ -161,7 +166,7 @@ private:
     const QHash<QString, Look> m_looks;
     QHash<QString, QString> m_titles;
     QList<QDomElement> m_elements; // of the rows, the ones that are not shown too
-    QStringList m_undo;
+    QList<Step> m_undo;
     bool m_loading = false;
 
     VbdToolBarList *m_list;
