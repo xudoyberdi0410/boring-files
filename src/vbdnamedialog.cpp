@@ -27,6 +27,7 @@ using namespace VbdSettings;
 
 namespace
 {
+/** Opens the window with all icons. See VbdNameDialog::setIconChooser(). */
 VbdNameDialog::IconChooser &chooser()
 {
     static VbdNameDialog::IconChooser s_chooser = [](QWidget *parent, const QString &current, const std::function<void(const QString &)> &done) {
@@ -40,7 +41,7 @@ VbdNameDialog::IconChooser &chooser()
     return s_chooser;
 }
 
-/** The same settings as in KIO, so other KDE apps show the same icons. */
+/** The settings of KIO, so that the same icons are offered in other KDE programs. */
 KConfigGroup iconConfig()
 {
     return KConfigGroup(KSharedConfig::openStateConfig(QStringLiteral("kiostaterc")), QStringLiteral("New File Menu"));
@@ -48,11 +49,13 @@ KConfigGroup iconConfig()
 
 const QString UsualFolder = QStringLiteral("inode-directory");
 
+/** \a name may also be the path of a picture. */
 QIcon iconFor(const QString &name)
 {
     return QDir::isAbsolutePath(name) ? QIcon(name) : QIcon::fromTheme(name, QIcon::fromTheme(UsualFolder));
 }
 
+/** An icon that can be chosen for the folder. */
 class IconButton : public PlainButton
 {
 public:
@@ -81,13 +84,43 @@ protected:
     }
 };
 
-/** The parts of a path that will become folders. */
+constexpr int IconColumns = 10;
+
+/** The names and the titles of the icons for a new folder: the colors, and then those that were chosen before, the last one first. */
+QList<std::pair<QString, QString>> iconsToOffer()
+{
+    QList<std::pair<QString, QString>> icons = {
+        {UsualFolder, i18nc("@info:tooltip an icon of a folder", "Usual")},
+        {QStringLiteral("folder-red"), i18nc("@info:tooltip the color of a folder", "Red")},
+        {QStringLiteral("folder-orange"), i18nc("@info:tooltip the color of a folder", "Orange")},
+        {QStringLiteral("folder-yellow"), i18nc("@info:tooltip the color of a folder", "Yellow")},
+        {QStringLiteral("folder-green"), i18nc("@info:tooltip the color of a folder", "Green")},
+        {QStringLiteral("folder-cyan"), i18nc("@info:tooltip the color of a folder", "Turquoise")},
+        {QStringLiteral("folder-blue"), i18nc("@info:tooltip the color of a folder", "Blue")},
+        {QStringLiteral("folder-violet"), i18nc("@info:tooltip the color of a folder", "Purple")},
+        {QStringLiteral("folder-brown"), i18nc("@info:tooltip the color of a folder", "Brown")},
+        {QStringLiteral("folder-grey"), i18nc("@info:tooltip the color of a folder", "Grey")},
+    };
+    const qsizetype colors = icons.size();
+    const QStringList recent = iconConfig().readEntry("FolderIcons", QStringList());
+    for (auto it = recent.crbegin(); it != recent.crend() && icons.size() < 3 * IconColumns; ++it) {
+        const bool isColor = std::any_of(icons.cbegin(), icons.cbegin() + colors, [&it](const auto &icon) {
+            return icon.first == *it;
+        });
+        if (!isColor && !iconFor(*it).isNull()) {
+            icons << std::pair(*it, QDir::isAbsolutePath(*it) ? QFileInfo(*it).completeBaseName() : *it);
+        }
+    }
+    return icons;
+}
+
+/** The names of the folders in \a name, which may be a path such as "a/b/c". */
 QStringList folders(const QString &name)
 {
     return name.split(QLatin1Char('/'), Qt::SkipEmptyParts);
 }
 
-/** The part of the path above \a folder that is a file. */
+/** The name of a file that is in the path of \a folder, so that the folder cannot be created. Empty if there is none. */
 QString fileInTheWay(const QUrl &folder)
 {
     if (!folder.isLocalFile()) {
@@ -109,68 +142,24 @@ VbdNameDialog::VbdNameDialog(Kind kind, const QUrl &folder, const QString &name,
 {
     setObjectName(QStringLiteral("namedialog"));
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-
-    auto *header = new Header(this);
-    header->setFixedHeight(46);
-    auto *headerLayout = new QHBoxLayout(header);
-    headerLayout->setContentsMargins(20, 0, hasOwnHeader() ? 6 : 20, 0);
-    auto *title = new KSqueezedTextLabel(header);
-    title->setTextElideMode(Qt::ElideMiddle);
-    title->setFont(pixelFont(this, 15, QFont::DemiBold));
-    title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    m_title = title;
-    headerLayout->addWidget(title, 1);
-    if (hasOwnHeader()) {
-        auto *close = new CloseButton(header);
-        close->setAccessibleName(i18nc("@action:button", "Close"));
-        connect(close, &QAbstractButton::clicked, this, &QDialog::reject);
-        headerLayout->addWidget(close);
-    }
-    layout->addWidget(header);
-
-    // in a wide window the contents stay in a column
+    auto *layout = bareLayout<QVBoxLayout>(this);
+    addHeader(layout);
     m_body = new QWidget(this);
     m_body->setMaximumWidth(560);
     auto *body = new QVBoxLayout(m_body);
     body->setContentsMargins(20, 4, 20, 16);
     body->setSpacing(0);
-    auto *center = new QHBoxLayout;
-    center->addStretch(1);
-    center->addWidget(m_body, 1000);
-    center->addStretch(1);
-    layout->addLayout(center, 1);
-
-    auto *line = new QHBoxLayout;
-    line->setSpacing(16);
-    m_icon = new QLabel(m_body);
-    m_icon->setFixedSize(48, 48);
-    m_icon->setAlignment(Qt::AlignCenter);
-    m_icon->setPixmap(icon.pixmap(QSize(48, 48), devicePixelRatioF()));
-    line->addWidget(m_icon, 0, Qt::AlignTop);
-
-    auto *texts = new QVBoxLayout;
-    texts->setSpacing(6);
-    m_edit = new QLineEdit(name, m_body);
-    m_edit->setClearButtonEnabled(true);
-    m_edit->setPlaceholderText(kind == NewFolder ? i18nc("@info:placeholder", "Name of the folder") : i18nc("@info:placeholder", "Name of the file"));
-    m_edit->setAccessibleName(i18nc("@label:textbox", "Name"));
-    texts->addWidget(m_edit);
-    auto *place = new Caption(i18nc("@info %1 is a folder, or a place and the folders in it", "In %1", VbdNames::placeText(folder)), 12, m_body);
-    place->setToolTip(folder.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash));
-    texts->addWidget(place);
-    line->addLayout(texts, 1);
-    body->addLayout(line);
+    addCentered(layout, m_body);
+    addNameField(body, name, icon);
 
     m_message = new QLabel(m_body);
     m_message->setWordWrap(true);
     m_message->setTextFormat(Qt::PlainText);
     m_message->setFont(pixelFont(this, 12));
-    m_message->setContentsMargins(isRightToLeft() ? 0 : 64, 0, isRightToLeft() ? 64 : 0, 0);
+    m_message->setContentsMargins(isRightToLeft() ? 0 : 64, 0, isRightToLeft() ? 64 : 0, 0); // begins below the field
     m_message->setAlignment(Qt::AlignTop | Qt::AlignLeading);
-    m_message->setMinimumHeight(2 * QFontMetrics(m_message->font()).lineSpacing() + 2); // most texts fit, the window does not jump
+    // Place for two lines, enough for most messages, so that the window does not change its size
+    m_message->setMinimumHeight(2 * QFontMetrics(m_message->font()).lineSpacing() + 2);
     body->addSpacing(8);
     body->addWidget(m_message);
     body->addStretch(1);
@@ -193,17 +182,57 @@ VbdNameDialog::VbdNameDialog(Kind kind, const QUrl &folder, const QString &name,
                  : kind == NewFile ? i18nc("@title:window", "New file")
                                    : i18nc("@title:window", "Rename"));
 
-    // the extension stays when typing starts
+    // Select the name without the extension, so that the extension stays when the user begins to type
     const QString extension = kind == NewFolder ? QString() : VbdNames::extension(name, false);
     m_edit->setFocus();
     const int end = int(extension.isEmpty() || extension.size() + 1 >= name.size() ? name.size() : name.size() - extension.size() - 1);
-    m_edit->setSelection(end, -end); // backwards, so a long name is seen from its start
+    m_edit->setSelection(end, -end); // backwards, because then the start of a long name is visible
     check();
     setMinimumWidth(360);
     resize(qBound(440, m_edit->fontMetrics().horizontalAdvance(name) + 160, 600), sizeHint().height());
 }
 
 VbdNameDialog::~VbdNameDialog() = default;
+
+void VbdNameDialog::addHeader(QVBoxLayout *layout)
+{
+    auto *header = new Header(this);
+    header->setFixedHeight(46);
+    auto *headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(20, 0, hasOwnHeader() ? 6 : 20, 0);
+    m_title = new KSqueezedTextLabel(header);
+    m_title->setTextElideMode(Qt::ElideMiddle);
+    m_title->setFont(pixelFont(this, 15, QFont::DemiBold));
+    m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    headerLayout->addWidget(m_title, 1);
+    addCloseButton(headerLayout, this, &QDialog::reject);
+    layout->addWidget(header);
+}
+
+/** The icon, the field and the text that tells in which folder the item is. */
+void VbdNameDialog::addNameField(QVBoxLayout *layout, const QString &name, const QIcon &icon)
+{
+    auto *line = new QHBoxLayout;
+    line->setSpacing(16);
+    m_icon = new QLabel(m_body);
+    m_icon->setFixedSize(48, 48);
+    m_icon->setAlignment(Qt::AlignCenter);
+    m_icon->setPixmap(icon.pixmap(QSize(48, 48), devicePixelRatioF()));
+    line->addWidget(m_icon, 0, Qt::AlignTop);
+
+    auto *texts = new QVBoxLayout;
+    texts->setSpacing(6);
+    m_edit = new QLineEdit(name, m_body);
+    m_edit->setClearButtonEnabled(true);
+    m_edit->setPlaceholderText(m_kind == NewFolder ? i18nc("@info:placeholder", "Name of the folder") : i18nc("@info:placeholder", "Name of the file"));
+    m_edit->setAccessibleName(i18nc("@label:textbox", "Name"));
+    texts->addWidget(m_edit);
+    auto *place = new Caption(i18nc("@info %1 is a folder, or a place and the folders in it", "In %1", VbdNames::placeText(m_folder)), 12, m_body);
+    place->setToolTip(m_folder.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash));
+    texts->addWidget(place);
+    line->addLayout(texts, 1);
+    layout->addLayout(line);
+}
 
 void VbdNameDialog::setIconChooser(const IconChooser &newChooser)
 {
@@ -212,7 +241,7 @@ void VbdNameDialog::setIconChooser(const IconChooser &newChooser)
 
 void VbdNameDialog::setTitle(const QString &title)
 {
-    static_cast<KSqueezedTextLabel *>(m_title)->setText(title);
+    m_title->setText(title);
     setWindowTitle(markedTitle(title));
 }
 
@@ -228,10 +257,7 @@ void VbdNameDialog::setItem(const KFileItem &item)
 
 void VbdNameDialog::addIcons()
 {
-    auto *layout = static_cast<QVBoxLayout *>(m_body->layout());
-    auto *more = new LineButton(i18nc("@action:button", "Color and icon"), {}, m_body);
-    more->centered = true;
-    more->setCheckable(true);
+    auto *more = createMoreButton(i18nc("@action:button", "Color and icon"), i18nc("@action:button", "Color and icon"), m_body);
     auto *panel = new QWidget(m_body);
     auto *panelLayout = new QVBoxLayout(panel);
     panelLayout->setContentsMargins(0, 8, 0, 0);
@@ -240,37 +266,14 @@ void VbdNameDialog::addIcons()
     grid->setSpacing(0);
     panelLayout->addLayout(grid);
 
-    QList<std::pair<QString, QString>> icons = {
-        {UsualFolder, i18nc("@info:tooltip an icon of a folder", "Usual")},
-        {QStringLiteral("folder-red"), i18nc("@info:tooltip the color of a folder", "Red")},
-        {QStringLiteral("folder-orange"), i18nc("@info:tooltip the color of a folder", "Orange")},
-        {QStringLiteral("folder-yellow"), i18nc("@info:tooltip the color of a folder", "Yellow")},
-        {QStringLiteral("folder-green"), i18nc("@info:tooltip the color of a folder", "Green")},
-        {QStringLiteral("folder-cyan"), i18nc("@info:tooltip the color of a folder", "Turquoise")},
-        {QStringLiteral("folder-blue"), i18nc("@info:tooltip the color of a folder", "Blue")},
-        {QStringLiteral("folder-violet"), i18nc("@info:tooltip the color of a folder", "Purple")},
-        {QStringLiteral("folder-brown"), i18nc("@info:tooltip the color of a folder", "Brown")},
-        {QStringLiteral("folder-grey"), i18nc("@info:tooltip the color of a folder", "Grey")},
-    };
-    // the lines below have those that were taken before, the last ones first
-    constexpr int Columns = 10;
-    const qsizetype known = icons.size();
-    const QStringList recent = iconConfig().readEntry("FolderIcons", QStringList());
-    for (auto it = recent.crbegin(); it != recent.crend() && icons.size() < 3 * Columns; ++it) {
-        const bool shown = std::any_of(icons.cbegin(), icons.cbegin() + known, [&it](const auto &icon) {
-            return icon.first == *it;
-        });
-        if (!shown && !iconFor(*it).isNull()) {
-            icons << std::pair(*it, QDir::isAbsolutePath(*it) ? QFileInfo(*it).completeBaseName() : *it);
-        }
-    }
     QList<IconButton *> buttons;
-    for (const auto &[iconName, title] : std::as_const(icons)) {
+    const auto icons = iconsToOffer();
+    for (const auto &[iconName, title] : icons) {
         auto *button = new IconButton(iconName, title, panel);
         connect(button, &QAbstractButton::clicked, this, [this, iconName] {
             setIconName(iconName);
         });
-        grid->addWidget(button, int(buttons.size()) / Columns, int(buttons.size()) % Columns);
+        grid->addWidget(button, int(buttons.size()) / IconColumns, int(buttons.size()) % IconColumns);
         buttons << button;
     }
     m_showIconName = [this, buttons] {
@@ -291,26 +294,25 @@ void VbdNameDialog::addIcons()
     panelLayout->addWidget(other);
     panelLayout->addWidget(new Caption(i18nc("@info", "The icon can be changed later in the properties of the folder."), 12, panel));
 
-    layout->insertWidget(3, more);
-    layout->insertWidget(4, panel);
-    setTabOrder(m_edit, more);
-    QWidget *last = more;
-    for (IconButton *button : std::as_const(buttons)) {
-        setTabOrder(last, button);
-        last = button;
+    auto *layout = static_cast<QVBoxLayout *>(m_body->layout());
+    const int belowMessage = layout->indexOf(m_message) + 1;
+    layout->insertWidget(belowMessage, more);
+    layout->insertWidget(belowMessage + 1, panel);
+    QList<QWidget *> tabOrder = {m_edit, more};
+    tabOrder << QList<QWidget *>(buttons.cbegin(), buttons.cend()) << other << m_button;
+    for (int i = 1; i < tabOrder.size(); ++i) {
+        setTabOrder(tabOrder.at(i - 1), tabOrder.at(i));
     }
-    setTabOrder(last, other);
-    setTabOrder(other, m_button);
-    const auto show = [this, panel](bool on) {
-        const int before = m_body->sizeHint().height(), windowHeight = height(); // the window may grow by itself
+
+    more->setChecked(iconConfig().readEntry("ShowFolderIconPicker", false));
+    panel->setVisible(more->isChecked());
+    connect(more, &QAbstractButton::toggled, this, [this, panel](bool on) {
+        const int bodyBefore = m_body->sizeHint().height();
+        const int windowBefore = height(); // the window may grow by itself when the panel appears
         panel->setVisible(on);
         m_body->layout()->activate();
-        resize(width(), windowHeight + m_body->sizeHint().height() - before);
-    };
-    KConfigGroup config = iconConfig();
-    more->setChecked(config.readEntry("ShowFolderIconPicker", false));
-    panel->setVisible(more->isChecked());
-    connect(more, &QAbstractButton::toggled, this, show);
+        resize(width(), windowBefore + m_body->sizeHint().height() - bodyBefore);
+    });
     connect(this, &QDialog::accepted, this, [this, more] {
         KConfigGroup config = iconConfig();
         config.writeEntry("ShowFolderIconPicker", more->isChecked());
@@ -321,7 +323,7 @@ void VbdNameDialog::addIcons()
             config.writeEntry("FolderIcons", recent);
         }
     });
-    m_body->updateGeometry(); // or the layout of the window learns about the new parts only after it is shown
+    m_body->updateGeometry(); // otherwise the layout of the window does not notice the new widgets before it is shown
     this->layout()->activate();
     resize(width(), sizeHint().height());
 }
@@ -338,7 +340,7 @@ void VbdNameDialog::setIconName(const QString &name)
 QString VbdNameDialog::name() const
 {
     QString name = m_edit->text();
-    while (name.endsWith(QLatin1Char(' '))) { // never meant, and Windows cannot open such files
+    while (name.endsWith(QLatin1Char(' '))) { // nobody needs them, and Windows cannot open such files
         name.chop(1);
     }
     return name;
@@ -353,7 +355,7 @@ QUrl VbdNameDialog::url() const
 {
     QString path = m_kind == NewFolder ? name() : QString();
     if (path.startsWith(QLatin1Char('~'))) {
-        path = KShell::tildeExpand(path); // no such user: a name like any other
+        path = KShell::tildeExpand(path); // it stays as it is if there is no such user
     }
     if (path.startsWith(QLatin1Char('/'))) {
         return QUrl::fromLocalFile(path).adjusted(QUrl::StripTrailingSlash);
@@ -449,7 +451,7 @@ void VbdNameDialog::checkTaken()
         return;
     }
     auto *job = KIO::stat(target, KIO::StatJob::DestinationSide, KIO::StatBasic, KIO::HideProgressInfo);
-    job->setUiDelegate(nullptr); // no windows of its own
+    job->setUiDelegate(nullptr); // or an error would open a window
     m_statJob = job;
     connect(job, &KJob::result, this, [this, job] {
         m_statJob = nullptr;
@@ -460,7 +462,7 @@ void VbdNameDialog::checkTaken()
             say(job->statResult().isDir() ? i18nc("@info", "There is a folder with this name already.")
                                           : i18nc("@info", "There is a file with this name already."),
                 Error);
-        } else if (std::exchange(m_acceptWhenChecked, false)) { // any other mistake is told by the job that creates or renames
+        } else if (std::exchange(m_acceptWhenChecked, false)) { // the job that creates or renames reports all other errors
             QDialog::accept();
         }
     });

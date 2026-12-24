@@ -7,9 +7,9 @@
 #include "vbdrenamedialog.h"
 
 #include "settings/vbdsettingsrows.h"
+#include "settings/vbdwindowsize.h"
 
 #include <KIO/ListJob>
-#include <KWindowConfig>
 
 #include <QAbstractListModel>
 #include <QDialogButtonBox>
@@ -27,22 +27,32 @@ using namespace VbdSettings;
 
 namespace
 {
-constexpr int LineHeight = 28, LabelWidth = 96, ColumnWidth = 760;
+constexpr int LineHeight = 28; // of a row in the list
+constexpr int LabelWidth = 96;
+constexpr int ColumnWidth = 760;
 
 enum Role {
     NewNameRole = Qt::UserRole,
     ChangedRole,
-    NoteRole, // a few words at the end of the line
+    NoteRole, // a few words at the end of the row
     WrongRole,
 };
 
-const QStringList WayNames = {QStringLiteral("Enumerate"), QStringLiteral("Replace"), QStringLiteral("AddText")}; // as in KIO
+/** What KIO saves for each VbdRenameRule::Way. */
+const QStringList WayNames = {QStringLiteral("Enumerate"), QStringLiteral("Replace"), QStringLiteral("AddText")};
 
+/** The settings of the same window in KIO. */
 KConfigGroup wayConfig()
 {
     return KConfigGroup(KSharedConfig::openStateConfig(QStringLiteral("kiostaterc")), QStringLiteral("Rename dialog"));
 }
 
+QStringList namesIn(const QUrl &localFolder)
+{
+    return QDir(localFolder.toLocalFile()).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+}
+
+/** For the end of a row. */
 QString shortProblem(VbdRenamePlan::Problem problem)
 {
     switch (problem) {
@@ -63,6 +73,7 @@ QString shortProblem(VbdRenamePlan::Problem problem)
     return {};
 }
 
+/** For the text below the list and for the tooltips. */
 QString longProblem(VbdRenamePlan::Problem problem)
 {
     switch (problem) {
@@ -85,6 +96,7 @@ QString longProblem(VbdRenamePlan::Problem problem)
 }
 }
 
+/** The old and the new names from a VbdRenamePlan. */
 class VbdRenameModel : public QAbstractListModel
 {
 public:
@@ -135,6 +147,7 @@ public:
         }
     }
 
+    /** To be called after every change of the plan. */
     void refresh()
     {
         Q_EMIT dataChanged(index(0), index(rowCount() - 1));
@@ -146,6 +159,7 @@ private:
 
 namespace
 {
+/** Paints a row: the icon, the old name, an arrow, the new name and a note. An item that stays as it is has only the old name. */
 class NameDelegate : public QStyledItemDelegate
 {
 public:
@@ -199,12 +213,7 @@ public:
             return;
         }
 
-        painter->setPen(QPen(VbdMenu::tint(m_list, 0.5), 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        const QRectF arrow = flip(QRect(middle, row.top() + 9, 10, 10));
-        const qreal tip = mirrored ? arrow.left() : arrow.right(), tail = mirrored ? arrow.right() : arrow.left(), back = mirrored ? 3.5 : -3.5;
-        painter->drawLine(QPointF(tail, arrow.center().y()), QPointF(tip, arrow.center().y()));
-        painter->drawPolyline(
-            QPolygonF{QPointF(tip + back, arrow.center().y() - 3.5), QPointF(tip, arrow.center().y()), QPointF(tip + back, arrow.center().y() + 3.5)});
+        paintArrow(painter, flip(QRect(middle, row.top() + 9, 10, 10)), mirrored);
 
         QRect newRect(middle + 22, row.top(), row.right() - middle - 22 - 8, row.height());
         if (const QString note = index.data(NoteRole).toString(); !note.isEmpty()) {
@@ -222,6 +231,17 @@ public:
     }
 
 private:
+    void paintArrow(QPainter *painter, const QRectF &rect, bool mirrored) const
+    {
+        const qreal y = rect.center().y();
+        const qreal tail = mirrored ? rect.right() : rect.left();
+        const qreal tip = mirrored ? rect.left() : rect.right();
+        const qreal back = mirrored ? tip + 3.5 : tip - 3.5;
+        painter->setPen(QPen(VbdMenu::tint(m_list, 0.5), 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter->drawLine(QPointF(tail, y), QPointF(tip, y));
+        painter->drawPolyline(QPolygonF{QPointF(back, y - 3.5), QPointF(tip, y), QPointF(back, y + 3.5)});
+    }
+
     QListView *m_list;
 };
 }
@@ -234,36 +254,14 @@ VbdRenameDialog::VbdRenameDialog(const KFileItemList &items, QWidget *parent)
     const QString title = i18ncp("@title:window", "Rename %1 item", "Rename %1 items", items.size());
     setWindowTitle(markedTitle(title));
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-
-    auto *header = new Header(this);
-    header->setFixedHeight(46);
-    auto *headerLayout = new QHBoxLayout(header);
-    headerLayout->setContentsMargins(20, 0, hasOwnHeader() ? 6 : 20, 0);
-    auto *name = new QLabel(title, header);
-    name->setFont(pixelFont(this, 15, QFont::DemiBold));
-    headerLayout->addWidget(name, 1);
-    if (hasOwnHeader()) {
-        auto *close = new CloseButton(header);
-        close->setAccessibleName(i18nc("@action:button", "Close"));
-        connect(close, &QAbstractButton::clicked, this, &QDialog::reject);
-        headerLayout->addWidget(close);
-    }
-    layout->addWidget(header);
-
-    // in a wide window the contents stay in a column
+    auto *layout = bareLayout<QVBoxLayout>(this);
+    addHeader(layout, title);
     auto *column = new QWidget(this);
     column->setMaximumWidth(ColumnWidth);
     auto *columnLayout = new QVBoxLayout(column);
     columnLayout->setContentsMargins(12, 0, 12, 12);
     columnLayout->setSpacing(8);
-    auto *center = new QHBoxLayout;
-    center->addStretch(1);
-    center->addWidget(column, 1000);
-    center->addStretch(1);
-    layout->addLayout(center, 1);
+    addCentered(layout, column);
 
     auto *ways = new Segments({i18nc("@option:radio a way to rename files", "New name"),
                                i18nc("@option:radio a way to rename files", "Replace text"),
@@ -272,44 +270,10 @@ VbdRenameDialog::VbdRenameDialog(const KFileItemList &items, QWidget *parent)
     ways->setAccessibleName(i18nc("@title:group", "How to rename"));
     m_way = ways->group();
     columnLayout->addWidget(ways);
-
-    createFields(column);
-
-    auto *card = new Card(column);
-    auto *cardLayout = new QVBoxLayout(card);
-    cardLayout->setContentsMargins(4, 4, 4, 4);
-    m_model = new VbdRenameModel(&m_plan, this);
-    m_list = new QListView(card);
-    m_list->setAccessibleName(i18nc("@title", "Old and new names"));
-    m_list->setFrameShape(QFrame::NoFrame);
-    m_list->setModel(m_model);
-    m_list->setItemDelegate(new NameDelegate(m_list));
-    m_list->setSelectionMode(QAbstractItemView::NoSelection);
-    m_list->setUniformItemSizes(true);
-    m_list->setMouseTracking(true);
-    m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_list->viewport()->setAutoFillBackground(false);
-    m_list->setMinimumHeight(4 * LineHeight);
-    cardLayout->addWidget(m_list);
-    columnLayout->addWidget(card, 1);
-
-    auto *foot = new QHBoxLayout;
-    foot->setContentsMargins(8, 0, 0, 0);
-    foot->setSpacing(12);
-    m_summary = new QLabel(column);
-    m_summary->setWordWrap(true);
-    m_summary->setMinimumHeight(28);
-    foot->addWidget(m_summary, 1);
-    m_show = new FootButton(i18nc("@action:button scrolls to the first name that is wrong", "Show"), column);
-    m_show->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    connect(m_show, &QAbstractButton::clicked, this, [this] {
-        const QModelIndex index = m_model->index(m_plan.firstProblem());
-        m_list->scrollTo(index, QAbstractItemView::PositionAtCenter);
-        m_list->setCurrentIndex(index);
-    });
-    foot->addWidget(m_show);
-    columnLayout->addLayout(foot);
+    addFields(columnLayout);
+    addOptions(columnLayout);
+    addList(columnLayout);
+    addSummary(columnLayout);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, column);
     m_button = buttons->button(QDialogButtonBox::Ok);
@@ -329,19 +293,74 @@ VbdRenameDialog::VbdRenameDialog(const KFileItemList &items, QWidget *parent)
     setMinimumSize(420, 460);
     resize(620, 600);
     create();
-    KWindowConfig::restoreWindowSize(windowHandle(), KConfigGroup(KSharedConfig::openStateConfig(), QStringLiteral("RenameWindow")));
-    resize(windowHandle()->size());
+    restoreWindowSize(this, QStringLiteral("RenameWindow"));
 }
 
 VbdRenameDialog::~VbdRenameDialog()
 {
-    KConfigGroup size(KSharedConfig::openStateConfig(), QStringLiteral("RenameWindow"));
-    KWindowConfig::saveWindowSize(windowHandle(), size);
+    saveWindowSize(this, QStringLiteral("RenameWindow"));
 }
 
-void VbdRenameDialog::createFields(QWidget *parent)
+void VbdRenameDialog::addHeader(QVBoxLayout *layout, const QString &title)
 {
-    auto *layout = static_cast<QVBoxLayout *>(parent->layout());
+    auto *header = new Header(this);
+    header->setFixedHeight(46);
+    auto *headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(20, 0, hasOwnHeader() ? 6 : 20, 0);
+    auto *name = new QLabel(title, header);
+    name->setFont(pixelFont(this, 15, QFont::DemiBold));
+    headerLayout->addWidget(name, 1);
+    addCloseButton(headerLayout, this, &QDialog::reject);
+    layout->addWidget(header);
+}
+
+/** The list of the old and new names. */
+void VbdRenameDialog::addList(QVBoxLayout *layout)
+{
+    auto *card = new Card(layout->parentWidget());
+    auto *cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(4, 4, 4, 4);
+    m_model = new VbdRenameModel(&m_plan, this);
+    m_list = new QListView(card);
+    m_list->setAccessibleName(i18nc("@title", "Old and new names"));
+    m_list->setFrameShape(QFrame::NoFrame);
+    m_list->setModel(m_model);
+    m_list->setItemDelegate(new NameDelegate(m_list));
+    m_list->setSelectionMode(QAbstractItemView::NoSelection);
+    m_list->setUniformItemSizes(true);
+    m_list->setMouseTracking(true);
+    m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_list->viewport()->setAutoFillBackground(false);
+    m_list->setMinimumHeight(4 * LineHeight);
+    cardLayout->addWidget(m_list);
+    layout->addWidget(card, 1);
+}
+
+/** The text below the list, which tells what will happen or what is wrong. */
+void VbdRenameDialog::addSummary(QVBoxLayout *layout)
+{
+    auto *line = new QHBoxLayout;
+    line->setContentsMargins(8, 0, 0, 0);
+    line->setSpacing(12);
+    m_summary = new QLabel(layout->parentWidget());
+    m_summary->setWordWrap(true);
+    m_summary->setMinimumHeight(28);
+    line->addWidget(m_summary, 1);
+    m_show = createCompactButton(i18nc("@action:button scrolls to the first name that is wrong", "Show"), layout->parentWidget());
+    connect(m_show, &QAbstractButton::clicked, this, [this] {
+        const QModelIndex index = m_model->index(m_plan.firstProblem());
+        m_list->scrollTo(index, QAbstractItemView::PositionAtCenter);
+        m_list->setCurrentIndex(index);
+    });
+    line->addWidget(m_show);
+    layout->addLayout(line);
+}
+
+/** The fields of all ways to rename. showWay() shows those that are needed. */
+void VbdRenameDialog::addFields(QVBoxLayout *layout)
+{
+    QWidget *parent = layout->parentWidget();
     auto *grid = new QGridLayout;
     grid->setContentsMargins(8, 4, 0, 0);
     grid->setHorizontalSpacing(12);
@@ -350,43 +369,58 @@ void VbdRenameDialog::createFields(QWidget *parent)
     grid->setColumnStretch(1, 1);
     layout->addLayout(grid);
 
-    m_pages.resize(3);
+    m_fields.resize(WayNames.size());
     int line = 0;
-    const auto add = [&](int way, const QString &title, QWidget *field, QWidget *buddy) {
+    // The label belongs to \a input, which is \a field or a widget inside it
+    const auto add = [&](VbdRenameRule::Way way, const QString &title, QWidget *field, QWidget *input) {
         auto *label = new QLabel(title, parent);
-        label->setBuddy(buddy);
-        buddy->setAccessibleName(title);
+        label->setBuddy(input);
+        input->setAccessibleName(title);
         grid->addWidget(label, line, 0);
         grid->addWidget(field, line, 1);
-        m_pages[way] << label << field;
+        m_fields[way] << label << field;
         ++line;
     };
-    const auto changed = [this] {
-        update();
-    };
-    const auto edit = [&](int way, const QString &title, const QString &placeholder) {
-        auto *field = new QLineEdit(parent);
-        field->setClearButtonEnabled(true);
-        field->setPlaceholderText(placeholder);
-        connect(field, &QLineEdit::textChanged, this, changed);
-        add(way, title, field, field);
-        return field;
+    const auto addEdit = [&](VbdRenameRule::Way way, const QString &title, const QString &placeholder) {
+        auto *edit = new QLineEdit(parent);
+        edit->setClearButtonEnabled(true);
+        edit->setPlaceholderText(placeholder);
+        connect(edit, &QLineEdit::textChanged, this, &VbdRenameDialog::update);
+        add(way, title, edit, edit);
+        return edit;
     };
 
-    m_name = edit(VbdRenameRule::NewName,
-                  i18nc("@label:textbox", "New name"),
-                  i18nc("@info:placeholder an example of a name for photos", "For example, Trip to the sea"));
+    m_name = addEdit(VbdRenameRule::NewName,
+                     i18nc("@label:textbox", "New name"),
+                     i18nc("@info:placeholder an example of a name for photos", "For example, Trip to the sea"));
+    m_numberFields = createNumberFields(parent);
+    add(VbdRenameRule::NewName, i18nc("@label:spinbox the first number in the names of files", "Count from"), m_numberFields, m_first);
 
-    m_numberFields = new QWidget(parent);
-    auto *numbers = new QHBoxLayout(m_numberFields);
-    numbers->setContentsMargins(0, 0, 0, 0);
-    numbers->setSpacing(8);
-    m_first = new QSpinBox(m_numberFields);
+    m_find = addEdit(VbdRenameRule::ReplaceText, i18nc("@label:textbox", "Find"), i18nc("@info:placeholder", "Text in the names"));
+    m_with = addEdit(VbdRenameRule::ReplaceText, i18nc("@label:textbox", "Replace with"), i18nc("@info:placeholder", "Nothing, the text is taken away"));
+
+    m_text = addEdit(VbdRenameRule::AddText, i18nc("@label:textbox", "Text"), i18nc("@info:placeholder", "Text to add to each name"));
+    auto *place =
+        new Segments({i18nc("@option:radio where to add text", "Before the name"), i18nc("@option:radio where to add text", "After the name")}, parent);
+    m_place = place->group();
+    m_place->button(0)->setChecked(true);
+    connect(m_place, &QButtonGroup::idToggled, this, &VbdRenameDialog::update);
+    add(VbdRenameRule::AddText, i18nc("@label where to add text", "Place"), place, place);
+}
+
+/** The first number and the look of the numbers, side by side. */
+QWidget *VbdRenameDialog::createNumberFields(QWidget *parent)
+{
+    auto *fields = new QWidget(parent);
+    auto *layout = new QHBoxLayout(fields);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(8);
+    m_first = new QSpinBox(fields);
     m_first->setRange(0, 1'000'000'000);
     m_first->setValue(1);
     m_first->setMinimumWidth(96);
-    connect(m_first, &QSpinBox::valueChanged, this, changed);
-    m_digits = new QComboBox(m_numberFields);
+    connect(m_first, &QSpinBox::valueChanged, this, &VbdRenameDialog::update);
+    m_digits = new QComboBox(fields);
     for (int digits = 1; digits <= 6; ++digits) {
         const auto number = [digits](int value) {
             return QString::number(value).rightJustified(digits, QLatin1Char('0'));
@@ -394,75 +428,62 @@ void VbdRenameDialog::createFields(QWidget *parent)
         m_digits->addItem(i18nc("@item:inlistbox how numbers look, for example 01, 02, 03…", "%1, %2, %3…", number(1), number(2), number(3)));
     }
     m_digits->setAccessibleName(i18nc("@label:listbox", "How the numbers look"));
-    connect(m_digits, &QComboBox::currentIndexChanged, this, changed);
-    numbers->addWidget(m_first);
-    numbers->addWidget(m_digits);
-    numbers->addStretch(1);
-    add(VbdRenameRule::NewName, i18nc("@label:spinbox the first number in the names of files", "Count from"), m_numberFields, m_first);
+    connect(m_digits, &QComboBox::currentIndexChanged, this, &VbdRenameDialog::update);
+    layout->addWidget(m_first);
+    layout->addWidget(m_digits);
+    layout->addStretch(1);
+    return fields;
+}
 
-    m_find = edit(VbdRenameRule::ReplaceText, i18nc("@label:textbox", "Find"), i18nc("@info:placeholder", "Text in the names"));
-    m_with = edit(VbdRenameRule::ReplaceText, i18nc("@label:textbox", "Replace with"), i18nc("@info:placeholder", "Nothing, the text is taken away"));
-
-    m_text = edit(VbdRenameRule::AddText, i18nc("@label:textbox", "Text"), i18nc("@info:placeholder", "Text to add to each name"));
-    auto *place =
-        new Segments({i18nc("@option:radio where to add text", "Before the name"), i18nc("@option:radio where to add text", "After the name")}, parent);
-    m_place = place->group();
-    m_place->button(0)->setChecked(true);
-    connect(m_place, &QButtonGroup::idToggled, this, changed);
-    add(VbdRenameRule::AddText, i18nc("@label where to add text", "Place"), place, place);
-
-    const auto options = [&] {
-        auto *widget = new QWidget(parent);
-        auto *rows = new QVBoxLayout(widget);
-        rows->setContentsMargins(0, 0, 0, 0);
-        rows->setSpacing(0);
-        layout->addWidget(widget);
-        m_extras << widget;
-        return rows;
+/** The options that are hidden behind the button "More options". */
+void VbdRenameDialog::addOptions(QVBoxLayout *layout)
+{
+    QWidget *parent = layout->parentWidget();
+    const auto addPage = [&] {
+        auto *page = new QWidget(parent);
+        layout->addWidget(page);
+        m_options << page;
+        return bareLayout<QVBoxLayout>(page);
     };
-    QVBoxLayout *rows = options();
+    QVBoxLayout *newName = addPage();
     auto *oldName = new Segments({i18nc("@option:radio the old name of a file is", "Removed"),
                                   i18nc("@option:radio the old name of a file is", "At the start"),
                                   i18nc("@option:radio the old name of a file is", "At the end")},
                                  parent);
     m_oldName = oldName->group();
     m_oldName->button(0)->setChecked(true);
-    connect(m_oldName, &QButtonGroup::idToggled, this, changed);
-    rows->addWidget(new Row(i18nc("@label", "Old name"), {}, oldName));
+    connect(m_oldName, &QButtonGroup::idToggled, this, &VbdRenameDialog::update);
+    newName->addWidget(new Row(i18nc("@label", "Old name"), {}, oldName));
     m_number = new Toggle(parent);
     m_number->setChecked(true);
-    connect(m_number, &QAbstractButton::toggled, this, changed);
-    rows->addWidget(new Row(i18nc("@option:check", "Add a number"), i18nc("@info", "To put it inside the name, type # there: “Day # in Rome”."), m_number));
+    connect(m_number, &QAbstractButton::toggled, this, &VbdRenameDialog::update);
+    newName->addWidget(new Row(i18nc("@option:check", "Add a number"), i18nc("@info", "To put it inside the name, type # there: “Day # in Rome”."), m_number));
 
-    rows = options();
+    QVBoxLayout *replaceText = addPage();
     m_exactCase = new Toggle(parent);
     m_exactCase->setChecked(true);
-    connect(m_exactCase, &QAbstractButton::toggled, this, changed);
-    rows->addWidget(new Row(i18nc("@option:check", "Tell capital letters from small ones"), {}, m_exactCase));
+    connect(m_exactCase, &QAbstractButton::toggled, this, &VbdRenameDialog::update);
+    replaceText->addWidget(new Row(i18nc("@option:check", "Tell capital letters from small ones"), {}, m_exactCase));
 
-    auto *more = new LineButton(i18nc("@action:button", "More options"), {}, parent);
-    more->centered = true;
-    more->setCheckable(true);
-    connect(more, &QAbstractButton::toggled, this, [this](bool on) {
-        m_more->setText(on ? i18nc("@action:button", "Fewer options") : i18nc("@action:button", "More options"));
+    m_more = createMoreButton(i18nc("@action:button", "More options"), i18nc("@action:button", "Fewer options"), parent);
+    connect(m_more, &QAbstractButton::toggled, this, [this] {
         showWay(m_way->checkedId());
     });
-    m_more = more;
-    layout->addWidget(more);
+    layout->addWidget(m_more);
 }
 
 void VbdRenameDialog::showWay(int way)
 {
-    for (int i = 0; i < m_pages.size(); ++i) {
-        for (QWidget *widget : std::as_const(m_pages[i])) {
+    for (int i = 0; i < m_fields.size(); ++i) {
+        for (QWidget *widget : std::as_const(m_fields[i])) {
             widget->setVisible(i == way);
         }
     }
-    for (int i = 0; i < m_extras.size(); ++i) {
-        m_extras[i]->setVisible(i == way && m_more->isChecked());
+    for (int i = 0; i < m_options.size(); ++i) {
+        m_options[i]->setVisible(i == way && m_more->isChecked());
     }
-    m_more->setVisible(way < m_extras.size());
-    if (!m_more->hasFocus()) {
+    m_more->setVisible(way < m_options.size());
+    if (!m_more->hasFocus()) { // it has the focus when it was clicked
         (way == VbdRenameRule::NewName ? m_name : way == VbdRenameRule::ReplaceText ? m_find : m_text)->setFocus();
     }
     update();
@@ -473,10 +494,10 @@ void VbdRenameDialog::readFolders()
     const auto folders = m_plan.folders();
     for (const QUrl &folder : folders) {
         if (folder.isLocalFile()) {
-            m_plan.setContents(folder, QDir(folder.toLocalFile()).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot));
+            m_plan.setContents(folder, namesIn(folder));
             continue;
         }
-        // until the list has come the names of the others are not checked, the job does that too
+        // Until the list is here, new names are not compared with the other items in the folder. The job does that again anyway
         auto *job = KIO::listDir(folder, KIO::HideProgressInfo, KIO::ListJob::ListFlag::IncludeHidden);
         job->setUiDelegate(nullptr);
         auto names = std::make_shared<QStringList>();
@@ -516,6 +537,13 @@ void VbdRenameDialog::update()
     m_model->refresh();
     m_numberFields->setEnabled(rule.number);
 
+    showSummary(rule);
+    m_show->setVisible(m_plan.problems() > 0);
+    m_button->setEnabled(m_plan.changed() > 0 && m_plan.problems() == 0);
+}
+
+void VbdRenameDialog::showSummary(const VbdRenameRule &rule)
+{
     int hidden = 0;
     for (int i = 0; i < m_plan.items().size(); ++i) {
         hidden += m_plan.isChanged(i) && m_plan.becomesHidden(i);
@@ -529,14 +557,11 @@ void VbdRenameDialog::update()
         text = i18ncp("@info", "%1 new name can’t be used.", "%1 new names can’t be used.", m_plan.problems()) + QLatin1Char(' ')
             + longProblem(m_plan.problem(m_plan.firstProblem()));
     } else if (m_plan.changed() == 0) {
-        text = rule.way == VbdRenameRule::ReplaceText
-                && !std::any_of(m_plan.items().cbegin(),
-                                m_plan.items().cend(),
-                                [&rule](const KFileItem &item) {
-                                    return item.url().fileName().contains(rule.find, rule.exactCase ? Qt::CaseSensitive : Qt::CaseInsensitive);
-                                })
-            ? i18nc("@info", "No name has this text.")
-            : i18nc("@info", "Nothing changes in the names.");
+        const bool textIsMissing =
+            rule.way == VbdRenameRule::ReplaceText && std::none_of(m_plan.items().cbegin(), m_plan.items().cend(), [&rule](const KFileItem &item) {
+                return item.url().fileName().contains(rule.find, rule.exactCase ? Qt::CaseSensitive : Qt::CaseInsensitive);
+            });
+        text = textIsMissing ? i18nc("@info", "No name has this text.") : i18nc("@info", "Nothing changes in the names.");
         role = KColorScheme::NeutralText;
     } else if (hidden > 0) {
         role = KColorScheme::NeutralText;
@@ -548,8 +573,6 @@ void VbdRenameDialog::update()
     colors.setBrush(QPalette::WindowText, KColorScheme(QPalette::Active, KColorScheme::Window).foreground(role));
     m_summary->setPalette(colors);
     m_summary->setText(text);
-    m_show->setVisible(m_plan.problems() > 0);
-    m_button->setEnabled(m_plan.changed() > 0 && m_plan.problems() == 0);
 }
 
 const VbdRenamePlan &VbdRenameDialog::plan() const
@@ -559,9 +582,9 @@ const VbdRenamePlan &VbdRenameDialog::plan() const
 
 void VbdRenameDialog::accept()
 {
-    for (const QUrl &folder : m_plan.folders()) { // something may have come while the window was open
+    for (const QUrl &folder : m_plan.folders()) { // new items may have appeared while the window was open
         if (folder.isLocalFile()) {
-            m_plan.setContents(folder, QDir(folder.toLocalFile()).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot));
+            m_plan.setContents(folder, namesIn(folder));
         }
     }
     update();
