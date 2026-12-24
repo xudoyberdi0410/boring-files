@@ -29,7 +29,7 @@
 
 namespace
 {
-/** Words are kept apart, "Trip" and "1" make "Trip 1". Signs the user has typed do that themselves. */
+/** Puts a space between two words, so "Trip" and "1" become "Trip 1", but "Trip-" and "1" become "Trip-1". */
 QString join(const QString &left, const QString &right)
 {
     const bool space = !left.isEmpty() && !right.isEmpty() && left.back().isLetterOrNumber() && right.front().isLetterOrNumber();
@@ -341,7 +341,7 @@ QString VbdRenameRule::apply(const QString &old, int index) const
         QString result = old;
         result.replace(find, with, exactCase ? Qt::CaseSensitive : Qt::CaseInsensitive);
         if (result != old) {
-            while (result.startsWith(QLatin1Char(' '))) { // left over when the first word is taken away
+            while (result.startsWith(QLatin1Char(' '))) { // it is left when the first word was removed
                 result.remove(0, 1);
             }
         }
@@ -369,7 +369,7 @@ VbdRenamePlan::VbdRenamePlan(const KFileItemList &items)
         }
         Entry entry;
         entry.old = item.url().fileName();
-        // the same rule as in KIO::RenameFileDialog
+        // The same rule as in KIO::RenameFileDialog: a link to a folder can have an extension
         const QString extension = VbdNames::extension(entry.old, item.isDir() && !item.isLink());
         if (!extension.isEmpty()) {
             entry.extension = entry.old.right(extension.size() + 1);
@@ -441,7 +441,7 @@ void VbdRenamePlan::check()
     for (Entry &entry : m_entries) {
         entry.problem = NoProblem;
         if (entry.name == entry.old) {
-            continue; // the one that takes the name of this one is to blame
+            continue; // if another item gets the same name, the problem is reported for that one
         }
         ++m_changed;
         const Folder &folder = m_folders.at(entry.folder);
@@ -557,7 +557,8 @@ VbdRenamePlan::Steps VbdRenamePlan::steps() const
             owners.insert({m_entries.at(i).folder, key(m_entries.at(i).folder, m_entries.at(i).old)}, i);
         }
     }
-    // the item that has the wanted name now; not the item itself, "a.txt" can become "A.txt"
+    // The item that has to be renamed before item i, because it still has the name that i gets. An item is never its own
+    // blocker, although on a Windows disk "a.txt" and "A.txt" are the same name
     const auto blocker = [&](int i) {
         const Entry &entry = m_entries.at(i);
         const int owner = owners.value({entry.folder, key(entry.folder, entry.name)}, -1);
@@ -567,7 +568,7 @@ VbdRenamePlan::Steps VbdRenamePlan::steps() const
     Steps steps;
     enum State : char {
         Waiting,
-        OnPath,
+        OnPath, // of the current start
         Done,
     };
     QList<State> states(m_entries.size(), Waiting);
@@ -576,6 +577,7 @@ VbdRenamePlan::Steps VbdRenamePlan::steps() const
         if (states.at(start) != Waiting || !isChanged(start)) {
             continue;
         }
+        // Follow the blockers until a name is free
         QList<int> path;
         int next = start;
         while (next >= 0 && states.at(next) == Waiting) {
@@ -583,6 +585,7 @@ VbdRenamePlan::Steps VbdRenamePlan::steps() const
             path << next;
             next = blocker(next);
         }
+        // If they form a circle, one of them gets a temporary name first
         int moved = -1;
         QUrl temporary;
         if (next >= 0 && states.at(next) == OnPath) {
@@ -591,6 +594,7 @@ VbdRenamePlan::Steps VbdRenamePlan::steps() const
                                  QStringLiteral(".rename-%1").arg(QRandomGenerator::global()->generate64(), 16, 16, QLatin1Char('0')));
             steps << std::pair(m_items.at(moved).url(), temporary);
         }
+        // The last one of the path can be renamed at once, and that makes the name free for the one before it
         for (auto it = path.crbegin(); it != path.crend(); ++it) {
             steps << std::pair(*it == moved ? temporary : m_items.at(*it).url(), newUrl(*it));
             states[*it] = Done;
@@ -602,7 +606,7 @@ VbdRenamePlan::Steps VbdRenamePlan::steps() const
 // ---- VbdRename
 
 VbdRename::VbdRename(const KFileItemList &items, QWidget *parent)
-    : m_items(items) // not a child of the widget: a tab can be closed while the job runs
+    : m_items(items) // it is no child of the widget, because the user can close the tab while the job runs
     , m_parent(parent)
 {
 }
@@ -681,7 +685,7 @@ void VbdRename::finish(KJob *job, const QList<QUrl> &urls)
     if (!job->error()) {
         Q_EMIT renamingFinished(urls);
     } else if (job->error() == KJob::KilledJobError) {
-        // stopped by the user
+        // The user has stopped it, so there is nothing to tell
     } else if (isSignalConnected(QMetaMethod::fromSignal(&VbdRename::error))) {
         Q_EMIT error(job);
     } else {

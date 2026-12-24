@@ -5,13 +5,13 @@
  */
 
 #pragma once
-// VBD: the lock after the path of a folder that cannot be changed.
 #include "vbdmenus.h"
 
 #include <QIcon>
 #include <QPainter>
 #include <QWidget>
 
+/** VBD: the lock after the path of a folder in which the user cannot change anything. */
 class VbdReadOnlyBadge : public QWidget
 {
 public:
@@ -31,7 +31,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override
     {
-        // painted each time: a pixmap would keep the colour of the old theme
+        // A label with a pixmap would keep the color of the old theme
         QPainter painter(this);
         painter.setOpacity(0.65);
         QIcon::fromTheme(QStringLiteral("object-locked")).paint(&painter, QRect((width() - 16) / 2, (height() - 16) / 2, 16, 16));

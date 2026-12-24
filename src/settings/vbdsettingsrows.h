@@ -111,12 +111,7 @@ protected:
 
     void paintIcon(QPainter *painter, const QIcon &icon, const QPointF &position, const QColor &color) const
     {
-        QPixmap pixmap = icon.pixmap(QSize(16, 16), devicePixelRatioF());
-        QPainter ink(&pixmap);
-        ink.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        ink.fillRect(pixmap.rect(), color);
-        ink.end();
-        painter->drawPixmap(position, pixmap);
+        painter->drawPixmap(position, VbdMenu::tintedIcon(icon, QSize(16, 16), devicePixelRatioF(), color));
     }
 
 private:

@@ -15,13 +15,14 @@
 
 namespace
 {
+/** A variable for which our getenv() returns another value. */
 struct Override {
     const char *name;
     const char *value;
     bool active;
 };
 
-// Plain data on purpose: getenv() is called long before main() and after the static destructors
+// No constructors and destructors here, because getenv() is called before main() and also when the program is almost gone
 Override s_overrides[] = {
     {"XDG_DATA_DIRS", nullptr, false},
     {"XDG_CONFIG_DIRS", nullptr, false},
@@ -30,6 +31,7 @@ Override s_overrides[] = {
     {"QT_STYLE_OVERRIDE", nullptr, false},
 };
 
+/** With nullptr the variable seems not to be set. */
 void set(const char *name, const char *value)
 {
     for (Override &item : s_overrides) {
@@ -40,6 +42,7 @@ void set(const char *name, const char *value)
     }
 }
 
+/** Puts \a dir before the other paths. \a fallback is what an empty variable means. */
 void prepend(const char *name, const std::string &dir, const char *fallback)
 {
     const char *old = getenv(name);
@@ -51,8 +54,10 @@ void prepend(const char *name, const std::string &dir, const char *fallback)
 }
 
 /*
- * Qt and KDE Frameworks ask for the search paths with getenv(), and the one in the executable wins over the one in libc.
- * Child processes get "environ", which is not touched. qputenv() would be simpler, but then every program opened from
+ * Replaces getenv() of the C library, because Qt and KDE Frameworks read the search paths with it. The linker prefers the
+ * function in the executable.
+ *
+ * New processes get "environ", which does not change. qputenv() would be simpler, but then every program that is opened from
  * Boring Files, and every shell in its terminal panel, would inherit our theme.
  */
 extern "C" __attribute__((visibility("default"), used)) char *getenv(const char *name) noexcept

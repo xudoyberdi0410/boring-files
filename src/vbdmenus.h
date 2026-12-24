@@ -5,8 +5,8 @@
  */
 
 #pragma once
-// VBD: parts of the two menus of the toolbar, "view" and "...": a row of tiles, a slider and switches.
-// They are widget actions, because KHamburgerMenu moves the actions into a menu of its own.
+// VBD: parts for the menus of the toolbar: a row of tiles, a slider and switches. They are widget actions and not widgets,
+// because KHamburgerMenu moves the actions into a menu of its own.
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KSharedConfig>
@@ -30,6 +30,7 @@ namespace VbdMenu
 {
 constexpr int RowHeight = 28, TextLeft = 12, Width = 360;
 
+/** The color of the text of \a widget, more transparent the smaller \a alpha is. */
 inline QColor tint(const QWidget *widget, qreal alpha)
 {
     QColor color = widget->palette().color(widget->isEnabled() ? QPalette::Active : QPalette::Disabled, QPalette::Text);
@@ -37,12 +38,25 @@ inline QColor tint(const QWidget *widget, qreal alpha)
     return color;
 }
 
+/** A color from the settings of our style. */
 inline QColor styleColor(const char *key, const QColor &fallback)
 {
     return KSharedConfig::openConfig(QStringLiteral("darklyrc"))->group(QStringLiteral("VBD")).readEntry(key, fallback);
 }
 
-/** radius is that of the outer edge, with a border or without */
+/** Paints \a icon in one \a color. */
+inline QPixmap tintedIcon(const QIcon &icon, const QSize &size, qreal devicePixelRatio, const QColor &color)
+{
+    QPixmap pixmap = icon.pixmap(size, devicePixelRatio);
+    if (!pixmap.isNull()) {
+        QPainter painter(&pixmap);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(pixmap.rect(), color);
+    }
+    return pixmap;
+}
+
+/** Paints a rounded rectangle. The border is inside \a rect, and \a radius is the one of the outer edge. */
 inline void plate(QPainter *painter, const QRectF &rect, qreal radius, const QColor &fill, const QColor &border = Qt::transparent, qreal width = 1)
 {
     const qreal inset = width / 2;
@@ -53,7 +67,7 @@ inline void plate(QPainter *painter, const QRectF &rect, qreal radius, const QCo
                              radius - (border.alpha() ? inset : 0));
 }
 
-/** docs/02-design-system/components/03-selection-controls.md, Toggle */
+/** Paints a switch. It is described in docs/02-design-system/components/03-selection-controls.md under "Toggle". */
 inline void paintSwitch(QPainter *painter, const QWidget *widget, const QRectF &track, bool on, bool hover)
 {
     plate(painter,
@@ -66,7 +80,7 @@ inline void paintSwitch(QPainter *painter, const QWidget *widget, const QRectF &
     plate(painter, thumb, 4, on ? QColor(Qt::white) : tint(widget, hover ? 0.9 : 0.6));
 }
 
-/** The widget of an action inside a menu. The pointer over it takes the highlight away from the ordinary rows. */
+/** The widget of an action in a menu. When the pointer is over it, the ordinary rows of the menu lose their highlight. */
 class Holder : public QWidget
 {
 public:
@@ -90,7 +104,7 @@ private:
     QWidgetAction *m_action;
 };
 
-/** A button that follows an action. */
+/** A button that shows the state of an action and triggers it. */
 class Button : public QAbstractButton
 {
 public:
@@ -152,11 +166,11 @@ private:
         QAction *action = m_action;
         if (closesMenu) {
             window()->close();
-            // after the menu is gone: KHamburgerMenu may delete it together with this button
+            // Later, because KHamburgerMenu may delete the menu together with this button
             QMetaObject::invokeMethod(action, &QAction::trigger, Qt::QueuedConnection);
         } else {
             action->trigger();
-            sync(); // the click has toggled the button, the action knows better
+            sync(); // the click has toggled the button, but the action may have stayed as it was
         }
     }
 
@@ -175,6 +189,7 @@ private:
     bool m_ring = false;
 };
 
+/** One of the Tiles. */
 class TileButton : public Button
 {
 public:
@@ -202,12 +217,7 @@ protected:
 
         const bool strong = isChecked() || (isEnabled() && underMouse());
         const QIcon icon = QIcon::fromTheme(m_iconName, m_action->icon());
-        QPixmap pixmap = icon.pixmap(QSize(16, 16), devicePixelRatioF());
-        QPainter ink(&pixmap);
-        ink.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        ink.fillRect(pixmap.rect(), tint(this, strong ? 1 : 0.8));
-        ink.end();
-        painter.drawPixmap(QPoint((width() - 16) / 2, 12), pixmap);
+        painter.drawPixmap(QPoint((width() - 16) / 2, 12), tintedIcon(icon, QSize(16, 16), devicePixelRatioF(), tint(this, strong ? 1 : 0.8)));
 
         QFont caption = font();
         caption.setPixelSize(11);
@@ -227,7 +237,7 @@ struct Tile {
     QString iconName = {}; // instead of the icon of the action
 };
 
-/** Commands or modes side by side, an icon above a short name. */
+/** A row of commands or modes. Each has an icon and a short name below it. */
 class Tiles : public QWidgetAction
 {
 public:
@@ -243,7 +253,7 @@ protected:
     {
         auto *holder = new Holder(this, parent);
         auto *layout = new QHBoxLayout(holder);
-        layout->setContentsMargins(0, 0, 0, 2); // as far from the edge of the menu as the rows: its corner is concentric with theirs
+        layout->setContentsMargins(0, 0, 0, 2);
         layout->setSpacing(2);
         for (const Tile &tile : std::as_const(m_tiles)) {
             if (tile.action && tile.action->isVisible()) {
@@ -263,6 +273,7 @@ private:
     bool m_closesMenu;
 };
 
+/** The row of a Switch. */
 class SwitchButton : public Button
 {
 public:
@@ -294,7 +305,7 @@ protected:
     }
 };
 
-/** An option that is switched without closing the menu. */
+/** An option with a switch. The menu stays open when it is clicked. */
 class Switch : public QWidgetAction
 {
 public:
@@ -322,7 +333,7 @@ private:
     QString m_text;
 };
 
-/** A name and a slider. A double click asks for the default value. */
+/** A name and a slider. A double click brings back the default value. */
 class Slider : public QWidgetAction
 {
 public:
@@ -384,7 +395,7 @@ protected:
             return true;
         }
         if (event->type() == QEvent::MouseButtonPress && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
-            // the handle jumps under the pointer, then QSlider takes hold of it
+            // Move the handle to the pointer first, so that QSlider begins to drag it
             auto *slider = static_cast<QSlider *>(object);
             const int handle = slider->style()->pixelMetric(QStyle::PM_SliderLength, nullptr, slider);
             const int x = qRound(static_cast<QMouseEvent *>(event)->position().x()) - handle / 2;
@@ -392,7 +403,7 @@ protected:
         }
         if (event->type() == QEvent::KeyPress) {
             const int key = static_cast<QKeyEvent *>(event)->key();
-            if (key == Qt::Key_Up || key == Qt::Key_Down) { // to the next row instead of the next size
+            if (key == Qt::Key_Up || key == Qt::Key_Down) { // the menu goes to another row with them
                 QCoreApplication::sendEvent(static_cast<QWidget *>(object)->window(), event);
                 return true;
             }
@@ -406,11 +417,11 @@ private:
     int m_value = 0;
 };
 
-/** The same command under a shorter name. */
+/** Creates an action that does the same as \a original but has a shorter name. */
 inline QAction *alias(QAction *original, const QString &text, QObject *parent)
 {
     auto *action = new QAction(original->icon(), text, parent);
-    action->setShortcutContext(Qt::WidgetShortcut); // only shown, the original reacts to it
+    action->setShortcutContext(Qt::WidgetShortcut); // the shortcut is only shown here, it triggers the original
     const auto sync = [action, original] {
         action->setEnabled(original->isEnabled());
         action->setShortcut(original->shortcut());
@@ -421,19 +432,25 @@ inline QAction *alias(QAction *original, const QString &text, QObject *parent)
     return action;
 }
 
+/** The text without the mark of the accelerator, or nothing if \a action is null. */
 inline QString plainText(const QAction *action)
 {
     return action ? KLocalizedString::removeAcceleratorMarker(action->text()) : QString();
 }
 
 /**
- * Fills \a menu with the fields of \a source, a menu made by createFileItemRolesActionGroup():
- * the four everybody needs, the others in "More". Fields that need the file index are left out while it is off.
+ * Fills \a menu with the fields of files from \a source, which was created by createFileItemRolesActionGroup().
+ *
+ * The four most common fields come first, and the others are under "More". Fields that need the file index are left out while
+ * it is off.
  */
 inline void addFields(QMenu *menu, const QMenu *source)
 {
     const QList<QByteArray> common{"text", "modificationtime", "size", "type"};
-    QList<QAction *> first(common.size(), nullptr), rest, groups, other;
+    QList<QAction *> first(common.size(), nullptr); // in the order of common
+    QList<QAction *> rest; // the other fields that are not in a submenu
+    QList<QAction *> other; // the fields of the submenu "Other", which has the path
+    QList<QAction *> groups; // the other submenus, for example for images
     const auto actions = source->actions();
     for (QAction *action : actions) {
         const QByteArray role = action->data().toByteArray();

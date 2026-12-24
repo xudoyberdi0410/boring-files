@@ -15,8 +15,10 @@
 #include <QPointer>
 
 /**
- * VBD: the menu of KIO, but the name of a new folder or file is asked for in our window.
- * The slots below hide those of KNewFileMenu, so they have to be called through this class.
+ * VBD: the menu "Create New" of KIO, but with our window for the name of the new folder or file.
+ *
+ * setParentWidget(), createDirectory() and createFile() are not virtual in KNewFileMenu. They only work as described when they
+ * are called through this class.
  */
 class DOLPHIN_EXPORT VbdNewFileMenu : public KNewFileMenu
 {
@@ -27,7 +29,7 @@ public:
 
     void setParentWidget(QWidget *widget);
 
-    /** What the window for a new folder is called. */
+    /** Sets another title for the window that asks for the name of a new folder. */
     void setWindowTitle(const QString &title);
 
     void createDirectory();
@@ -39,15 +41,18 @@ protected:
 private:
     friend class VbdNamesTest;
 
+    /** Makes \a action open our window instead of the one from KIO. */
     void adopt(QAction *action);
+    /** Asks for a name and creates the folder or the file. \a templatePath is the file to copy. */
     void ask(bool folder, const QString &name, const QIcon &icon, const QString &templatePath);
     void makeFolder(const QUrl &folder, const QString &name, const QString &iconName);
     void makeFile(const QUrl &folder, const QString &name, const QString &templatePath);
+    /** Tells KNewFileMenu about the result, so that it sends its signals. */
     void start(KJob *job);
 
     QPointer<QWidget> m_window;
     QString m_title;
-    QHash<QString, QString> m_templates; // the text in the menu and the file to copy
+    QHash<QString, QString> m_templates; // the text of the entry and the file to copy
 };
 
 #endif

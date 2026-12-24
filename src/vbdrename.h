@@ -20,7 +20,7 @@
 class KJob;
 class QWidget;
 
-/** VBD: how the new names are made from the old ones. The extension is never part of it. */
+/** VBD: how to make the new names from the old ones. The extension always stays as it is. */
 struct DOLPHIN_EXPORT VbdRenameRule {
     enum Way {
         NewName,
@@ -35,11 +35,11 @@ struct DOLPHIN_EXPORT VbdRenameRule {
 
     Way way = NewName;
 
-    QString name; // a "#" is the place of the number, "###" makes it three digits long
+    QString name; // the number replaces "#". With "###" it has at least three digits
     bool number = true;
     int first = 1;
     int digits = 1;
-    OldName oldName = Drop;
+    OldName oldName = Drop; // what happens to the old name
 
     QString find;
     QString with;
@@ -48,14 +48,14 @@ struct DOLPHIN_EXPORT VbdRenameRule {
     QString text;
     bool textAtEnd = false;
 
-    /** Whether there is something to do at all. */
+    /** Whether the user has entered enough to change anything. */
     bool isReady() const;
 
     /** The new name without the extension. \a index counts the items from 0. */
     QString apply(const QString &oldName, int index) const;
 };
 
-/** VBD: the new names of some items, what is wrong with them, and in which order to rename. */
+/** VBD: finds the new names of several items, what is wrong with them, and the order in which they can be renamed. */
 class DOLPHIN_EXPORT VbdRenamePlan
 {
 public:
@@ -66,7 +66,7 @@ public:
         Forbidden, // characters the disk cannot store
         TooLong,
         Repeated, // two of the items get this name
-        Taken, // by something that is not renamed
+        Taken, // an item that is not renamed has this name
     };
 
     /** Renames in the order they are done in, each from one url to another. */
@@ -76,10 +76,10 @@ public:
 
     const KFileItemList &items() const;
 
-    /** The folders of the items, in most cases one. */
+    /** The folders of the items. In most cases it is only one, but results of a search can be from many. */
     QList<QUrl> folders() const;
 
-    /** Everything that \a folder has, hidden files too. */
+    /** Sets the names of all items in \a folder, including the hidden ones. Without it no name is reported as Taken. */
     void setContents(const QUrl &folder, const QStringList &names);
 
     void setRule(const VbdRenameRule &rule);
@@ -107,8 +107,8 @@ public:
 private:
     struct Folder {
         QUrl url;
-        bool windows = false;
-        QSet<QString> others; // names that stay
+        bool windows = false; // see VbdNames::isWindowsDisk()
+        QSet<QString> others; // the keys of the items that are not renamed
     };
 
     struct Entry {
@@ -122,6 +122,7 @@ private:
 
     void check();
     QList<int> deepestFirst() const;
+    /** For comparing names: two names are the same in \a folder if their keys are the same. */
     QString key(int folder, const QString &name) const;
 
     const KFileItemList m_items;
@@ -132,8 +133,9 @@ private:
 };
 
 /**
- * VBD: asks for the new names in a window and renames, used in place of KIO::RenameFileDialog.
- * It deletes itself when done.
+ * VBD: asks for new names in a window and renames the items. Replaces KIO::RenameFileDialog.
+ *
+ * It deletes itself at the end.
  */
 class DOLPHIN_EXPORT VbdRename : public QObject
 {
@@ -154,7 +156,7 @@ public:
     static bool reusesOldNames(const QList<QUrl> &oldUrls, const QList<QUrl> &newUrls);
 
 Q_SIGNALS:
-    /** One url for each item, in the order of the items. */
+    /** \a urls has the new url of each item, in the same order as the items. */
     void renamingFinished(const QList<QUrl> &urls);
     void error(KJob *job);
 

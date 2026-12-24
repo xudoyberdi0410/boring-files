@@ -12,9 +12,10 @@
 
 class KActionCollection;
 
-/** VBD: what the actions of Dolphin are called in the windows "Toolbar Buttons" and "Keyboard Shortcuts". */
+/** VBD: the names and groups of all actions, for the windows "Toolbar Buttons" and "Keyboard Shortcuts". */
 namespace VbdActions
 {
+/** The pages of the window "Keyboard Shortcuts". */
 enum Page {
     Around,
     View,
@@ -23,28 +24,31 @@ enum Page {
     Panels,
     Program,
     ContextMenu,
-    Nowhere // only on the toolbar: a line and a space
+    Nowhere // for the line and the space, which only exist on the toolbar
 };
 
 struct Entry {
     QString name;
-    QString title; // empty: the text of the action
+    QString title; // if it is empty, use the text of the action
 };
 
 struct Group {
     QString title;
     Page page;
-    bool rare;
+    bool rare; // hidden until the user asks for more
     QList<Entry> actions;
 };
 
-/** Every action of the collection once. A new one that is not known here comes to "Other". */
+/** Returns every action of \a collection exactly once. Actions that are not known here, for example new ones, are in "Other". */
 QList<Group> groups(const KActionCollection *collection);
+
+/** Whether the action is a field on the toolbar. There is nothing to rename in it and nothing to start with a shortcut. */
+bool isField(const QString &name);
 
 /** The text of an action without the mark of the accelerator and the dots at the end. */
 QString plain(const QString &text);
 
-/** Whether every word begins some word of the text: "tab" is not in "editable". */
+/** Whether each of \a words is the beginning of a word in \a text. So "tab" does not fit "editable". */
 bool fits(const QString &text, const QStringList &words);
 }
 

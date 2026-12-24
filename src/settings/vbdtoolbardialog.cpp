@@ -280,12 +280,6 @@ private:
     VbdToolBarList *m_list;
 };
 
-/** Whether the action is a field on the toolbar. It shows neither its name nor its icon, so they cannot be changed. */
-bool isField(const QString &name)
-{
-    return name == QLatin1String("url_navigators") || name == QLatin1String("zoom");
-}
-
 /** The field for a new name inside the list. */
 class NameEdit : public QLineEdit
 {
@@ -973,7 +967,8 @@ void VbdToolBarDialog::load()
         auto *item = new QListWidgetItem(rowIcon(name, own), own && !changed.isEmpty() ? changed : title(name), m_list);
         item->setData(NameRole, name);
         item->setData(ElementRole, m_elements.size());
-        item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled | (own && !isField(name) ? Qt::ItemIsEditable : Qt::NoItemFlags));
+        item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled
+                       | (own && !VbdActions::isField(name) ? Qt::ItemIsEditable : Qt::NoItemFlags));
         m_elements << child;
         if (!isGap(name) && (!own || !own->isVisible())) {
             m_list->setRowHidden(m_list->row(item), true); // it is not removed, because the action may become available again
@@ -1168,7 +1163,7 @@ void VbdToolBarDialog::showMenu(int row, const QPoint &globalPos)
     auto *menu = new QMenu(this);
     menu->setObjectName(QStringLiteral("vbdToolBarRowMenu"));
     connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
-    if (own && !isField(name)) {
+    if (own && !VbdActions::isField(name)) {
         addLookActions(menu, item);
         menu->addSeparator();
     }

@@ -31,7 +31,7 @@ QString VbdNames::placeText(const QUrl &folder)
     if (parts.isEmpty()) {
         return i18nc("@info the top folder of the disk", "The whole disk");
     }
-    if (parts.size() > 4) {
+    if (parts.size() > 4) { // keep the place and the last two folders
         parts = QStringList{parts.first(), QStringLiteral("…")} + parts.last(2);
     }
     return parts.join(QStringLiteral(" › "));
@@ -59,7 +59,7 @@ QString VbdNames::forbiddenOnWindowsDisk(const QString &name)
 
 bool VbdNames::isTooLong(const QString &name)
 {
-    return QFile::encodeName(name).size() > 255;
+    return QFile::encodeName(name).size() > 255; // bytes, not characters
 }
 
 QString VbdNames::extension(const QString &name, bool isFolder)

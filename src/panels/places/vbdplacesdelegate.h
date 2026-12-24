@@ -5,9 +5,8 @@
  */
 
 #pragma once
-// VBD: sidebar rows. Line icons, a soft pill on the place that contains the open folder,
-// disks on two lines. Section header height repeats KFilePlacesViewDelegate, whose
-// hit tests for headers and the eject button stay in use.
+#include "vbdmenus.h"
+
 #include <KFilePlacesModel>
 #include <KIO/FileSystemFreeSpaceJob>
 
@@ -21,6 +20,13 @@
 #include <QStyledItemDelegate>
 #include <QToolTip>
 
+/**
+ * VBD: paints the places panel.
+ *
+ * The icons have one color, the place with the open folder is highlighted, and a disk has a second line with the used space.
+ * This class only paints. KFilePlacesViewDelegate still finds out what was clicked, so the titles of the sections and the
+ * button "Eject" have to be at the same positions as there.
+ */
 class VbdPlacesDelegate : public QStyledItemDelegate
 {
 public:
@@ -30,6 +36,7 @@ public:
     {
     }
 
+    /** Sets the folder that is open. */
     void setUrl(const QUrl &url)
     {
         m_url = url;
@@ -51,10 +58,8 @@ public:
         const bool rtl = option.direction == Qt::RightToLeft;
         const QColor text = option.palette.color(QPalette::Active, QPalette::WindowText);
         const QColor accent = option.palette.color(QPalette::Active, QPalette::Link);
-        const auto faded = [&text](qreal alpha) {
-            QColor color = text;
-            color.setAlphaF(alpha);
-            return color;
+        const auto faded = [&option](qreal alpha) {
+            return fadedText(option, alpha);
         };
         const auto flip = [&](const QRect &rect) {
             return QStyle::visualRect(option.direction, option.rect, rect);
@@ -65,15 +70,7 @@ public:
 
         QRect row = option.rect;
         if (isSectionHeader(index)) {
-            QFont font = option.font;
-            font.setPixelSize(11);
-            font.setWeight(QFont::DemiBold);
-            painter->setFont(font);
-            painter->setPen(faded(0.5));
-            QRect header(row.left() + Inset + 10, row.top(), row.width() - 2 * Inset - 20, headerHeight() - 6);
-            painter->drawText(flip(header),
-                              (rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignBottom | Qt::AlignAbsolute,
-                              QFontMetrics(font).elidedText(index.data(KFilePlacesModel::GroupRole).toString(), Qt::ElideRight, header.width()));
+            paintHeader(painter, option, index);
             row.setTop(row.top() + headerHeight());
         }
         if (model->isHidden(index)) {
@@ -107,18 +104,7 @@ public:
 
         if (space.size > 0) {
             label.setBottom(pill.center().y() + 3);
-            const qreal used = qBound(0.0, 1.0 - qreal(space.available) / qreal(space.size), 1.0);
-            const QRect track = flip(QRect(label.left(), label.bottom() + 5, pill.right() - 10 - label.left(), 4));
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(faded(0.12));
-            painter->drawRoundedRect(track, 2, 2);
-            QRect fill = track;
-            fill.setWidth(qMax(4, qRound(track.width() * used)));
-            if (rtl) {
-                fill.moveRight(track.right());
-            }
-            painter->setBrush(used > 0.95 ? QColor(0xec, 0x64, 0x64) : used > 0.85 ? QColor(0xd4, 0x9b, 0x27) : accent);
-            painter->drawRoundedRect(fill, 2, 2);
+            paintSpace(painter, option, flip(QRect(label.left(), label.bottom() + 5, pill.right() - 10 - label.left(), 4)), space);
         }
 
         QFont font = option.font;
@@ -156,21 +142,63 @@ public:
             lines << index.data(Qt::ToolTipRole).toString();
             lines.removeAll(QString());
         }
-        // the rect makes the tooltip go away as soon as the pointer leaves the row
+        // With the rect the tooltip disappears as soon as the pointer leaves the row
         QToolTip::showText(event->globalPos(), lines.join(QLatin1Char('\n')), m_view->viewport(), row);
         event->accept();
         return true;
     }
 
 private:
-    static constexpr int Row = 32, DiskRow = 44, Inset = 8;
+    static constexpr int Row = 32, DiskRow = 44; // the heights
+    static constexpr int Inset = 8; // between the edge of the panel and the highlight
 
     struct Space {
         KIO::filesize_t size = 0;
         KIO::filesize_t available = 0;
-        qint64 asked = 0;
+        qint64 asked = 0; // when, in seconds
     };
 
+    static QColor fadedText(const QStyleOptionViewItem &option, qreal alpha)
+    {
+        QColor color = option.palette.color(QPalette::Active, QPalette::WindowText);
+        color.setAlphaF(alpha);
+        return color;
+    }
+
+    /** Paints the title of the section above the row. */
+    void paintHeader(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
+    {
+        QFont font = option.font;
+        font.setPixelSize(11);
+        font.setWeight(QFont::DemiBold);
+        painter->setFont(font);
+        painter->setPen(fadedText(option, 0.5));
+        const QRect row = option.rect;
+        const QRect header(row.left() + Inset + 10, row.top(), row.width() - 2 * Inset - 20, headerHeight() - 6);
+        painter->drawText(QStyle::visualRect(option.direction, row, header),
+                          (option.direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignBottom | Qt::AlignAbsolute,
+                          QFontMetrics(font).elidedText(index.data(KFilePlacesModel::GroupRole).toString(), Qt::ElideRight, header.width()));
+    }
+
+    /** Paints how much of a disk is used. The bar becomes yellow and then red when the disk is almost full. */
+    static void paintSpace(QPainter *painter, const QStyleOptionViewItem &option, const QRect &track, const Space &space)
+    {
+        const qreal used = qBound(0.0, 1.0 - qreal(space.available) / qreal(space.size), 1.0);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(fadedText(option, 0.12));
+        painter->drawRoundedRect(track, 2, 2);
+        QRect fill = track;
+        fill.setWidth(qMax(4, qRound(track.width() * used)));
+        if (option.direction == Qt::RightToLeft) {
+            fill.moveRight(track.right());
+        }
+        painter->setBrush(used > 0.95       ? QColor(0xec, 0x64, 0x64)
+                              : used > 0.85 ? QColor(0xd4, 0x9b, 0x27)
+                                            : option.palette.color(QPalette::Active, QPalette::Link));
+        painter->drawRoundedRect(fill, 2, 2);
+    }
+
+    /** Whether the row is the first visible one of its section, so that it has the title above it. */
     bool isSectionHeader(const QModelIndex &index) const
     {
         const auto *model = static_cast<const KFilePlacesModel *>(index.model());
@@ -183,13 +211,16 @@ private:
         return true;
     }
 
+    /** The same as in KFilePlacesViewDelegate. */
     int headerHeight() const
     {
         return m_view->fontMetrics().height() + 3 * (4 + m_view->spacing());
     }
 
+    /** Paints our own icon in \a color if there is one for the place, or else the usual icon. */
     static void drawIcon(QPainter *painter, const QRect &rect, const QModelIndex &index, bool filled, const QColor &color)
     {
+        // How the name of the icon begins, and the name of ours without "vbd-place-". The first match is used
         static const std::pair<QLatin1String, QLatin1String> names[] = {
             {QLatin1String("user-home"), QLatin1String("home")},
             {QLatin1String("user-desktop"), QLatin1String("desktop")},
@@ -219,14 +250,10 @@ private:
             index.data(Qt::DecorationRole).value<QIcon>().paint(painter, rect);
             return;
         }
-        QPixmap pixmap = icon.pixmap(rect.size(), painter->device()->devicePixelRatio());
-        QPainter tint(&pixmap);
-        tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        tint.fillRect(pixmap.rect(), color);
-        tint.end();
-        painter->drawPixmap(rect, pixmap);
+        painter->drawPixmap(rect, VbdMenu::tintedIcon(icon, rect.size(), painter->device()->devicePixelRatio(), color));
     }
 
+    /** The space of a disk as far as it is known. It is read again at most once in a minute, and then the panel is painted anew. */
     Space spaceFor(const QUrl &url) const
     {
         if (!url.isValid()) {

@@ -23,7 +23,7 @@ namespace
 {
 struct Known {
     const char *name;
-    KLazyLocalizedString title; // empty: the text of the action
+    KLazyLocalizedString title; // empty if the text of the action is good enough
 };
 
 struct KnownSection {
@@ -33,7 +33,10 @@ struct KnownSection {
     bool rare = false;
 };
 
-/** The names say what a button does without the menu it comes from. */
+/**
+ * All actions that we know. The titles are clear without the menu that the action is in, for example "Icons view" and not
+ * "Icons".
+ */
 const QList<KnownSection> &knownSections()
 {
     static const QList<KnownSection> sections{
@@ -183,6 +186,32 @@ const QList<KnownSection> &knownSections()
     return sections;
 }
 
+/** The actions in \a menu and in its submenus, except those in \a placed. Each title is \a text with the name of the action. */
+QList<Entry> entriesOf(const QMenu *menu, const KActionCollection *collection, const KLazyLocalizedString &text, const QSet<QString> &placed)
+{
+    QList<Entry> entries;
+    QSet<QString> seen;
+    const std::function<void(const QMenu *)> collect = [&](const QMenu *menu) {
+        const auto actions = menu->actions();
+        for (const QAction *action : actions) {
+            const QString name = action->objectName();
+            if (!name.isEmpty() && collection->action(name) == action && !placed.contains(name) && !seen.contains(name)) {
+                seen << name;
+                entries << Entry{name, KLocalizedString(text).subs(plain(action->text())).toString()};
+            }
+            if (action->menu()) {
+                collect(action->menu());
+            }
+        }
+    };
+    collect(menu);
+    return entries;
+}
+}
+
+bool VbdActions::isField(const QString &name)
+{
+    return name == QLatin1String("url_navigators") || name == QLatin1String("zoom");
 }
 
 QString VbdActions::plain(const QString &text)
@@ -228,7 +257,7 @@ QList<Group> VbdActions::groups(const KActionCollection *collection)
         put(known.title.toString(), known.page, known.rare, entries);
     }
 
-    // The fields of the files. Three menus have the same names in them.
+    // The fields of files. Three menus have the same fields, so the titles tell what each action does with them
     const struct {
         const char *menu;
         QString title;
@@ -238,37 +267,25 @@ QList<Group> VbdActions::groups(const KActionCollection *collection)
         {"group_by", i18nc("@title:group of toolbar buttons", "Grouping"), kli18nc("@action toolbar button, %1 is a field of files", "Group by: %1")},
         {"additional_info", i18nc("@title:group of toolbar buttons", "File info"), kli18nc("@action toolbar button, %1 is a field of files", "Show: %1")}};
     for (const auto &field : fields) {
-        QList<Entry> entries;
-        QSet<QString> seen;
-        const std::function<void(const QMenu *)> collect = [&](const QMenu *menu) {
-            const auto actions = menu->actions();
-            for (const QAction *entry : actions) {
-                const QString name = entry->objectName();
-                if (!name.isEmpty() && collection->action(name) == entry && !placed.contains(name) && !seen.contains(name)) {
-                    seen << name;
-                    entries << Entry{name, KLocalizedString(field.text).subs(plain(entry->text())).toString()};
-                }
-                if (entry->menu()) {
-                    collect(entry->menu());
-                }
-            }
-        };
         const QAction *owner = collection->action(QLatin1String(field.menu));
         if (owner && owner->menu()) {
-            collect(owner->menu());
-            put(field.title, View, true, entries);
+            put(field.title, View, true, entriesOf(owner->menu(), collection, field.text, placed));
         }
     }
 
     QList<Entry> tabs, services, other;
     const auto actions = collection->actions();
-    for (const QAction *entry : actions) {
-        const QString name = entry->objectName();
-        if (!placed.contains(name) && !name.isEmpty()) {
-            (name.startsWith(QLatin1String("activate_tab_"))      ? tabs
-                 : name.startsWith(QLatin1String("servicemenu_")) ? services // see ServiceMenuShortcutManager
-                                                                  : other)
-                << Entry{name, {}};
+    for (const QAction *action : actions) {
+        const QString name = action->objectName();
+        if (placed.contains(name) || name.isEmpty()) {
+            continue;
+        }
+        if (name.startsWith(QLatin1String("activate_tab_"))) {
+            tabs << Entry{name, {}};
+        } else if (name.startsWith(QLatin1String("servicemenu_"))) { // see ServiceMenuShortcutManager
+            services << Entry{name, {}};
+        } else {
+            other << Entry{name, {}};
         }
     }
     put(i18nc("@title:group of toolbar buttons", "Tabs by number"), Windows, true, tabs);

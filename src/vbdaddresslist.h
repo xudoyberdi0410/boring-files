@@ -5,10 +5,8 @@
  */
 
 #pragma once
-// VBD: the one list under the address field. It replaces three controls of KUrlNavigator:
-// the scheme button, the history arrow and the separate completion popup.
-// Untouched address: recent folders and common servers. Empty field: every kind of address.
-// While typing KLineEdit fills the list with matching folders.
+#include "vbdmenus.h"
+
 #include <KCompletionBox>
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -27,14 +25,22 @@
 #include <QStyleOption>
 #include <QStyledItemDelegate>
 
+/**
+ * VBD: the list below the address field.
+ *
+ * It replaces three controls of KUrlNavigator: the button with the schemes, the arrow with the history and the list with the
+ * completions. As long as the user has not typed anything, it has recent folders and common servers. When the field is empty,
+ * it has all kinds of addresses. While the user types, KLineEdit fills it with the folders that match.
+ */
 class VbdAddressList : public KCompletionBox
 {
 public:
+    /** How an address is shown. */
     struct Row {
         QString label;
         QString detail;
-        QString icon;
-        QString section; // set on the first row of a section
+        QString icon; // without "vbd-place-"
+        QString section; // the title above the row, only for the first row of a section
     };
 
     explicit VbdAddressList(KUrlNavigator *navigator)
@@ -45,7 +51,7 @@ public:
         setItemDelegate(new Delegate(this));
         setUniformItemSizes(false);
         setMouseTracking(true);
-        // drawn like a menu: the panel below, transparent rows on top
+        // It looks like a menu. event() paints the panel, and the rows are transparent
         setAttribute(Qt::WA_TranslucentBackground);
         setFrameShape(QFrame::NoFrame);
         setViewportMargins(0, Pad - 1, 0, Pad - 1); // the highlight is a pixel shorter than its row
@@ -58,7 +64,7 @@ public:
         connect(model(), &QAbstractItemModel::modelReset, this, &VbdAddressList::fit);
     }
 
-    /** Rows for a field nobody has typed in yet, or for an empty one. */
+    /** Opens the list for a field in which the user has not typed yet, or which is empty. */
     void showStart()
     {
         const bool empty = m_navigator->editor()->lineEdit()->text().isEmpty();
@@ -73,6 +79,7 @@ public:
         scrollToTop();
     }
 
+    /** Whether the list has the rows from showStart() and not completions. */
     bool isStart() const
     {
         return !m_rows.isEmpty();
@@ -85,7 +92,7 @@ public:
         clear();
     }
 
-    /** Remembers an address that was opened from the field. */
+    /** Adds an address that was opened from the field to the recent ones. */
     static void remember(const QUrl &url)
     {
         if (!isPlace(url)) {
@@ -146,7 +153,7 @@ protected:
     {
         auto *widget = qobject_cast<QWidget *>(object);
         if (widget && widget != this && !isAncestorOf(widget)) {
-            // KCompletionBox swallows the click that closes it. Let it reach its target
+            // KCompletionBox closes with a click anywhere else, but keeps that click for itself. Let it do its work too
             if (event->type() == QEvent::MouseButtonPress) {
                 if (widget != parentWidget()) {
                     hide();
@@ -156,10 +163,10 @@ protected:
             if (event->type() == QEvent::KeyPress && widget == m_navigator->editor()) {
                 const int key = static_cast<QKeyEvent *>(event)->key();
                 if (key == Qt::Key_Escape) {
-                    return false; // DolphinUrlNavigator leaves the field
+                    return false; // DolphinUrlNavigator handles it
                 }
                 if ((key == Qt::Key_Return || key == Qt::Key_Enter) && currentItem() && currentItem()->text().endsWith(QLatin1String("://"))) {
-                    hide(); // the chosen kind of server is in the field, now its name can be typed
+                    hide(); // the field has the kind of the server now, and the user can type its name
                     return true;
                 }
             }
@@ -224,12 +231,7 @@ private:
             if (icon.isNull()) {
                 QIcon::fromTheme(QStringLiteral("folder")).paint(painter, flip(iconRect));
             } else {
-                QPixmap pixmap = icon.pixmap(iconRect.size(), painter->device()->devicePixelRatio());
-                QPainter tint(&pixmap);
-                tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                tint.fillRect(pixmap.rect(), faded(0.75));
-                tint.end();
-                painter->drawPixmap(flip(iconRect), pixmap);
+                painter->drawPixmap(flip(iconRect), VbdMenu::tintedIcon(icon, iconRect.size(), painter->device()->devicePixelRatio(), faded(0.75)));
             }
 
             painter->setFont(option.font);
@@ -256,6 +258,7 @@ private:
         return KSharedConfig::openStateConfig()->group(QStringLiteral("AddressBar"));
     }
 
+    /** Whether \a url can be opened again. The results of a search cannot. */
     static bool isPlace(const QUrl &url)
     {
         return url.isValid() && !url.isEmpty() && !url.scheme().contains(QLatin1String("search"));
@@ -267,6 +270,7 @@ private:
         return row != m_rows.constEnd() && !row->section.isEmpty();
     }
 
+    /** Whether \a pos is on the title of a section, where a click does nothing. */
     bool onHeader(const QPoint &pos) const
     {
         const QModelIndex index = indexAt(pos);
@@ -280,7 +284,7 @@ private:
         return row != m_rows.constEnd() ? *row : folderRow(text);
     }
 
-    // "/home/me/Documents/" is shown as "Documents"
+    /** The row of a folder. For example, "/home/me/Documents/" is shown as "Documents". */
     static Row folderRow(const QString &text)
     {
         const QString path = text.endsWith(QLatin1Char('/')) ? text.chopped(1) : text;
@@ -288,13 +292,14 @@ private:
         return {name.isEmpty() ? text : name, {}, QStringLiteral("folder"), {}};
     }
 
+    /** Adds a row, unless the list has \a text already. The first row that is added gets \a section as its title. */
     void add(const QString &text, Row row, QString &section)
     {
         if (m_rows.contains(text)) {
             return;
         }
         row.section = std::exchange(section, QString());
-        m_rows.insert(text, row); // before the item: its height depends on the header
+        m_rows.insert(text, row); // before addItem(), which asks for the height of the row
         addItem(text);
     }
 
@@ -332,6 +337,7 @@ private:
         }
     }
 
+    /** The kinds of servers. Without \a all only the common ones. */
     void addServers(bool all)
     {
         QString section = i18nc("@title:group kinds of servers", "Connect to");
@@ -351,7 +357,7 @@ private:
         }
     }
 
-    // the rest of the old scheme menu
+    /** Special folders and all other schemes that KUrlNavigator would show in its menu. */
     void addOther()
     {
         QString section = i18nc("@title:group addresses of special folders", "Other places");
@@ -381,7 +387,10 @@ private:
         }
     }
 
-    // KCompletionBox assumes equal rows and the width of the line edit, a fixed size overrules it
+    /**
+     * Sets a fixed size that fits the rows. KCompletionBox would compute a wrong one, because it expects that all rows have the
+     * same height and that the list is as wide as the field.
+     */
     void fit()
     {
         int height = 0;
@@ -395,5 +404,5 @@ private:
     }
 
     KUrlNavigator *m_navigator;
-    QHash<QString, Row> m_rows;
+    QHash<QString, Row> m_rows; // by the text of the item. Completions are not in it
 };

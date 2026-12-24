@@ -30,6 +30,7 @@
 
 namespace
 {
+// The property of the actions that open our window. It is the path of the template, or empty for a folder
 const char OwnAction[] = "vbdNewFile";
 
 QString withoutDots(QString text)
@@ -38,13 +39,18 @@ QString withoutDots(QString text)
     return text.trimmed();
 }
 
-/** The templates that are files to copy. KNewFileMenu does not tell which entry of the menu has which file. */
+/**
+ * Finds the templates and returns the path of each by the text of its entry in the menu.
+ *
+ * KNewFileMenu knows them, but does not tell which entry copies which file. So this looks in the same folders. Templates that
+ * are not files, for example links to devices, are left out, and KIO creates those.
+ */
 QHash<QString, QString> readTemplates()
 {
     QStringList folders{QStringLiteral(":/kio5/newfile-templates")};
     folders += QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("templates"), QStandardPaths::LocateDirectory);
     const QString own = QStandardPaths::writableLocation(QStandardPaths::TemplatesLocation);
-    if (own != QDir::homePath()) { // that is what it is when the folder is not set up
+    if (own != QDir::homePath()) { // it is the home folder when no folder for templates is set up
         folders << own;
     }
 
@@ -68,7 +74,7 @@ QHash<QString, QString> readTemplates()
             if (!source.isFile() || !source.isReadable() || KDesktopFile::isDesktopFile(path)) {
                 continue;
             }
-            // the same name twice: it is not known which one the entry of the menu means, so KIO asks for the name
+            // If two templates have the same name, we cannot tell which one the entry is for, and leave both to KIO
             files[text] = files.contains(text) && files.value(text) != path ? QString() : path;
         }
     }
@@ -100,7 +106,7 @@ bool VbdNewFileMenu::eventFilter(QObject *object, QEvent *event)
         adopt(static_cast<QActionEvent *>(event)->action());
     } else if (object == menu() && event->type() == QEvent::ActionRemoved) {
         QAction *action = static_cast<QActionEvent *>(event)->action();
-        if (action->property(OwnAction).isValid()) { // KIO only deletes the actions of its group
+        if (action->property(OwnAction).isValid()) { // KIO only deletes the actions that are still in its group
             action->deleteLater();
         }
     }
@@ -109,15 +115,15 @@ bool VbdNewFileMenu::eventFilter(QObject *object, QEvent *event)
 
 void VbdNewFileMenu::adopt(QAction *action)
 {
-    // the actions in the group are those that KIO runs
+    // KIO creates something for the actions in its group. The others are separators and submenus
     if (!action->actionGroup() || action->actionGroup()->parent() != this) {
         return;
     }
     const bool folder = !action->data().isValid();
     if (folder) {
-        m_templates = readTemplates(); // the folder is the first entry, the menu is being filled
+        m_templates = readTemplates(); // the entry for a folder is the first one, so KIO is just filling the menu
     }
-    const QString name = withoutDots(action->text()); // read now: an open menu adds "&" to the texts
+    const QString name = withoutDots(action->text()); // not later, because an open menu adds "&" to the texts
     const QString path = folder ? QString() : m_templates.value(name);
     if (!folder && path.isEmpty()) {
         return;
@@ -173,7 +179,7 @@ void VbdNewFileMenu::ask(bool isFolder, const QString &name, const QIcon &icon, 
             if (!m_title.isEmpty()) {
                 dialog->setTitle(m_title);
             }
-            // the icon is written into the folder itself
+            // The icon is saved in a file inside the folder, and programs only read that file from local folders
             if (folder.isLocalFile() || KProtocolInfo::protocolClass(folder.scheme()) == QLatin1String(":local")) {
                 dialog->addIcons();
             }
@@ -213,7 +219,7 @@ void VbdNewFileMenu::makeFolder(const QUrl &folder, const QString &name, const Q
         job = KIO::mkdir(url);
         KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Mkdir, {}, url, job);
     }
-    // slotResult() of KNewFileMenu goes by these
+    // KNewFileMenu::slotResult() looks at these properties
     job->setProperty("newDirectoryURL", url);
     if (!iconName.isEmpty()) {
         job->setProperty("newDirectoryIconName", iconName);
@@ -233,7 +239,7 @@ void VbdNewFileMenu::makeFile(const QUrl &folder, const QString &name, const QSt
         start(job);
         return;
     }
-    // a link among the templates stands for the file it leads to
+    // If the template is a link, copy the file that it points to
     const QString source = QFileInfo(templatePath).canonicalFilePath();
     KIO::CopyJob *job = KIO::copyAs(QUrl::fromLocalFile(source), url);
     job->setDefaultPermissions(true);
@@ -250,7 +256,7 @@ void VbdNewFileMenu::start(KJob *job)
         if (!job->error()) {
             return;
         }
-        // KIO keeps silent here, and then takes the creation for a running one for ever
+        // KIO sends no signal after an error, and then everybody would wait forever for the end of the creation
         if (folder) {
             Q_EMIT directoryCreationRejected(url);
         } else {

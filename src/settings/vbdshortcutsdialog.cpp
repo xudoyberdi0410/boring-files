@@ -127,12 +127,6 @@ QString setFile(const QString &component, const QString &set)
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/%1/shortcuts/%2").arg(component, set);
 }
 
-/** Whether the action is a field on the toolbar. It does nothing when its keys are pressed. */
-bool isField(const QString &name)
-{
-    return name == QLatin1String("url_navigators") || name == QLatin1String("zoom");
-}
-
 /** Whether KDE lets the user change the shortcut of \a action. */
 bool isUsable(const QAction *action)
 {
@@ -932,7 +926,7 @@ void VbdShortcutsDialog::addActions(VbdActions::Page page, const QList<VbdAction
     auto *collection = m_window->actionCollection();
     const auto usableAction = [collection](const VbdActions::Entry &entry) -> QAction * {
         QAction *action = collection->action(entry.name);
-        return action && isUsable(action) && (!isField(entry.name) || !action->shortcuts().isEmpty()) ? action : nullptr;
+        return action && isUsable(action) && (!VbdActions::isField(entry.name) || !action->shortcuts().isEmpty()) ? action : nullptr;
     };
     Section &common = addSection(page, m_pages.last().title, false);
     QList<VbdActions::Group> rare;

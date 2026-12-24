@@ -11,22 +11,26 @@
 
 #include <QUrl>
 
-/** VBD: what the windows for new names have to know about names and folders. */
+/** VBD: questions about names and folders, for the windows that ask for new names. */
 namespace VbdNames
 {
-/** The place and the folders below it, "Documents › Reports", and not the whole path. */
+/** The place and the folders below it instead of the whole path, for example "Documents › Reports". */
 DOLPHIN_EXPORT QString placeText(const QUrl &folder);
 
-/** FAT, exFAT, NTFS and phones: some characters cannot be stored, and "A.txt" and "a.txt" are one file. */
+/**
+ * Whether \a folder is on a disk with the rules of Windows: FAT, exFAT, NTFS or a phone.
+ *
+ * Some characters are not allowed there, and "A.txt" and "a.txt" are the same file.
+ */
 DOLPHIN_EXPORT bool isWindowsDisk(const QUrl &folder);
 
 /** The characters of \a name that such a disk cannot store, with spaces between them. */
 DOLPHIN_EXPORT QString forbiddenOnWindowsDisk(const QString &name);
 
-/** Longer than any disk can store. */
+/** Whether \a name is longer than file systems allow. */
 DOLPHIN_EXPORT bool isTooLong(const QString &name);
 
-/** The end of the name that says what kind of file it is, without the dot. Folders have none. */
+/** The extension without the dot, for example "tar.gz". Empty for folders. */
 DOLPHIN_EXPORT QString extension(const QString &name, bool isFolder);
 }
 
