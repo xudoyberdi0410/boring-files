@@ -41,9 +41,11 @@ A corner inside another corner is smaller by exactly the gap between them. Menus
 
 ```sh
 git remote add upstream https://github.com/KDE/dolphin   # once
-git fetch upstream --tags
-git merge v26.12.1
+git fetch upstream
+git merge upstream/master
 ```
+
+We follow `master`. Do not merge the tags of a release branch such as v26.12.1: it has the same changes as other commits, and each of them conflicts.
 
 Then put the new commit and version into `boring/dolphin-version`, build with `--tests` and run `dev/test.sh`. `vbdsettingstest`, `vbdmenustest` and `vbdtoolbartest` fail when Dolphin gets a setting or an action that our windows do not show yet. The files most likely to conflict are `settings/dolphinsettingsdialog.cpp` and `dolphinmainwindow.cpp`.
 
