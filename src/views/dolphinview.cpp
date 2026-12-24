@@ -925,7 +925,10 @@ void DolphinView::renameSelectedItems()
             const QSet<QUrl> oldUrls(itemUrls.cbegin(), itemUrls.cend());
             bool shifted = false;
             for (int i = 0; i < items.count() && !shifted; ++i) {
-                shifted = urls[i] != itemUrls[i] && oldUrls.contains(urls[i]);
+                // in the old folder: that may have been renamed together with what is inside
+                QUrl url = itemUrls[i].adjusted(QUrl::RemoveFilename);
+                url.setPath(url.path() + urls[i].fileName());
+                shifted = url != itemUrls[i] && oldUrls.contains(url);
             }
             for (int i = 0; i < items.count() && !shifted; ++i) {
                 const int index = model->index(items[i]);

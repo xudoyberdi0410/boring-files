@@ -107,6 +107,7 @@ private Q_SLOTS:
     void windowSeesANewFile();
     void windowForOne();
     void viewShowsTheNewNames();
+    void viewShowsAFolderAndWhatIsInside_data();
     void viewShowsAFolderAndWhatIsInside();
     void placeText();
 
@@ -724,10 +725,18 @@ void VbdNamesTest::viewShowsTheNewNames()
     QCOMPARE(contents(), (QStringList{"2.txt=1.txt", "3.txt=2.txt", "4.txt=3.txt"}));
 }
 
+void VbdNamesTest::viewShowsAFolderAndWhatIsInside_data()
+{
+    QTest::addColumn<bool>("numbers");
+    QTest::newRow("new names") << false;
+    QTest::newRow("names of each other") << true;
+}
+
 void VbdNamesTest::viewShowsAFolderAndWhatIsInside()
 {
+    QFETCH(bool, numbers);
     create({"a"}, true);
-    create({"a/1.txt", "a/2.txt"});
+    create({"a/1", "a/2"});
     struct View : DolphinView {
         using DolphinView::DolphinView;
         using DolphinView::setViewMode;
@@ -744,9 +753,15 @@ void VbdNamesTest::viewShowsAFolderAndWhatIsInside()
     view.renameSelectedItems();
     auto *dialog = view.findChild<VbdRenameDialog *>();
     QVERIFY(dialog);
-    dialog->m_way->button(VbdRenameRule::AddText)->click();
-    dialog->m_text->setText("n ");
-    dialog->m_place->button(0)->click();
+    if (numbers) { // 1 takes the old name of 2, and the folder gets another name too
+        dialog->m_way->button(VbdRenameRule::NewName)->click();
+        dialog->m_name->setText("#");
+        dialog->m_first->setValue(1);
+    } else {
+        dialog->m_way->button(VbdRenameRule::AddText)->click();
+        dialog->m_text->setText("n ");
+        dialog->m_place->button(0)->click();
+    }
     dialog->accept();
     const auto shown = [model] {
         QStringList names;
@@ -756,8 +771,13 @@ void VbdNamesTest::viewShowsAFolderAndWhatIsInside()
         return names;
     };
     const QString top = QFileInfo(m_dir->path()).fileName();
-    QTRY_COMPARE(shown(), (QStringList{top + "/n a=n a", "n a/n 1.txt=n 1.txt", "n a/n 2.txt=n 2.txt"}));
-    QCOMPARE(tree(), (QStringList{"n a/n 1.txt=a/1.txt", "n a/n 2.txt=a/2.txt"}));
+    if (numbers) {
+        QTRY_COMPARE(shown(), (QStringList{top + "/1=1", "1/2=2", "1/3=3"}));
+        QCOMPARE(tree(), (QStringList{"1/2=a/1", "1/3=a/2"}));
+    } else {
+        QTRY_COMPARE(shown(), (QStringList{top + "/n a=n a", "n a/n 1=n 1", "n a/n 2=n 2"}));
+        QCOMPARE(tree(), (QStringList{"n a/n 1=a/1", "n a/n 2=a/2"}));
+    }
 }
 
 void VbdNamesTest::placeText()
