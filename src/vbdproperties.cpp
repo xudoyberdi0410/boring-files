@@ -19,11 +19,14 @@
 #include <KDirNotify>
 #include <KFilePlacesModel>
 #include <KFormat>
+#include <KIO/ChmodJob>
 #include <KIO/DirectorySizeJob>
 #include <KIO/FileSystemFreeSpaceJob>
+#include <KIO/JobTracker>
 #include <KIO/PreviewJob>
 #include <KIO/StatJob>
 #include <KIconButton>
+#include <KJobTrackerInterface>
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KMessageWidget>
@@ -59,6 +62,7 @@
 #include <QScrollBar>
 #include <QShortcut>
 #include <QStackedWidget>
+#include <QTextBlock>
 #include <QTextEdit>
 #include <QTreeWidget>
 #include <QtMath>
@@ -463,10 +467,46 @@ public:
         setAttribute(Qt::WA_Hover);
     }
 
+    /** A document starts a new paragraph at any of these characters and forgets which one it was, so the paragraph remembers it. */
+    void setName(const QString &name)
+    {
+        QString text = name;
+        QString ends;
+        for (QChar &letter : text) {
+            if (letter == u'\n' || letter == u'\r' || letter == QChar::ParagraphSeparator || letter == QChar(0xfdd0) || letter == QChar(0xfdd1)) {
+                ends += letter;
+                letter = u'\n';
+            }
+        }
+        setPlainText(text);
+        QTextBlock block = document()->firstBlock();
+        for (const QChar end : std::as_const(ends)) {
+            block = block.next();
+            QTextBlockFormat format = block.blockFormat();
+            format.setProperty(EndBefore, int(end.unicode()));
+            QTextCursor(block).setBlockFormat(format);
+        }
+        document()->clearUndoRedoStacks();
+    }
+
+    /** Exactly what is in the field: toPlainText() makes a usual space of a no-break one and new lines of some rare characters. */
+    QString name() const
+    {
+        QString result;
+        for (QTextBlock block = document()->firstBlock(); block.isValid(); block = block.next()) {
+            if (block.blockNumber() > 0) {
+                const int end = block.blockFormat().intProperty(EndBefore);
+                result += end ? QChar(end) : QChar(u'\n');
+            }
+            result += block.text();
+        }
+        return result;
+    }
+
     /** Without the extension, as in the list of files. */
     void selectBase()
     {
-        const QString name = toPlainText();
+        const QString name = this->name();
         const QString suffix = QMimeDatabase().suffixForFileName(name);
         QTextCursor cursor = textCursor();
         cursor.setPosition(0);
@@ -475,6 +515,9 @@ public:
     }
 
     bool folder = false;
+
+private:
+    static constexpr int EndBefore = QTextFormat::UserProperty; // the character between this paragraph and the one before
 
 protected:
     void keyPressEvent(QKeyEvent *event) override
@@ -983,14 +1026,14 @@ void VbdProperties::fillGeneral(QWidget *page)
         m_sourceName = nullptr;
     } else {
         m_oldName = m_sourceName->text();
-        m_name->setPlainText(m_oldName);
+        m_name->setName(m_oldName);
         m_name->setPlaceholderText(m_sourceName->placeholderText());
         m_name->allow();
         const QString suffix = QStringLiteral(".desktop");
         const bool hidden = (m_isNew ? m_dialog->defaultName() : first.name()).endsWith(suffix) && !m_oldName.endsWith(suffix);
         const auto send = [this, suffix, hidden] {
-            QString name = m_name->toPlainText();
-            while (!name.isEmpty() && name.back().isSpace()) { // KIO cuts them too
+            QString name = m_name->name();
+            while (!name.isEmpty() && name.back().isSpace() && (m_isNew || name != m_oldName)) { // KIO cuts them too
                 name.chop(1);
             }
             // the extension is not shown, and KIO gives it back only to programs: a link would lose it
@@ -1548,6 +1591,13 @@ static QString controlText(const QWidget *widget)
     return label ? label->text() : QString();
 }
 
+bool VbdProperties::nobodyViews() const
+{
+    return !m_hasFolders && std::all_of(std::cbegin(m_access.who), std::cend(m_access.who), [](const QComboBox *who) {
+        return who->currentIndex() == 0;
+    });
+}
+
 QString VbdProperties::accessState() const
 {
     if (!m_access.who[0]) {
@@ -1557,8 +1607,8 @@ QString VbdProperties::accessState() const
     for (const QComboBox *who : m_access.who) {
         state << QString::number(who->currentIndex());
     }
-    state << QString::number(m_access.extra ? m_access.extra->checkState() : 0) << QString::number(m_access.recursive && m_access.recursive->isChecked())
-          << controlText(m_access.user) << controlText(m_access.group);
+    state << QString::number(m_access.extra && !nobodyViews() ? m_access.extra->checkState() : 0)
+          << QString::number(m_access.recursive && m_access.recursive->isChecked()) << controlText(m_access.user) << controlText(m_access.group);
     return state.join(QLatin1Char('|'));
 }
 
@@ -1617,6 +1667,11 @@ void VbdProperties::fillAccessRows()
     const bool mine = me.isSuperUser() || !first.isMostLocalUrl().local || owner == me.loginName();
     const bool detailed = !links && !m_access.who[0]->count();
     const bool changeable = m_access.who[0]->isEnabled();
+    // KIO takes a link to a folder for a folder, and its checkboxes are then about folders. But it never changes what a
+    // link leads to, so without a real folder they do nothing.
+    const bool onlyLinkedFolders = !m_hasFolders && std::any_of(m_items.cbegin(), m_items.cend(), [](const KFileItem &item) {
+        return item.isDir();
+    });
 
     addTitle(layout, i18nc("@title:group", "Who may do what"));
     if (links) {
@@ -1654,11 +1709,19 @@ void VbdProperties::fillAccessRows()
             });
             layout->addWidget(new Row(titles[who], varies ? i18nc("@info", "Now it differs from file to file") : QString(), choice));
         }
-        if (QCheckBox *source = m_access.extra) {
+        if (QCheckBox *source = onlyLinkedFolders ? nullptr : m_access.extra) {
             const bool varies = source->checkState() == Qt::PartiallyChecked;
             auto *toggle = new Toggle(m_accessRows);
-            toggle->setChecked(source->checkState() == Qt::Checked);
-            toggle->setEnabled(source->isEnabled());
+            const auto update = [this, source, toggle] {
+                const bool nobody = nobodyViews(); // KIO lets only those run a file who may view it, and says nothing about it
+                toggle->setChecked(source->checkState() == Qt::Checked && !nobody);
+                toggle->setEnabled(source->isEnabled() && !nobody);
+                toggle->setToolTip(nobody ? i18nc("@info:tooltip", "Only those who may view a file can run it") : QString());
+            };
+            update();
+            for (const QComboBox *who : m_access.who) {
+                connect(who, &QComboBox::activated, toggle, update);
+            }
             connect(toggle, &QAbstractButton::clicked, source, [source](bool on) {
                 source->setTristate(false);
                 source->setChecked(!on);
@@ -1704,7 +1767,7 @@ void VbdProperties::fillAccessRows()
         }
     }
 
-    if (QCheckBox *source = m_access.recursive) {
+    if (QCheckBox *source = onlyLinkedFolders ? nullptr : m_access.recursive) {
         addTitle(layout, i18nc("@title:group", "Files inside"));
         auto *toggle = new Toggle(m_accessRows);
         toggle->setChecked(source->isChecked());
@@ -1905,6 +1968,43 @@ void VbdProperties::fillLink(QWidget *page)
 
 // ---- Saving
 
+/**
+ * Sees whether KIO starts to change the access. When it finds nothing to do, it returns without a word, and from the
+ * outside that looks the same as work that takes long.
+ */
+class VbdProperties::AccessWatch : public KJobTrackerInterface
+{
+public:
+    explicit AccessWatch(bool *started)
+        : m_started(started)
+        , m_tracker(KIO::getJobTracker())
+    {
+        KIO::setJobTracker(this);
+    }
+
+    ~AccessWatch() override
+    {
+        if (KIO::getJobTracker() == this) {
+            KIO::setJobTracker(m_tracker);
+        }
+    }
+
+    void registerJob(KJob *job) override
+    {
+        *m_started |= qobject_cast<KIO::ChmodJob *>(job) != nullptr;
+        m_tracker->registerJob(job);
+    }
+
+    void unregisterJob(KJob *job) override
+    {
+        m_tracker->unregisterJob(job);
+    }
+
+private:
+    bool *const m_started;
+    KJobTrackerInterface *const m_tracker;
+};
+
 bool VbdProperties::isModified() const
 {
     const bool access = m_accessRows && (m_advancedChanged || accessState() != m_oldAccess);
@@ -1936,6 +2036,7 @@ void VbdProperties::save()
 void VbdProperties::apply()
 {
     setBar(Bar::Saving);
+    m_accessStarted = false;
     m_savedUrl = m_dialog->url();
     for (KPropertiesDialogPlugin *plugin : {m_filePlugin, m_accessPlugin}) {
         if (plugin) { // KIO connects them anew at every try, and then does the work twice
@@ -1951,25 +2052,27 @@ void VbdProperties::apply()
 
 void VbdProperties::checkSaving()
 {
+    const auto accessWaits = [this] { // the name is done, and KIO has not begun with the access
+        return m_accessPlugin && m_accessPlugin->isDirty() && !m_accessStarted && !(m_filePlugin && m_filePlugin->isDirty());
+    };
+    if (m_barState == Bar::Saving && !m_watch && accessWaits()) {
+        m_watch = std::make_unique<AccessWatch>(&m_accessStarted); // it begins right after this slot, or never
+    }
     // accept() closes the window when all is done. If it is still here and nobody has work to do, something went wrong.
     QMetaObject::invokeMethod(
         this,
-        [this] {
+        [this, accessWaits] {
+            m_watch.reset();
             if (m_barState != Bar::Saving || !m_dialog->isVisible() || (m_filePlugin && m_filePlugin->isDirty())) {
                 return;
             }
             if (!m_accessPlugin || !m_accessPlugin->isDirty()) {
                 stopSaving();
-            } else if (m_advancedChanged && !willRecurse()) {
-                // the detailed access was changed back by hand, KIO does nothing then and does not say so
-                QTimer::singleShot(3000, this, [this] {
-                    if (m_barState == Bar::Saving && m_dialog->isVisible() && m_accessPlugin->isDirty()) {
-                        m_accessPlugin->setDirty(false);
-                        disconnect(m_accessPlugin, nullptr, m_dialog, nullptr);
-                        disconnect(m_filePlugin, nullptr, m_dialog, nullptr);
-                        static_cast<QDialog *>(m_dialog)->accept();
-                    }
-                });
+            } else if (accessWaits()) {
+                // The detailed access was changed back by hand, there is nothing to do. KIO forgets to say so, and without
+                // that the rest would not be saved.
+                m_accessPlugin->setDirty(false);
+                QMetaObject::invokeMethod(m_accessPlugin, "changesApplied", Qt::DirectConnection);
             }
         },
         Qt::QueuedConnection);

@@ -15,6 +15,7 @@
 #include <QWidget>
 
 #include <functional>
+#include <memory>
 
 class KPropertiesDialog;
 class KPropertiesDialogPlugin;
@@ -124,6 +125,7 @@ private:
     void changeIcon(const QString &icon);
     void setFolderIcon(const QString &icon);
 
+    bool nobodyViews() const;
     QString accessState() const;
     QString accessSummary() const;
     bool willRecurse() const;
@@ -175,6 +177,9 @@ private:
     Access m_access;
     QString m_oldAccess;
     bool m_advancedChanged = false;
+    class AccessWatch;
+    std::unique_ptr<AccessWatch> m_watch;
+    bool m_accessStarted = false; ///< KIO is changing the access
     QWidget *m_accessRows = nullptr;
 
     // the bar at the bottom
