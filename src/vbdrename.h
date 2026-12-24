@@ -81,7 +81,7 @@ public:
 
     QString oldName(int index) const;
     QString newName(int index) const;
-    QUrl newUrl(int index) const;
+    QUrl newUrl(int index) const; // while the folders of the item have their old names
     bool isChanged(int index) const;
     bool becomesHidden(int index) const;
     Problem problem(int index) const;
@@ -90,7 +90,13 @@ public:
     int problems() const;
     int firstProblem() const;
 
-    /** Items can take the names of each other: those in the way go first, circles are cut with a temporary name. */
+    /** Where the items are when everything is renamed, the folders they are in too. */
+    QList<QUrl> finalUrls() const;
+
+    /**
+     * Items can take the names of each other: those in the way go first, circles are cut with a temporary name.
+     * What is inside of a folder goes before the folder.
+     */
     QList<std::pair<QUrl, QUrl>> steps() const;
 
 private:
