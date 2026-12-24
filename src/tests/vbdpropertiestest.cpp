@@ -53,7 +53,10 @@ public:
     QLineEdit *field;
 };
 
-/** Calls \a during when KIO has started to change the access and nothing is done yet: there a save takes as long as it has to. */
+/**
+ * Calls a function once, after KIO has started to change the access and before anything is changed.
+ * With skipTime() in it the change seems to take long, and the test does not have to wait.
+ */
 class SlowAccess : public KJobTrackerInterface
 {
 public:
@@ -72,7 +75,7 @@ public:
     void registerJob(KJob *job) override
     {
         if (m_during && qobject_cast<KIO::ChmodJob *>(job)) {
-            job->installEventFilter(this); // its first event is the one that starts the work
+            job->installEventFilter(this); // the first MetaCall event of a job starts its work
         }
         m_tracker->registerJob(job);
     }
@@ -82,12 +85,13 @@ public:
         m_tracker->unregisterJob(job);
     }
 
-    /** Whoever waits for a second or more has waited long enough. */
+    /** Fires every running timer of a second or more, as if that time had passed. */
     static void skipTime()
     {
         QCoreApplication::processEvents();
         auto *dispatcher = QAbstractEventDispatcher::instance();
-        QList<QPointer<QObject>> objects; // QTimer::singleShot() keeps its timers in the dispatcher
+        // QTimer::singleShot() keeps its timers in the dispatcher, all others belong to the program
+        QList<QPointer<QObject>> objects;
         for (QObject *root : {static_cast<QObject *>(dispatcher), static_cast<QObject *>(qApp)}) {
             const auto children = root->findChildren<QObject *>();
             for (QObject *child : children) {
@@ -210,8 +214,8 @@ class VbdPropertiesTest : public QObject
         m_own->findChild<QTextEdit *>()->setPlainText(name);
     }
 
-    /** Sets or clears "Set GID" in the window "Detailed access". */
-    void setGroupRights(bool set)
+    /** Opens "Detailed access", sets or clears "Set GID" there and presses OK. */
+    void setGroupId(bool set)
     {
         QTimer::singleShot(0, this, [set] {
             auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
@@ -225,7 +229,7 @@ class VbdPropertiesTest : public QObject
             dialog->accept();
         });
         m_own->m_access.advanced->click();
-        QCoreApplication::processEvents(); // the rows are made anew
+        QCoreApplication::processEvents(); // the page makes its rows again
     }
 
     /** Presses OK in the next modal window. */
@@ -481,14 +485,14 @@ private Q_SLOTS:
         QCOMPARE(mode(program), 02755);
     }
 
-    /** However long KIO works, the window waits: it changes the files first, and the folders only if the window is still there. */
+    /** The window has to stay until KIO is done: KIO changes the files first, and the folders only when the window still exists. */
     void slowAccess()
     {
         const QString text = file(QStringLiteral("a.txt"));
         const QString folder = path(QStringLiteral("folder"));
         QVERIFY(QDir().mkdir(folder));
         open({text, folder});
-        setGroupRights(true);
+        setGroupId(true);
         QVERIFY(m_own->m_advancedChanged);
         bool started = false, waits = false;
         SlowAccess slow([&] {
@@ -508,7 +512,7 @@ private Q_SLOTS:
     {
         const QString text = file(QStringLiteral("a.txt"));
         open({text});
-        setGroupRights(true);
+        setGroupId(true);
         SlowAccess slow([&] {
             SlowAccess::skipTime();
             QFile::remove(text);
@@ -525,12 +529,12 @@ private Q_SLOTS:
     {
         KJobTrackerInterface *const tracker = KIO::getJobTracker();
         open({file(QStringLiteral("a.txt"))});
-        setGroupRights(true);
+        setGroupId(true);
         const std::unique_ptr<KPropertiesDialog> first(m_dialog);
         VbdProperties *const own = m_own;
         m_dialog = nullptr;
         open({file(QStringLiteral("b.txt"))});
-        setGroupRights(true);
+        setGroupId(true);
         for (VbdProperties *properties : {own, m_own}) {
             properties->setBar(VbdProperties::Bar::Saving);
             properties->checkSaving();
@@ -538,16 +542,16 @@ private Q_SLOTS:
         }
         QTRY_VERIFY(!own->m_watch && !m_own->m_watch);
         KJobTrackerInterface *const after = KIO::getJobTracker();
-        KIO::setJobTracker(tracker); // the other tests need it in any case
+        KIO::setJobTracker(tracker); // the other tests need it, even if this one fails
         QCOMPARE(after, tracker);
     }
 
-    /** Then KIO has nothing to do for the access and does not say so, but the rest has to be saved. */
+    /** The detailed access is changed and changed back. KIO does nothing then and does not say so, but the new name has to be saved. */
     void nothingToDoForAccess()
     {
         const QString folder = path(QStringLiteral("folder"));
         QVERIFY(QDir().mkdir(folder));
-        // without such an ACL KIO sees a change in any case
+        // only for a folder with a default ACL does KIO notice that nothing has changed
         auto *job = KIO::chmod(QUrl::fromLocalFile(folder), 0755);
         job->addMetaData(QStringLiteral("DEFAULT_ACL_STRING"), QStringLiteral("user::rwx,group::r-x,other::---"));
         QVERIFY(job->exec());
@@ -556,8 +560,8 @@ private Q_SLOTS:
         if (!m_dialog->item().defaultACL().isValid()) {
             QSKIP("no ACL here");
         }
-        setGroupRights(true);
-        setGroupRights(false);
+        setGroupId(true);
+        setGroupId(false);
         setName(QStringLiteral("other"));
         QVERIFY(m_own->m_advancedChanged);
         bool started = false;
@@ -570,7 +574,7 @@ private Q_SLOTS:
         QCOMPARE(mode(path(QStringLiteral("other"))), before);
     }
 
-    /** KIO lets only those run a file who may view it: the switch must not promise more. */
+    /** KIO gives the right to run a file only to those who may view it, so the switch is off when nobody may. */
     void nobodyViewsNobodyRuns()
     {
         const QString script = file(QStringLiteral("run.sh"), 0);
@@ -587,7 +591,7 @@ private Q_SLOTS:
         choose(0, 0);
         QVERIFY(!run->isEnabled());
         QVERIFY(!run->isChecked());
-        QVERIFY(m_own->m_bar->isHidden()); // as it was
+        QVERIFY(m_own->m_bar->isHidden()); // the same access as at the start, nothing to save
         choose(0, 1);
         QVERIFY(run->isChecked());
         m_own->save();
@@ -595,7 +599,7 @@ private Q_SLOTS:
         QCOMPARE(mode(script), 0500);
     }
 
-    /** For KIO a link to a folder is a folder, and "May be run as a program" would be its switch for folders. */
+    /** KIO takes a link to a folder for a folder and offers its switches for folders, which do nothing without a real one. */
     void linkToFolderAmongFiles()
     {
         const QString script = file(QStringLiteral("run.sh"));
@@ -634,7 +638,7 @@ private Q_SLOTS:
         QTest::newRow("both") << QStringLiteral("a\r\nb\u2029.txt");
     }
 
-    /** What the user has not touched stays as it was. */
+    /** Characters that a text field usually changes stay in the name while the user edits another part of it. */
     void unusualNames()
     {
         QFETCH(const QString, name);
@@ -649,7 +653,7 @@ private Q_SLOTS:
         QCOMPARE(m_own->m_sourceName->text(), name);
         QVERIFY(m_own->m_bar->isHidden());
         if (name.back().isSpace() || name.contains(QChar(0xfdd0)) || name.contains(QChar(0xfdd1))) {
-            return; // KIO cuts the first from every new name, and an address cannot have the others
+            return; // cannot be saved: KIO cuts spaces at the end of a new name, and a QUrl cannot have U+FDD0 and U+FDD1
         }
         QTest::keyClicks(field, QStringLiteral("x"));
         m_own->save();

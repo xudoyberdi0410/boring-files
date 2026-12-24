@@ -125,13 +125,17 @@ private:
     void changeIcon(const QString &icon);
     void setFolderIcon(const QString &icon);
 
-    bool nobodyViews() const;
+    /** Whether the choices for the owner, the group and everyone else are all "No access". Always false when a folder is among the items. */
+    bool nobodyMayView() const;
     QString accessState() const;
     QString accessSummary() const;
     bool willRecurse() const;
     void setBar(Bar bar);
     void updateBar();
     void apply();
+    /** Whether KIO should change the access now and has not started yet. */
+    bool isAccessPending() const;
+    void finishSaving();
     void stopSaving();
     bool askClose();
     void dressAccessDialog(QDialog *dialog);
@@ -178,8 +182,8 @@ private:
     QString m_oldAccess;
     bool m_advancedChanged = false;
     class AccessWatch;
-    std::unique_ptr<AccessWatch> m_watch;
-    bool m_accessStarted = false; ///< KIO is changing the access
+    std::unique_ptr<AccessWatch> m_watch; ///< only while KIO may start to change the access
+    bool m_accessStarted = false; ///< KIO has started to change the access
     QWidget *m_accessRows = nullptr;
 
     // the bar at the bottom
