@@ -16,7 +16,12 @@
 
 #include <functional>
 
+class ConfirmationsSettingsPage;
+class ContentDisplayTab;
 class ContextMenuSettingsPage;
+class FoldersTabsSettingsPage;
+class GeneralViewSettingsPage;
+class PanelSettingsPage;
 class PreviewsSettingsPage;
 class QAbstractButton;
 class QAbstractItemModel;
@@ -33,7 +38,9 @@ class QUrl;
 class QVBoxLayout;
 class ServiceModel;
 class SettingsPageBase;
+class StatusAndLocationBarsSettingsPage;
 class TrashSettingsPage;
+class ViewSettingsTab;
 namespace VbdSettings
 {
 class Row;
@@ -42,8 +49,9 @@ class Row;
 /**
  * @brief Settings window of Dolphin.
  *
- * VBD: the pages of Dolphin are still here, but invisible. They load, check and save the settings, and
- * the rows of this window show their controls. A change is applied at once.
+ * VBD: The pages of Dolphin's own window are still used, but they are invisible. They load, check and save the settings.
+ * This window has pages of its own with rows. A row shows a control of Dolphin's page or changes it, and every change is
+ * saved at once. In the code a "source" is a page of Dolphin.
  */
 class DolphinSettingsDialog : public QDialog
 {
@@ -67,10 +75,15 @@ protected:
 private:
     friend class VbdSettingsTest;
 
-    /** One setting. Lets a page be reset without touching the settings that Dolphin keeps together with it. */
+    /**
+     * The value of one control on a page of Dolphin.
+     *
+     * Dolphin can only reset all settings of its page, but we may show them on several pages. With the values our page is
+     * reset alone, see restoreDefaults().
+     */
     struct Value {
-        SettingsPageBase *source;
-        int page;
+        SettingsPageBase *source; // null when no page of Dolphin has this setting
+        int page; // our page
         QObject *control;
         std::function<QVariant()> get;
         std::function<void(const QVariant &)> set;
@@ -80,41 +93,88 @@ private:
         QString title;
         QScrollArea *area;
         QVBoxLayout *layout; // of the whole page
-        std::function<void()> load; // long lists are read when they are needed
+        std::function<void()> load; // fills in a long list when the page is needed for the first time, empty after that
     };
 
+    /** Where addRow() and the like put the next row. */
+    struct Position {
+        int page = -1;
+        QVBoxLayout *layout = nullptr;
+        QString section;
+        std::function<void()> reveal; // see Row
+    };
+
+    QWidget *createHeader();
+    void addSearchResults();
+
     void addPages(const QUrl &url, KActionCollection *actions);
+    void addWindowsPage(FoldersTabsSettingsPage *folders);
+    QWidget *createStartupFolderField(FoldersTabsSettingsPage *folders);
+    void addOpeningPage(GeneralViewSettingsPage *general, ConfirmationsSettingsPage *confirmations);
+    void addBarsPage(StatusAndLocationBarsSettingsPage *bars, PanelSettingsPage *panels, FoldersTabsSettingsPage *folders);
+    void addNamesPage(ContentDisplayTab *content, GeneralViewSettingsPage *general);
+    void addViewsPage(GeneralViewSettingsPage *general, const QUrl &url);
+    void addViewRows(ViewSettingsTab *tab);
+    void addPreviewsPage();
+    void addServicesPage();
+    void addConfirmationsPage(ConfirmationsSettingsPage *confirmations);
     void addTrashPage();
-    void fillTrash(TrashSettingsPage *trash, QVBoxLayout *place, int attempts);
+    /** Adds the rows to \a layout as soon as KIO has created its controls. Looks for them \a attempts times more. */
+    void fillTrash(TrashSettingsPage *trash, QVBoxLayout *layout, int attempts);
     void addFeedbackPage();
+    void showFeedbackDetails(QComboBox *telemetry, QComboBox *surveys);
+    void addResetButton(int page);
+
     void fillServices();
+    void reloadServices();
     void fillPreviews();
 
+    /** Saves the settings of a page of Dolphin after every change. */
     template<typename T>
-    T *source(T *page);
-    void group(const QString &title);
-    int page(const QString &title, const QString &iconName);
-    void section(const QString &title);
-    /** The rows that follow are hidden until "More options" is pressed. */
-    void advanced();
+    T *addSource(T *page);
+    /** A title in the list of pages. */
+    void addGroup(const QString &title);
+    /** Returns the index of the new page. The next rows go there. */
+    int addPage(const QString &title, const QString &iconName);
+    void addSection(const QString &title);
+    /** Adds the button "More options". The next rows of this page are hidden until it is pressed. */
+    void addMoreOptions();
 
-    VbdSettings::Row *row(const QString &title, const QString &hint, QWidget *control, const QString &keywords = {}, const QIcon &icon = {});
-    VbdSettings::Row *toggle(SettingsPageBase *source, QCheckBox *box, const QString &title, const QString &hint = {});
+    /** \a keywords are found by the search but not shown. */
+    VbdSettings::Row *addRow(const QString &title, const QString &hint, QWidget *control, const QString &keywords = {}, const QIcon &icon = {});
+    /** A switch for \a box. The box itself stays on its invisible page. */
+    VbdSettings::Row *addToggle(SettingsPageBase *source, QCheckBox *box, const QString &title, const QString &hint = {});
+    /** One control for several radio buttons. \a names are the texts for \a options, in the same order. */
     VbdSettings::Row *
-    choice(SettingsPageBase *source, const QList<QAbstractButton *> &options, const QStringList &names, const QString &title, const QString &hint = {});
-    VbdSettings::Row *combo(SettingsPageBase *source, QComboBox *box, const QString &title, const QString &hint = {});
-    VbdSettings::Row *number(SettingsPageBase *source, QSpinBox *box, const QString &title, const QString &hint = {});
-    VbdSettings::Row *iconSize(SettingsPageBase *source, QSlider *slider, const QString &title);
-    VbdSettings::Row *service(SettingsPageBase *source, QAbstractItemModel *model, int index, const QIcon &icon);
+    addChoice(SettingsPageBase *source, const QList<QAbstractButton *> &options, const QStringList &names, const QString &title, const QString &hint = {});
+    /** Moves \a box from its invisible page into a row. So do the next two. */
+    VbdSettings::Row *addCombo(SettingsPageBase *source, QComboBox *box, const QString &title, const QString &hint = {});
+    VbdSettings::Row *addNumber(SettingsPageBase *source, QSpinBox *box, const QString &title, const QString &hint = {});
+    VbdSettings::Row *addIconSize(SettingsPageBase *source, QSlider *slider, const QString &title);
+    /** A switch for the line \a index of a list. */
+    VbdSettings::Row *addService(SettingsPageBase *source, QAbstractItemModel *model, int index, const QIcon &icon);
 
+    void addValue(SettingsPageBase *source, QObject *control, const std::function<QVariant()> &get, const std::function<void(const QVariant &)> &set);
+    void addValue(SettingsPageBase *source, QLineEdit *field);
+    void addValue(SettingsPageBase *source, QComboBox *box);
+
+    void loadPage(Page &page);
     void showPage(int index);
     void showRow(VbdSettings::Row *row);
     void search(const QString &text);
+    /** The visible rows that have all \a words. Those with the words in the title come first. */
+    QList<VbdSettings::Row *> findRows(const QStringList &words) const;
+    /** Whether \a key has a special meaning in the search field. */
+    bool searchKeyPressed(int key);
+
     void resetPage(int index);
-    void changed(SettingsPageBase *source);
+    /** Resets the settings of \a source that are on our page \a index, and no others. */
+    void restoreDefaults(SettingsPageBase *source, int index);
+    /** Saves \a source in a moment, together with other changes. */
+    void scheduleApply(SettingsPageBase *source);
     void apply();
 
-    QWidget *m_sources; // the invisible pages
+    QWidget *m_sources; // the parent of Dolphin's pages, invisible
     QLineEdit *m_search;
     QLabel *m_title;
     QButtonGroup *m_nav;
@@ -128,19 +188,17 @@ private:
     QList<Value> m_values;
     QList<SettingsPageBase *> m_changed;
     QTimer m_applyTimer;
-    bool m_resetting = false, m_leavingSearch = false;
-    int m_trashPage = -1;
-
-    // where the next row goes
-    QVBoxLayout *m_layout = nullptr;
-    QString m_section;
-    std::function<void()> m_reveal;
+    bool m_resetting = false; // the changes are saved at the end, all at once
+    bool m_leavingSearch = false;
+    Position m_next;
 
     ContextMenuSettingsPage *m_services = nullptr;
     PreviewsSettingsPage *m_previews = nullptr;
     QVBoxLayout *m_servicesLayout = nullptr;
     QVBoxLayout *m_previewsLayout = nullptr;
-    int m_servicesPage = -1, m_previewsPage = -1;
+    int m_servicesPage = -1;
+    int m_previewsPage = -1;
+    int m_trashPage = -1;
 };
 
 #endif

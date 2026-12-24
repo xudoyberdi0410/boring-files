@@ -5,7 +5,8 @@
  */
 
 #pragma once
-// VBD: parts of the settings window. A row has its name on the left and one control on the right.
+// VBD: parts that our windows are made of. They come from the settings window: a list of pages on the left, and rows with a
+// name on the left and one control on the right.
 #include "vbdmenus.h"
 
 #include <KAcceleratorManager>
@@ -17,8 +18,11 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -37,7 +41,7 @@ inline QFont pixelFont(const QWidget *widget, int size, QFont::Weight weight = Q
     return font;
 }
 
-/** A label in the colour of secondary text, follows the colour scheme. */
+/** A label in the color of secondary text. It follows the color scheme. */
 class Caption : public QLabel
 {
 public:
@@ -119,6 +123,7 @@ private:
     bool m_ring = false;
 };
 
+/** A switch, on or off. */
 class Toggle : public PlainButton
 {
 public:
@@ -202,6 +207,7 @@ private:
     QButtonGroup *m_group;
 };
 
+/** One setting: its name with a hint below on the left, its control on the right. A click anywhere in a row turns its Toggle. */
 class Row : public QWidget
 {
 public:
@@ -233,7 +239,7 @@ public:
             if (!dynamic_cast<Toggle *>(control)) {
                 control->setMinimumWidth(ControlWidth);
                 auto *box = qobject_cast<QComboBox *>(control);
-                if (box) { // one width for all, the list itself is as wide as its text
+                if (box) { // all the boxes have one width, but the open list is as wide as its longest text
                     box->view()->setMinimumWidth(box->sizeHint().width());
                 }
                 control->setMaximumWidth(box ? ControlWidth : qMax(ControlWidth, control->sizeHint().width()));
@@ -245,20 +251,20 @@ public:
             layout->addWidget(control, 0, Qt::AlignVCenter);
         }
         setMinimumHeight(40);
-        // hints wrap, so the height depends on the width
+        // A long hint wraps, so the height depends on the width
         QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Minimum);
         policy.setHeightForWidth(true);
         setSizePolicy(policy);
     }
 
-    /** Takes the row away together with the option it depends on. */
+    /** Hides the row, also from the search. For a setting that has no effect because of another one. */
     void setOff(bool value)
     {
         off = value;
         setVisible(!value);
     }
 
-    /** Shows where the search has led to. */
+    /** Highlights the row for a moment, after the search has led to it. */
     void flash()
     {
         m_flash = true;
@@ -271,7 +277,7 @@ public:
 
     QString title, hint, keywords, section;
     int page = -1;
-    std::function<void()> reveal; // opens the part of the page the row is in
+    std::function<void()> reveal; // makes the part of the page with the row visible, empty when it always is
     bool off = false;
 
 protected:
@@ -304,7 +310,7 @@ private:
     bool m_flash = false;
 };
 
-/** A page in the list on the left. */
+/** The name of a page in the list on the left. */
 class NavButton : public PlainButton
 {
 public:
@@ -346,7 +352,7 @@ private:
     QIcon m_icon;
 };
 
-/** A wide quiet button: "More options" and a search result. */
+/** A button as wide as the page: "More options" or a search result. \a place is where the result is, shown on the right. */
 class LineButton : public PlainButton
 {
 public:
@@ -392,7 +398,19 @@ private:
     QString m_place;
 };
 
-/** The window has no title bar of its own, see kstyle/vbdheader.h. */
+/** A button that shows or hides more of the page. Its text is \a more or \a fewer, and toggled() tells what to do. */
+inline LineButton *createMoreButton(const QString &more, const QString &fewer, QWidget *parent)
+{
+    auto *button = new LineButton(more, {}, parent);
+    button->centered = true;
+    button->setCheckable(true);
+    QObject::connect(button, &QAbstractButton::toggled, button, [button, more, fewer](bool on) {
+        button->setText(on ? fewer : more);
+    });
+    return button;
+}
+
+/** The cross for a window that has a header instead of a title bar, see hasOwnHeader(). */
 class CloseButton : public PlainButton
 {
 public:
@@ -420,7 +438,7 @@ protected:
     }
 };
 
-/** The strip at the top moves the window. */
+/** The strip at the top of a window. The window can be moved by it. */
 class Header : public QWidget
 {
 public:
@@ -435,7 +453,7 @@ protected:
     }
 };
 
-/** The list on the left lies on a plate. */
+/** A plate with round corners, for example below the list of pages. */
 class Card : public QWidget
 {
 public:
@@ -450,7 +468,7 @@ protected:
     }
 };
 
-/** A quiet button with a plate, for "Undo", "Reset" and the like. */
+/** A small button for "Undo", "Reset" and the like, below a list. */
 class FootButton : public PlainButton
 {
 public:
@@ -480,7 +498,7 @@ protected:
     }
 };
 
-/** Dolphin draws the title bars of its own windows itself, see kstyle/vbdheader.h. */
+/** Whether our windows have a header of their own and no title bar of KWin, see kstyle/vbdheader.h. */
 inline bool hasOwnHeader()
 {
     return KSharedConfig::openConfig(QStringLiteral("darklyrc"))
@@ -489,9 +507,71 @@ inline bool hasOwnHeader()
         .contains(QCoreApplication::applicationName());
 }
 
-/** The mark at the end hides the title bar of KWin. */
+/** The title for a window with a header of its own. A rule of KWin hides the title bar when there is a mark at the end. */
 inline QString markedTitle(const QString &title)
 {
     return hasOwnHeader() ? title + QChar(0x2800) : title;
+}
+
+/** Adds the cross at the end of \a header if the window needs one. A click calls \a slot of \a window. */
+template<typename Window, typename Slot>
+void addCloseButton(QHBoxLayout *header, Window *window, Slot slot, Qt::Alignment alignment = {})
+{
+    if (!hasOwnHeader()) {
+        return;
+    }
+    auto *close = new CloseButton(header->parentWidget());
+    close->setAccessibleName(i18nc("@action:button", "Close"));
+    QObject::connect(close, &QAbstractButton::clicked, window, slot);
+    header->addWidget(close, 0, alignment);
+}
+
+/** A layout without margins and without gaps between the items. */
+template<typename Layout>
+Layout *bareLayout(QWidget *parent = nullptr)
+{
+    auto *layout = new Layout(parent);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    return layout;
+}
+
+inline QLineEdit *createSearchField(const QString &placeholder, QWidget *parent)
+{
+    auto *field = new QLineEdit(parent);
+    field->setPlaceholderText(placeholder);
+    field->setAccessibleName(placeholder);
+    field->setClearButtonEnabled(true);
+    field->addAction(QIcon::fromTheme(QStringLiteral("search")), QLineEdit::LeadingPosition);
+    return field;
+}
+
+/** An area without a frame and a background. Its contents get as wide as the area. */
+inline QScrollArea *createScrollArea(QWidget *parent)
+{
+    auto *area = new QScrollArea(parent);
+    area->setFrameShape(QFrame::NoFrame);
+    area->setWidgetResizable(true);
+    area->viewport()->setAutoFillBackground(false);
+    return area;
+}
+
+/** Lets the scroll bar of \a area take its place from the right margin of \a layout. The contents do not move then when it appears. */
+inline void shareMarginWithScrollBar(QScrollArea *area, QLayout *layout)
+{
+    const QMargins margins = layout->contentsMargins();
+    QObject::connect(area->verticalScrollBar(), &QScrollBar::rangeChanged, layout, [area, layout, margins](int, int maximum) {
+        const int taken = maximum > 0 ? area->verticalScrollBar()->sizeHint().width() : 0;
+        layout->setContentsMargins(margins.left(), margins.top(), qMax(0, margins.right() - taken), margins.bottom());
+    });
+}
+
+/** Deletes everything in \a layout. */
+inline void clearLayout(QLayout *layout)
+{
+    while (QLayoutItem *item = layout->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
 }
 }
