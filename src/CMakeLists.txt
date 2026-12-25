@@ -475,6 +475,8 @@ if(HAVE_BALOO)
         panels/information/informationpanelcontent.h
         panels/information/pixmapviewer.h
         panels/information/mediawidget.h
+        vbdquickpreview.cpp
+        vbdquickpreview.h
     )
 
     kconfig_add_kcfg_files(dolphinstatic
@@ -485,6 +487,9 @@ if(HAVE_BALOO)
         Qt::Multimedia
         Qt::MultimediaWidgets
     )
+    if(HAVE_SYNTAX_HIGHLIGHTING)
+        target_link_libraries(dolphinstatic KF6::SyntaxHighlighting)
+    endif()
 endif()
 
 if(HAVE_KUSERFEEDBACK)

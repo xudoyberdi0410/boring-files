@@ -77,6 +77,7 @@ const QList<KnownSection> &knownSections()
           {"edit_cut", {}},
           {"edit_copy", {}},
           {"edit_paste", kli18nc("@action toolbar button", "Paste")},
+          {"quick_preview", kli18nc("@action toolbar button", "Quick preview")},
           {"renamefile", {}},
           {"duplicate", kli18nc("@action toolbar button", "Duplicate")},
           {"movetotrash", kli18nc("@action toolbar button", "Move to trash")},

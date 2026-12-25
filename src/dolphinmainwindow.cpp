@@ -36,6 +36,9 @@
 #include "settings/dolphinsettingsdialog.h"
 #include "statusbar/diskspaceusagemenu.h"
 #include "vbdmenus.h"
+#if HAVE_BALOO
+#include "vbdquickpreview.h"
+#endif
 #include "views/dolphinnewfilemenuobserver.h"
 #include "views/dolphinremoteencoding.h"
 #include "views/dolphinviewactionhandler.h"
@@ -469,6 +472,16 @@ void DolphinMainWindow::slotSelectionChanged(const KFileItemList &selection)
     } else {
         compareFilesAction->setEnabled(false);
     }
+
+#if HAVE_BALOO
+    if (m_quickPreview && m_quickPreview->isVisible()) {
+        if (selection.isEmpty()) { // for example the file was deleted, or another folder is open
+            m_quickPreview->hide();
+        } else {
+            m_quickPreview->setItems(selection);
+        }
+    }
+#endif
 
     Q_EMIT selectionChanged(selection);
 }
@@ -1244,6 +1257,44 @@ void DolphinMainWindow::toggleSelectionMode()
     m_activeViewContainer->setSelectionModeEnabled(checked, actionCollection(), SelectionMode::BottomBar::Contents::GeneralContents);
     actionCollection()->action(QStringLiteral("toggle_selection_mode"))->setChecked(checked);
 }
+
+#if HAVE_BALOO
+void DolphinMainWindow::toggleQuickPreview()
+{
+    if (m_quickPreview && m_quickPreview->isVisible()) {
+        m_quickPreview->hide();
+        return;
+    }
+    const KFileItemList items = m_activeViewContainer->view()->selectedItems();
+    if (items.isEmpty()) {
+        toggleSelectionMode(); // Space does this in Dolphin
+        return;
+    }
+    if (!m_quickPreview) {
+        createQuickPreview();
+    }
+    m_quickPreview->setItems(items);
+    m_quickPreview->show();
+}
+
+void DolphinMainWindow::createQuickPreview()
+{
+    m_quickPreview = new VbdQuickPreview(this);
+    connect(m_quickPreview, &VbdQuickPreview::openRequested, this, [this](const KFileItem &item) {
+        Q_EMIT m_activeViewContainer->view()->itemActivated(item); // as with a double click
+    });
+    connect(m_quickPreview, &VbdQuickPreview::arrowPressed, this, [this](int key) {
+        // The list knows best which file is next to the current one
+        const DolphinView *view = m_activeViewContainer->view();
+        if (QWidget *list = view->focusProxy()) {
+            QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier), release(QEvent::KeyRelease, key, Qt::NoModifier);
+            QApplication::sendEvent(list, &press);
+            QApplication::sendEvent(list, &release);
+        }
+        m_quickPreview->setItems(m_activeViewContainer->view()->selectedItems()); // selectionChanged() comes too late
+    });
+}
+#endif
 
 void DolphinMainWindow::showFilterBar()
 {
@@ -2079,8 +2130,20 @@ void DolphinMainWindow::setupActions()
         "</para>"));
     toggleSelectionModeAction->setIcon(QIcon::fromTheme(QStringLiteral("quickwizard")));
     toggleSelectionModeAction->setCheckable(true);
+#if !HAVE_BALOO // VBD: otherwise Space belongs to the quick preview, which turns the selection mode on if nothing is selected
     actionCollection()->setDefaultShortcut(toggleSelectionModeAction, Qt::Key_Space);
+#endif
     connect(toggleSelectionModeAction, &QAction::triggered, this, &DolphinMainWindow::toggleSelectionMode);
+
+#if HAVE_BALOO
+    QAction *quickPreview = actionCollection()->addAction(QStringLiteral("quick_preview"));
+    quickPreview->setText(i18nc("@action:inmenu", "Quick Preview"));
+    quickPreview->setToolTip(i18nc("@info:tooltip", "Look into the selected file without opening it"));
+    quickPreview->setIcon(QIcon::fromTheme(QStringLiteral("view-preview")));
+    quickPreview->setAutoRepeat(false); // it would open and close while Space is held down
+    actionCollection()->setDefaultShortcut(quickPreview, Qt::Key_Space);
+    connect(quickPreview, &QAction::triggered, this, &DolphinMainWindow::toggleQuickPreview);
+#endif
 
     // A special version of the toggleSelectionModeAction for the toolbar that also contains a menu
     // with the selectAllAction and invertSelectionAction.

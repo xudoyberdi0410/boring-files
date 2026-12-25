@@ -3671,3 +3671,31 @@ msgstr "Основано на Dolphin, диспетчере файлов KDE. KD
 msgctxt "@info:credit"
 msgid "Boring Files: design and changes to Dolphin"
 msgstr "Boring Files: дизайн и изменения в Dolphin"
+
+msgctxt "@action:inmenu"
+msgid "Quick Preview"
+msgstr "Быстрый просмотр"
+
+msgctxt "@action toolbar button"
+msgid "Quick preview"
+msgstr "Быстрый просмотр"
+
+msgctxt "@info:tooltip"
+msgid "Look into the selected file without opening it"
+msgstr "Посмотреть, что в выбранном файле, не открывая его"
+
+msgctxt "@info"
+msgid "This is only the beginning of the file."
+msgstr "Показано только начало файла."
+
+msgctxt "@action:button %1 is an app"
+msgid "Open in %1"
+msgstr "Открыть в «%1»"
+
+msgctxt "@info the number of the shown file, the number of all files"
+msgid "%1 of %2"
+msgstr "%1 из %2"
+
+msgctxt "@info width and height of a picture"
+msgid "%1 × %2"
+msgstr "%1 × %2"

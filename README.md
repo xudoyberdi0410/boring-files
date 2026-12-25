@@ -15,6 +15,7 @@ Boring Files is an unofficial fork of Dolphin, written mostly with Claude, an AI
 - **One row on top.** The title bar, the path and the window buttons share a single row.
 - **Settings without tabs inside tabs.** Nine pages in a sidebar, a search that also knows the old names from Dolphin, and no OK or Apply: a change is saved at once.
 - **Menus with the common things first.** The view menu has the view, icon size, sorting and columns in one panel that stays open while you change them.
+- **A quick preview.** Space shows what is in the selected file: a picture, a video, a sound, a text or a PDF. The arrow keys go to the next file, Enter opens it. Space without a selected file turns on the selection mode, as in Dolphin.
 - **A toolbar you can edit directly.** Click a button to add it, drag to reorder, Ctrl+Z to undo.
 - **Its own dialogs** for copying, name conflicts, deleting, renaming many files, properties, Open With, keyboard shortcuts and icons.
 - **An address field with one list** of recent folders and servers.

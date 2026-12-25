@@ -100,7 +100,11 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
 
 find_package(KF6 ${KF6_MIN_VERSION} OPTIONAL_COMPONENTS
     DocTools
+    SyntaxHighlighting # colors the text in the quick preview
 )
+if(KF6SyntaxHighlighting_FOUND)
+    set(HAVE_SYNTAX_HIGHLIGHTING TRUE)
+endif()
 
 find_package(PackageKitQt6)
 set_package_properties(PackageKitQt6

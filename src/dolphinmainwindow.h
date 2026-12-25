@@ -54,6 +54,7 @@ class QToolButton;
 class PlacesPanel;
 class TerminalPanel;
 class ServiceMenuShortcutManager;
+class VbdQuickPreview;
 
 /** Used to identify that a custom command should be triggered on a view background double-click.*/
 constexpr QLatin1String customCommand{"CUSTOM_COMMAND"};
@@ -417,6 +418,11 @@ private Q_SLOTS:
     void disableStopAction();
 
     void toggleSelectionMode();
+
+#if HAVE_BALOO
+    /** VBD: shows or hides the preview of the selected files. Turns the selection mode on or off if nothing is selected. */
+    void toggleQuickPreview();
+#endif
 
     void showFilterBar();
     void toggleFilterBar();
@@ -822,6 +828,12 @@ private:
     QAction *m_menuSelect = nullptr;
     QAction *m_menuFilter = nullptr;
     QAction *m_menuSettings = nullptr;
+
+#if HAVE_BALOO
+    /** VBD: creates the window for toggleQuickPreview(). */
+    void createQuickPreview();
+    VbdQuickPreview *m_quickPreview = nullptr;
+#endif
     DolphinTabWidget *m_tabWidget;
     DolphinViewContainer *m_activeViewContainer;
 

@@ -319,6 +319,10 @@ void DolphinContextMenu::addItemContextMenu()
         addOpenWithActions();
     }
 
+    if (QAction *quickPreview = m_mainWindow->actionCollection()->action(QStringLiteral("quick_preview"))) { // VBD
+        addAction(quickPreview);
+    }
+
     insertDefaultItemActions(selectedItemsProps);
 
     addAdditionalActions(selectedItemsProps);
