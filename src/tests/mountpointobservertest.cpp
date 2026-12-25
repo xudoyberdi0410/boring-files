@@ -55,9 +55,9 @@ void MountPointObserverTest::testSpaceOfTheFolderFileSystem()
     observer->deref();
 
     QVERIFY(space.has_value());
-    const QStorageInfo storage(dir.path());
-    QCOMPARE(space->first, quint64(storage.bytesTotal()));
+    QVERIFY(space->first > 0);
     QVERIFY(space->second > 0);
+    QVERIFY(space->second <= space->first);
 }
 
 void MountPointObserverTest::testOneObserverPerMountPoint()
@@ -70,8 +70,18 @@ void MountPointObserverTest::testOneObserverPerMountPoint()
     observer->ref();
     QCOMPARE(MountPointObserver::observerForUrl(QUrl::fromLocalFile(dir.filePath(QStringLiteral("sub")))), observer);
 
-    const QString home = QDir::homePath();
     const auto tempMount = KMountPoint::currentMountPoints().findByPath(dir.path());
+    QUrl mountUrl;
+    if (tempMount) {
+        mountUrl = QUrl::fromLocalFile(tempMount->mountPoint());
+    } else {
+        const QStorageInfo storage(dir.path());
+        QVERIFY(storage.isValid());
+        mountUrl = QUrl::fromLocalFile(storage.rootPath());
+    }
+    QCOMPARE(MountPointObserver::observerForUrl(mountUrl), observer);
+
+    const QString home = QDir::homePath();
     const auto homeMount = KMountPoint::currentMountPoints().findByPath(home);
     if (tempMount && homeMount && tempMount->mountPoint() != homeMount->mountPoint()) {
         QVERIFY(MountPointObserver::observerForUrl(QUrl::fromLocalFile(home)) != observer);

@@ -1758,11 +1758,7 @@ void KItemListView::slotGroupedSortingChanged(bool current)
     if (m_grouped) {
         updateGroupHeaderHeight();
     } else {
-        for (KItemListGroupHeader *header : std::as_const(m_visibleGroups)) {
-            header->setParentItem(nullptr);
-            groupHeaderCreator()->recycle(header);
-        }
-        m_visibleGroups.clear();
+        recycleGroupHeaders();
 
         m_collapsedGroups.clear();
         updateCollapsedGroupsInLayouter();
@@ -2136,6 +2132,8 @@ void KItemListView::doLayout(LayoutAnimationHint hint, int changedIndex, int cha
 
     int firstVisibleIndex = m_layouter->firstVisibleIndex();
     if (firstVisibleIndex < 0) {
+        // No item is left to show, so no group either.
+        recycleGroupHeaders();
         emitOffsetChanges();
         return;
     }
@@ -2573,6 +2571,15 @@ void KItemListView::updateGroupHeaderForWidget(KItemListWidget *widget)
     if (m_layouter->isFirstGroupItem(widget->index())) {
         updateGroupHeaderForIndex(widget->index());
     }
+}
+
+void KItemListView::recycleGroupHeaders()
+{
+    for (KItemListGroupHeader *header : std::as_const(m_visibleGroups)) {
+        header->setParentItem(nullptr);
+        groupHeaderCreator()->recycle(header);
+    }
+    m_visibleGroups.clear();
 }
 
 void KItemListView::updateVisibleGroupHeaders()
